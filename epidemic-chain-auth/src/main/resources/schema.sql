@@ -95,3 +95,128 @@ CREATE TABLE IF NOT EXISTS source_file (
     CONSTRAINT fk_source_file_batch
         FOREIGN KEY (batch_id) REFERENCES import_batch (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS person (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    person_code VARCHAR(32) NOT NULL,
+    name VARCHAR(64) NOT NULL,
+    id_card_cipher VARCHAR(255) NULL,
+    id_card_hash CHAR(64) NULL,
+    phone_cipher VARCHAR(255) NULL,
+    sex VARCHAR(8) NULL,
+    birth_date DATE NULL,
+    age INT NULL,
+    address VARCHAR(255) NULL,
+    region_code VARCHAR(32) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_person_person_code (person_code),
+    KEY idx_person_id_card_hash (id_card_hash)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS case_report (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    case_no VARCHAR(32) NOT NULL,
+    person_id BIGINT NOT NULL,
+    case_type VARCHAR(24) NOT NULL,
+    clinical_severity VARCHAR(24) NULL,
+    onset_at DATETIME NULL,
+    consult_at DATETIME NULL,
+    diagnosis_at DATETIME NULL,
+    report_at DATETIME NULL,
+    isolation_start_at DATETIME NULL,
+    current_status VARCHAR(24) NULL,
+    vaccine_doses INT NULL,
+    region_code VARCHAR(32) NULL,
+    source_file_id BIGINT NULL,
+    import_batch_id BIGINT NULL,
+    data_status VARCHAR(16) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_case_report_case_no (case_no),
+    KEY idx_case_report_person_id (person_id),
+    KEY idx_case_report_region_status (region_code, data_status),
+    KEY idx_case_report_onset_at (onset_at),
+    CONSTRAINT fk_case_report_person
+        FOREIGN KEY (person_id) REFERENCES person (id),
+    CONSTRAINT fk_case_report_source_file
+        FOREIGN KEY (source_file_id) REFERENCES source_file (id),
+    CONSTRAINT fk_case_report_import_batch
+        FOREIGN KEY (import_batch_id) REFERENCES import_batch (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS candidate_link (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    task_id BIGINT NOT NULL,
+    candidate_no VARCHAR(64) NOT NULL,
+    source_case_id BIGINT NULL,
+    target_case_id BIGINT NOT NULL,
+    relation_type VARCHAR(24) NOT NULL,
+    risk_level VARCHAR(24) NOT NULL,
+    risk_score DECIMAL(5,2) NULL,
+    suggested_generation INT NULL,
+    exposure_start DATETIME NULL,
+    exposure_end DATETIME NULL,
+    venue_id BIGINT NULL,
+    evidence_json JSON NOT NULL,
+    rule_hits_json JSON NULL,
+    counter_evidence_json JSON NULL,
+    model_reason TEXT NULL,
+    model_confidence DECIMAL(5,2) NULL,
+    status VARCHAR(24) NOT NULL,
+    version_no INT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_candidate_link_candidate_no (candidate_no),
+    KEY idx_candidate_link_source (source_case_id),
+    KEY idx_candidate_link_target (target_case_id),
+    KEY idx_candidate_link_status (status),
+    CONSTRAINT fk_candidate_link_source_case
+        FOREIGN KEY (source_case_id) REFERENCES case_report (id),
+    CONSTRAINT fk_candidate_link_target_case
+        FOREIGN KEY (target_case_id) REFERENCES case_report (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS confirmed_link (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    link_no VARCHAR(64) NOT NULL,
+    source_case_id BIGINT NULL,
+    target_case_id BIGINT NOT NULL,
+    exposure_event_id BIGINT NULL,
+    relation_type VARCHAR(24) NOT NULL,
+    generation INT NOT NULL,
+    exposure_start DATETIME NULL,
+    exposure_end DATETIME NULL,
+    venue_id BIGINT NULL,
+    contact_mode VARCHAR(24) NULL,
+    duration_minutes INT NULL,
+    final_risk_level VARCHAR(16) NOT NULL,
+    evidence_summary VARCHAR(1000) NULL,
+    source_candidate_id BIGINT NOT NULL,
+    confirmed_by BIGINT NOT NULL,
+    expert_approved_by BIGINT NOT NULL,
+    confirmed_at DATETIME NOT NULL,
+    version_no INT NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_confirmed_link_link_no (link_no),
+    UNIQUE KEY uk_confirmed_link_source_candidate (source_candidate_id),
+    KEY idx_confirmed_link_source (source_case_id),
+    KEY idx_confirmed_link_target (target_case_id),
+    KEY idx_confirmed_link_status (status),
+    CONSTRAINT fk_confirmed_link_source_case
+        FOREIGN KEY (source_case_id) REFERENCES case_report (id),
+    CONSTRAINT fk_confirmed_link_target_case
+        FOREIGN KEY (target_case_id) REFERENCES case_report (id),
+    CONSTRAINT fk_confirmed_link_source_candidate
+        FOREIGN KEY (source_candidate_id) REFERENCES candidate_link (id),
+    CONSTRAINT fk_confirmed_link_confirmed_by
+        FOREIGN KEY (confirmed_by) REFERENCES sys_user (id),
+    CONSTRAINT fk_confirmed_link_expert_approved_by
+        FOREIGN KEY (expert_approved_by) REFERENCES sys_user (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

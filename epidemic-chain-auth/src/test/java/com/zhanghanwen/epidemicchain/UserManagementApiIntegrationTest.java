@@ -88,11 +88,12 @@ class UserManagementApiIntegrationTest {
                         .eq(UserPermission::getUserId, userId)
                         .eq(UserPermission::getStatus, "ACTIVE")
         );
-        assertThat(permissions).hasSize(1);
-        assertThat(permissions.get(0).getRoleCode()).isEqualTo("研判复核人员");
-        assertThat(permissions.get(0).getPermissionCode()).isEqualTo("link:initial_review");
-        assertThat(permissions.get(0).getDataScope()).isEqualTo("330100");
-        assertThat(permissions.get(0).getGrantedBy()).isEqualTo(1L);
+        assertThat(permissions).hasSize(2);
+        assertThat(permissions).allMatch(permission -> permission.getRoleCode().equals("研判复核人员"));
+        assertThat(permissions).allMatch(permission -> permission.getDataScope().equals("330100"));
+        assertThat(permissions).allMatch(permission -> permission.getGrantedBy() == 1L);
+        assertThat(permissions).extracting(UserPermission::getPermissionCode)
+                .containsExactlyInAnyOrder("link:initial_review", "query:read");
 
         Long auditCount = auditLogMapper.selectCount(
                 Wrappers.<AuditLog>lambdaQuery()
@@ -197,9 +198,10 @@ class UserManagementApiIntegrationTest {
                         .eq(UserPermission::getUserId, userId)
                         .eq(UserPermission::getStatus, "ACTIVE")
         );
-        assertThat(permissions).hasSize(1);
-        assertThat(permissions.get(0).getRoleCode()).isEqualTo("专家/科室负责人");
-        assertThat(permissions.get(0).getPermissionCode()).isEqualTo("link:final_approve");
+        assertThat(permissions).hasSize(2);
+        assertThat(permissions).allMatch(permission -> permission.getRoleCode().equals("专家/科室负责人"));
+        assertThat(permissions).extracting(UserPermission::getPermissionCode)
+                .containsExactlyInAnyOrder("link:final_approve", "query:read");
 
         // 权限每次请求重新查询，所以旧 token 也立即按新授权生效。
         mockMvc.perform(get("/test/secure/initial")
@@ -284,9 +286,10 @@ class UserManagementApiIntegrationTest {
                         .eq(UserPermission::getUserId, userId)
                         .eq(UserPermission::getStatus, "ACTIVE")
         );
-        assertThat(permissions).hasSize(1);
-        assertThat(permissions.get(0).getRoleCode()).isEqualTo("研判复核人员");
-        assertThat(permissions.get(0).getPermissionCode()).isEqualTo("link:initial_review");
+        assertThat(permissions).hasSize(2);
+        assertThat(permissions).allMatch(permission -> permission.getRoleCode().equals("研判复核人员"));
+        assertThat(permissions).extracting(UserPermission::getPermissionCode)
+                .containsExactlyInAnyOrder("link:initial_review", "query:read");
         mockMvc.perform(get("/test/secure/initial")
                         .header("Authorization", "Bearer " + userToken))
                 .andExpect(status().isOk());

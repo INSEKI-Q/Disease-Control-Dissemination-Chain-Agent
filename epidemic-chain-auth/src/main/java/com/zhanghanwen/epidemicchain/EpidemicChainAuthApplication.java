@@ -14,7 +14,8 @@ import java.nio.file.Path;
 @SpringBootApplication
 @MapperScan({
         "com.zhanghanwen.epidemicchain.auth.mapper",
-        "com.zhanghanwen.epidemicchain.importing.mapper"
+        "com.zhanghanwen.epidemicchain.importing.mapper",
+        "com.zhanghanwen.epidemicchain.query.mapper"
 })
 @EnableConfigurationProperties({JwtProperties.class, ImportStorageProperties.class})
 public class EpidemicChainAuthApplication {

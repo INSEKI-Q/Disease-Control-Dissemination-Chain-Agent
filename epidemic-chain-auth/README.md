@@ -1,6 +1,6 @@
-# 流调传播链智能研判系统——模块1、2、3：认证权限、数据接入与解析
+# 流调传播链智能研判系统——模块1、2、3、16：认证权限、数据接入与综合查询
 
-本工程已实现需求分析文档中的 **3.7.1 模块接口设定（1）用户认证与权限模块（2）用户与权限管理模块（3）数据接入与解析模块**，不包含数据校验与预处理、Agent 等其他模块，前端未实现。
+本工程已实现需求分析文档中的 **3.7.1 模块接口设定（1）用户认证与权限模块（2）用户与权限管理模块（3）数据接入与解析模块（16）综合查询模块**，不包含数据校验与预处理、Agent 等其他模块，前端未实现。报告已同步把 `query_case_data` 从模块5移到独立模块16，模块5只保留业务数据维护边界；模块5的维护接口本次未在代码中实现。
 
 ## 1. 对照文档实现范围
 
@@ -34,6 +34,16 @@
 | 文档解析器 | `DocumentParser`（Word 用 POI XWPF、PDF 用 PDFBox、TXT） |
 | 对应表 | import_batch、source_file |
 | 自定义异常 | `ImportException`（IMPORT-4001/4002/4003/4041/4091/5001） |
+
+模块16对照：
+
+| 文档要求 | 本项目实现 |
+|---|---|
+| 独立综合查询模块：`query_case_data`、SearchRequest/SearchResponse | `POST /api/query/cases/search`（JSON） |
+| 只读、权限、数据范围、脱敏 | `QueryService`、`DataScopeService`；接口需要 `query:read` 权限 |
+| 聚合事实数据、来源文件、候选链、主链 | 返回 `sourceFiles`、`candidateLinks`、`confirmedLinks`，候选链与正式主链分开 |
+| 对应表（只读） | person、case_report、source_file、candidate_link、confirmed_link、import_batch |
+| 自定义异常 | `QueryException`（QUERY-4001、QUERY-5001）；未登录/无权限沿用 AuthException |
 
 ## 2. 技术栈
 
@@ -79,7 +89,7 @@ src/main/java/com/zhanghanwen/epidemicchain/
     ├── service/UserManagementService.java        管理员建号、授权编排
     ├── service/RoleDefinition.java               五类角色的默认权限映射
     └── dto/*.java                                CreateUser/AssignRole 请求和返回
-└── importing/
+├── importing/
     ├── controller/ImportController.java          upload_import_file、get_import_batch
     ├── service/ImportService.java                解析、批次、归档、幂等、审计
     ├── service/ImportStorageService.java          原始文件/解析 sidecar/错误报告存储
@@ -91,6 +101,14 @@ src/main/java/com/zhanghanwen/epidemicchain/
     ├── entity/ImportBatch.java
     ├── entity/SourceFile.java
     └── mapper/*.java                             MyBatis-Plus Mapper
+└── query/
+    ├── controller/QueryController.java           query_case_data（POST JSON）
+    ├── service/QueryService.java                 只读聚合、数据范围、分页、排序
+    ├── dto/SearchRequest.java                    search/page/size/sort/includeHistory
+    ├── dto/SearchResponse.java                   SearchResponse
+    ├── dto/CaseSearchRecord.java                 病例摘要 + sourceFiles + 两类链路
+    ├── entity/                                   Person、CaseReport、CandidateLink、ConfirmedLink
+    └── mapper/*.java                             MyBatis-Plus Mapper（只读使用）
 ```
 
 ## 4. 数据库
@@ -100,6 +118,7 @@ src/main/java/com/zhanghanwen/epidemicchain/
 - 启动时通过 `spring.sql.init` 自动执行 [schema.sql](src/main/resources/schema.sql) 和 [data.sql](src/main/resources/data.sql)。
 - 使用文档表4-1 `sys_user`、表4-2 `user_permission`、表4-12 `audit_log`，字段按文档；默认补充 `id`、`created_at`，可更新表补充 `updated_at`。
 - 模块3新增文档表4-3 `import_batch` 和表4-13 中 `source_file`，字段按文档表格；`source_file.sha256` 唯一索引用于重复导入判断。
+- 为实现模块16的只读查询，按文档表4-4、4-5、4-9、4-11 新增 `person`、`case_report`、`candidate_link`、`confirmed_link` 表；查询模块只读这些表，不修改任何业务数据或链路状态。
 - `audit_log` 只追加，不提供更新或删除接口。
 - MySQL 连接默认值见 [application.yml](src/main/resources/application.yml)：`root / hanwen20060212`，可用 `MYSQL_USERNAME`、`MYSQL_PASSWORD` 环境变量覆盖。
 
@@ -251,11 +270,13 @@ Authorization: Bearer <登录返回的 token>
 
 | roleCode | permission_code |
 |---|---|
-| 系统管理员 | user:manage、permission:manage、audit:read |
-| 数据管理员 | data:import |
-| 研判复核人员 | link:initial_review |
-| 专家/科室负责人 | link:final_approve |
-| 审计人员 | audit:read |
+| 系统管理员 | user:manage、permission:manage、audit:read、query:read |
+| 数据管理员 | data:import、query:read |
+| 研判复核人员 | link:initial_review、query:read |
+| 专家/科室负责人 | link:final_approve、query:read |
+| 审计人员 | audit:read、query:read |
+
+`query:read` 是模块16引入的只读权限码；已有种子账号的该权限行由 `data.sql` 补齐，`create_user`/`assign_role` 也会按角色写入。
 
 ### 7.6 上传并解析 upload_import_file
 
@@ -329,6 +350,77 @@ Authorization: Bearer <登录返回的 token>
 
 批次不存在返回 404 `IMPORT-4041`；不返回其他批次数据；查询用 SLF4J 记录 operatorId 和 batchNo。
 
+### 7.8 综合查询 query_case_data
+
+`POST /api/query/cases/search`，`Content-Type: application/json`，需要 `query:read` 权限；这是独立的只读综合查询模块。
+
+请求体对应 `SearchRequest`，示例：
+
+```json
+{
+  "search": {
+    "keyword": "C2026001",
+    "regionCode": "320100"
+  },
+  "page": 1,
+  "size": 20,
+  "sortBy": "caseNo",
+  "sortOrder": "ASC",
+  "includeHistory": false
+}
+```
+
+`search` 支持：`keyword`（匹配 case_no/person_code）、`regionCode`、`caseType`、`currentStatus`、`dataStatus`、`onsetStart`、`onsetEnd`。`page` 默认 1，`size` 默认 20 且最大 100；`sortBy` 支持 `caseNo`、`onsetAt`、`consultAt`、`diagnosisAt`、`reportAt`、`createdAt`；`sortOrder` 支持 ASC/DESC。`includeHistory=true` 时 `confirmedLinks` 会返回非 ACTIVE 历史版本，默认只返回 ACTIVE 正式链。
+
+成功返回 `Result<SearchResponse>`：
+
+```json
+{
+  "code": 200,
+  "data": {
+    "records": [
+      {
+        "caseId": 1,
+        "caseNo": "C2026001",
+        "personCode": "P2026001",
+        "caseType": "CONFIRMED",
+        "currentStatus": "UNDER_TREATMENT",
+        "regionCode": "320100",
+        "dataStatus": "VERIFIED",
+        "sourceFiles": [
+          {"fileId": 1, "sourceType": "XLSX", "originalName": "病例数据.xlsx", "sha256": "...", "parseStatus": "PARSED"}
+        ],
+        "candidateLinks": [
+          {"candidateNo": "CAN001", "sourceCaseNo": "C2026000", "targetCaseNo": "C2026001",
+           "relationType": "PERSON_TO_PERSON", "riskLevel": "HIGH", "status": "PENDING_REVIEW", "versionNo": 1}
+        ],
+        "confirmedLinks": [
+          {"linkNo": "LINK001", "sourceCaseNo": "C2026000", "targetCaseNo": "C2026001",
+           "relationType": "PERSON_TO_PERSON", "generation": 1, "finalRiskLevel": "HIGH",
+           "status": "ACTIVE", "versionNo": 1}
+        ]
+      }
+    ],
+    "total": 1,
+    "page": 1,
+    "size": 20
+  }
+}
+```
+
+响应特性：
+
+- 每条 `CaseSearchRecord` 同时返回事实摘要、`sourceFiles`、`candidateLinks`、`confirmedLinks`；候选链与正式主链是两个独立数组，不会把候选当主链。
+- 不返回人员姓名、证件号、手机号和住址等敏感字段；只返回 `personCode` 等业务编号。
+- `dataScope` 在服务端强制叠加：ALL 全部、REGION 按 case_report.region_code、ORG 按来源导入批次上传人的 sys_user.org_code；显式筛选只能在可视范围中收窄，不能越权。
+- 只读事务；查询不修改病例、候选链、主链或任何状态。默认正式链只回 ACTIVE，`includeHistory=true` 可查看历史版本。
+
+失败：
+
+- 参数错误：HTTP 400，`QUERY-4001`
+- 查询执行失败：HTTP 500，`QUERY-5001`
+- 未登录 401 `AUTH-4012`；无 `query:read` 权限 403 `AUTH-4031`
+
 ## 8. 认证与权限处理
 
 1. `login` 先在 `AuthService` 校验密码格式，再交给 `AuthenticationManager`。
@@ -358,7 +450,7 @@ Authorization: Bearer <登录返回的 token>
 mvn test
 ```
 
-本机已执行通过 **27 个测试**，覆盖：
+本机已执行通过 **31 个测试**，覆盖：
 
 - 正确登录、登录响应字段
 - 密码格式错误、错误密码、未知用户
@@ -378,6 +470,9 @@ mvn test
 - 模块3：文件为空、格式错误、缺列、非法扩展名
 - 模块3：requestId 幂等、同文件换 requestId 的重复导入
 - 模块3：上传/查询的 data:import 权限、批次不存在
+- 模块16：按 search JSON 分页/排序/条件查询、来源文件、候选链与正式主链分别返回
+- 模块16：ALL/REGION/ORG 数据范围、跨辖区请求不越权、`includeHistory`
+- 模块16：参数校验、未登录、缺少 query:read 的 403、查询不写事实表/链路表
 
 测试使用 `epidemic_chain_test` 数据库，不影响开发库 `epidemic_chain`。
 
@@ -395,6 +490,10 @@ mvn test
 10. 模块3的解析只做“模板/表头/行结构”检查，不检查码表、时间倒置、关联完整性等业务规则；这些属于模块4。`totalRows`=解析到的数据行，`errorRows` 目前只计行结构错误，典型合法模板为 0。
 11. 模块3没有写业务事实表；解析结果放在 `parsed/<batchNo>.json` 作为后续 Agent 预处理的输入 sidecar，原文在 `source/` 只读归档，审计记录 module=IMPORT、action=IMPORT_UPLOAD。
 12. 文档 import_batch 没有 request_id 字段；本项目按“操作人 + requestId”的 SHA-256 生成稳定 `batch_no` 来实现同一请求的幂等，避免擅自增加表字段。
+13. 文档模块5原先的 `query_case_data` 已按独立查询模块拆分到模块16；模块5保留 `save_case_data`，并新增编辑页接口 `get_case_for_edit` 的文档定义。本次只实现独立综合查询模块，没有实现模块5的保存/维护代码。
+14. 查询模块的列表记录直接携带 `candidateLinks`、`confirmedLinks` 和 `sourceFiles`（未另设 detail 接口），符合“列表就带数组或详情单独返回”的可选设计；数组中的链路是脱敏摘要。
+15. `query:read` 是独立查询模块新增的只读权限码，五类角色均有；数据的可见范围仍由 `dataScope` 决定。未登录/无权限继续使用模块1的 AuthException。
+16. 为只读查询新增了 `person`、`case_report`、`candidate_link`、`confirmed_link` 表及实体，字段按文档表4-4/4-5/4-9/4-11；`candidate_link.task_id`、`venue_id` 和 `confirmed_link.exposure_event_id`、`venue_id` 等引用未实现表的字段暂未加物理外键，查询不依赖这些外键。
 
 ## 12. 验证样式
 

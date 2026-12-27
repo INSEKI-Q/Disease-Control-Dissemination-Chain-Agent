@@ -13,11 +13,11 @@ import java.util.Optional;
  */
 public enum RoleDefinition {
 
-    SYSTEM_ADMIN("系统管理员", List.of("user:manage", "permission:manage", "audit:read")),
-    DATA_ADMIN("数据管理员", List.of("data:import")),
-    REVIEWER("研判复核人员", List.of("link:initial_review")),
-    EXPERT("专家/科室负责人", List.of("link:final_approve")),
-    AUDITOR("审计人员", List.of("audit:read"));
+    SYSTEM_ADMIN("系统管理员", List.of("user:manage", "permission:manage", "audit:read", "query:read")),
+    DATA_ADMIN("数据管理员", List.of("data:import", "query:read")),
+    REVIEWER("研判复核人员", List.of("link:initial_review", "query:read")),
+    EXPERT("专家/科室负责人", List.of("link:final_approve", "query:read")),
+    AUDITOR("审计人员", List.of("audit:read", "query:read"));
 
     private static final Map<String, RoleDefinition> BY_CODE = new LinkedHashMap<>();
 
