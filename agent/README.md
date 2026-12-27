@@ -2,69 +2,153 @@
 
 位于 `C:\Users\HUAWEI\Desktop\疾控传播链项目代码\agent`，与 `.git`、`epidemic-chain-auth` 同级。
 
-按需求报告中 Agent 模块的大类分顶层目录，不再做小类层层嵌套：
+按需求报告 Agent 相关模块的大类分顶层目录：
 
-| 文档模块/大类 | 目录 | 文件 | 作用 |
-|---|---|---|---|
-| 输入 | `input/` | `load.py` | 读 `agent-input-v0.2`，用 JSON Schema 校验 |
-| Prompt / Context | `prompt/` | `messages.py` | 最小人设提示词 + 输出格式提示词 |
-| 知识库 | `knowledge/` | `__init__.py` | **空包，先占位** |
-| 工具 / Skill | `tools/` | `__init__.py` | **空包，先占位** |
-| 大模型推理与编排 | `llm/` | `openai_client.py`、`orchestrator.py`、`mock.py` | OpenAI SDK 调用 + 核心循环 |
-| 输出解析与校验 | `output/` | `result.py` | 解析 JSON，校验候选链/主链结果 |
+| 文档模块/大类 | 目录 | 当前内容 |
+|---|---|---|
+| 输入 | `input/` | `load.py`：读取 `agent-input-v0.2` 并用 JSON Schema 校验 |
+| 提示词与上下文构建（模块7） | `prompt/` | `prompt_assembler.py` + `context_builder.py` |
+| 知识库检索（模块8） | `knowledge/` | 只有说明和 `__init__.py`；没有检索实现，但 prompt/context 已预留知识片段 |
+| 工具/Skill 调用（模块9） | `tools/` | 只有 `ToolTemplate` 模板和说明；没有具体业务工具 |
+| 大模型推理与编排（模块10） | `llm/` | `openai_client.py`（OpenAI SDK）、`orchestrator.py`（核心循环）、`mock.py` |
+| 输出解析与校验（模块11） | `output/` | `result.py`：JSON 解析、输出 Schema 与引用校验 |
 
-根目录的 `agent.py` 只做命令行入口：
-
-```text
-读输入 -> 调模型 -> 校验 final.result -> 打印/保存
-```
-
-`knowledge/` 和 `tools/` 当前只有 `__init__.py`，没有任何实现。
-`llm/orchestrator.py` 的 `run_agent(..., tools=None)` 保留了工具回填循环；以后往 `tools/` 放实现后传进来即可。
+根目录 `agent.py` 是命令行入口。
 
 ## 目录
 
 ```text
 agent/
-├── agent.py                         # 命令行入口
-├── input/load.py                    # 输入读取 + JSON Schema 校验
-├── prompt/messages.py               # 人设/输出格式提示词 + build_messages
-├── knowledge/__init__.py            # 空包
-├── tools/__init__.py                # 空包
+├── agent.py
+├── input/load.py
+├── prompt/
+│   ├── __init__.py
+│   ├── prompt_assembler.py       # 提示词组装器
+│   └── context_builder.py        # 上下文构建器
+├── knowledge/
+│   ├── __init__.py               # 空包
+│   └── README.md
+├── tools/
+│   ├── __init__.py
+│   ├── tool_template.py          # ToolTemplate
+│   └── README.md
 ├── llm/
-│   ├── openai_client.py             # OpenAI SDK 调用 call_llm(messages)
-│   ├── orchestrator.py              # 核心循环 run_agent
-│   └── mock.py                      # 离线 MockLLM
-├── output/result.py                 # parse_json + validate_final_result
-├── examples/demo_input.json         # 合成 demo 输入
-├── examples/mock_final_response.json
-├── templates/                       # 输入/输出空字段模板
-├── schemas/                         # 输入/输出 JSON Schema
-├── docs/                            # 字段分析、提示词来源
+│   ├── __init__.py
+│   ├── openai_client.py          # call_llm(messages)
+│   ├── orchestrator.py           # run_agent 循环
+│   └── mock.py                   # MockLLM
+├── output/
+│   ├── __init__.py
+│   └── result.py                 # parse_json / validate_final_result
+├── examples/
+├── templates/
+├── schemas/
+├── docs/
 ├── tests/
 └── requirements.txt
 ```
 
-## 运行
+## 模块7：提示词模板与上下文构建模块
 
-依赖（已在系统 Python 3.10 中可用）：
+报告 3.7.1 模块7的两个内部细分，分别放在两个文件里。
 
-```powershell
-pip install -r requirements.txt
+### 提示词组装器 `prompt/prompt_assembler.py`
+
+负责模板选择、变量填充、格式约束：
+
+- `PromptAssembler.select_template(task_type)`：只支持 `INITIAL`（初始分析）和 `REVISION`（修订分析）。
+- `fill_template(template_text, values)`：用 `${task_no}`、`${task_type}` 等占位符填充。
+- `format_knowledge_section(knowledge_hits)`：有知识库命中时拼接；为 `None`/`[]` 时返回空字符串，不影响提示词。
+- `format_tools_section(tool_templates)`：有工具模板时列出工具和 `tool_call` 格式；没有工具时提示“本次没有可用工具，只输出 action=final”。
+- `assemble(task_no, task_type, input_bundle, knowledge_hits=None, tool_templates=None)`：返回 `[system, user]` 两条消息。
+
+系统提示词包括：任务编号/类型、人设、可选知识库片段、可选工具清单、输出格式约束。`task_no`、`task_type` 是变量填充。
+
+### 上下文构建器 `prompt/context_builder.py`
+
+对应文档 `build_context`：
+
+```python
+build_context(
+    task_no: str,
+    task_type: str,                 # INITIAL / REVISION
+    input_bundle: dict,
+    history_messages: list[dict],
+    tool_results: list[dict],
+    knowledge_hits: list[dict] = None,   # 可选，来自知识库模块
+    tool_templates: list = None,         # 可选，来自工具模块
+    max_tokens: int = None,
+)
 ```
 
-### 离线 mock（不需要 API Key）
+返回：
 
-在 `agent` 目录：
+```json
+{"messages": [...], "tokenCount": 1234, "truncated": false}
+```
+
+- `ContextBuilder.build` / `build_context` 按 `system -> 当前输入 -> 历史消息 -> 工具结果` 组织 messages。
+- 历史消息和工具结果都会检查基本结构；工具结果支持任意 dict，带 `tool_id`/`data` 时优先使用。
+- 当前没知识/工具时传空即可，构建结果相同，不需要额外数据。
+- Token 用近似算法估算：非 ASCII 字符按 1 个，ASCII 字符约 4 个算 1 个，每条消息另加 4。这个算法不依赖某个模型专用分词器。
+- 超限时按顺序截断并令 `truncated=true`：
+  1. 丢最旧的历史消息；
+  2. 丢最旧的工具结果；
+  3. 丢可选的 knowledge/tool 片段；
+  4. 只保留输入主干（`schema_version/task_no/disease_code/analysis_window/cases`），丢可选数组；
+  5. 仍超限，抛 `PromptException(PROMPT-4091, "超出上下文或 Token 限制")`。
+- 空输入：`PromptException(PROMPT-4001, "上下文输入为空")`。
+- 组装过程中其他失败：`PromptException(PROMPT-5001, "上下文构建失败")`。
+
+注意：`build_context` 输入字段在报告里是 `taskNo/taskType/inputBundle/historyMessages/toolResults`，这里用 snake_case 参数，意义一一对应；`knowledge_hits` 和 `tool_templates` 是可选扩展参数，当前没有数据时传空不会影响。
+
+## 其他部分
+
+### 输入
+
+`input/load.py` 读取用户提供的 `agent-input-v0.2` 模板，`schemas/agent-input-v0.2.schema.json` 负责模板校验；缺失的可选数组会补成 `[]`。必填/可选字段见 [docs/输入字段分析.md](docs/输入字段分析.md)。
+
+### 知识库
+
+当前只有 [knowledge/README.md](knowledge/README.md) 和空 `__init__.py`，没有检索实现。
+`prompt_assembler.py` 的 `knowledge_hits` 支持报告 `search_knowledge` 返回的命中字段（`knowledgeId/title/source/version/snippet/score`）。没有资料时完全不影响；以后补资料直接传入即可。
+
+### 工具
+
+`tools/tool_template.py` 定义了 `ToolTemplate`：
+
+```text
+tool_id、tool_message、parameters、implementation、
+read_only、timeout_seconds、max_retries
+```
+
+当前没有具体工具，`implementation` 可以留空。`llm/orchestrator.py` 已保留 `action=tool_call` → 执行 → 工具结果回填 → 再调模型 的循环；可以用 `tools={tool_id: implementation}` 或 `tool_templates=[ToolTemplate(...)]` 传入，后者会自动生成实现映射并写入 prompt 工具清单。
+
+### 大模型与输出
+
+`llm/openai_client.py` 使用 OpenAI SDK：
+
+```python
+client = OpenAI(api_key=api_key, base_url=base_url)
+response = client.chat.completions.create(
+    model=model, messages=messages, temperature=0.1, max_tokens=4096,
+)
+```
+
+环境变量：`LLM_API_KEY`（必填）、`LLM_BASE_URL`（默认 `https://api.deepseek.com/v1`）、`LLM_MODEL`（默认 `deepseek-chat`）、`LLM_TEMPERATURE`、`LLM_MAX_TOKENS`。
+
+`output/result.py` 解析模型 JSON，用输出 Schema 校验候选链/主链建议，并检查 `task_no`、病例/场所引用、时间顺序和候选链编号是否重复。
+
+## 运行
+
+依赖见 `requirements.txt`（`openai`、`jsonschema`）。在 `agent` 目录：
 
 ```powershell
 $env:PYTHONUTF8 = "1"
 python agent.py --input examples/demo_input.json --mock --output runs/mock_output.json
 ```
 
-注意：`mock_final_response.json` 是测试夹具，不是真实模型推理结果。
-
-### 调 OpenAI 兼容模型
+真实模型调用：
 
 ```powershell
 $env:LLM_API_KEY = "你的API Key"
@@ -73,85 +157,7 @@ $env:LLM_MODEL = "deepseek-chat"
 python agent.py --input examples/demo_input.json --output runs/output.json
 ```
 
-`llm/openai_client.py` 使用 OpenAI SDK：
-
-```python
-client = OpenAI(api_key=api_key, base_url=base_url)
-response = client.chat.completions.create(
-    model=model,
-    messages=messages,
-    temperature=0.1,
-    max_tokens=4096,
-)
-```
-
-可选环境变量：`LLM_TEMPERATURE`（默认 `0.1`）、`LLM_MAX_TOKENS`（默认 `4096`）。
-本次没有提供真实 API Key，所以真实模型尚未实际调用；SDK 调用参数已用 mock 客户端测试。
-
-## 输入
-
-`input/load.py` 使用 `schemas/agent-input-v0.2.schema.json` 校验。
-
-- 顶层必填：`schema_version`、`task_no`、`disease_code`、`analysis_window`、`cases`
-- 可省略或 `null`：`batch_id`、`persons`、`venues`、`tracks`、`contacts`、`lab_results`、`epi_records`、`rule_params`
-- 缺失的可选数组自动补成 `[]`
-- 字段必填/可选分析见 [docs/输入字段分析.md](docs/输入字段分析.md)
-
-`templates/agent-input.template.json` 是清空实例值的完整模板。`examples/demo_input.json` 是合成 demo 数据。
-
-## Prompt
-
-`prompt/messages.py` 包含：
-
-- `PERSONA_PROMPT`：最小人设提示词；
-- `OUTPUT_FORMAT_PROMPT`：只返回一个 JSON，格式为：
-
-```json
-{"action":"final","result":{"schema_version":"agent-output-v0.1","task_no":"...","candidate_links":[],"confirmed_links":[]}}
-```
-
-当前 `tools/` 是空包，所以提示词明确说明没有工具，只能返回 `action=final`。
-以后接入工具后再在提示词中添加工具清单和 `tool_call` 格式。
-
-提示词是按报告字段起草的，不是报告原文；版本 `mini-agent-prompt-draft-v0.3`。详见 [docs/提示词来源.md](docs/提示词来源.md)。
-
-## 输出
-
-最终 `final.result` 顶层：
-
-```json
-{
-  "schema_version": "agent-output-v0.1",
-  "task_no": "...",
-  "candidate_links": [],
-  "confirmed_links": []
-}
-```
-
-- `candidate_links`：候选传播链，字段来自报告 3.5 和表4-9
-- `confirmed_links`：待审主链建议，字段来自报告 3.5 和表4-11
-- 主链建议 `status=PENDING_REVIEW`
-- `link_no`、`exposure_event_no`、`source_candidate_no`、`expert_approved_by` 必须为 null
-
-`output/result.py` 会先过 JSON Schema，再检查 `task_no`、病例/场所编号引用、时间顺序、候选链编号是否重复。
-
-## 核心循环
-
-`llm/orchestrator.py`：
-
-```text
-while 步数 < 4:
-    raw = llm_call(messages)
-    decision = parse_json(raw)
-    action == "final"     -> 校验并返回 result
-    action == "tool_call" -> 执行 tools[名称](**参数)，把 assistant 的 tool_call 和工具返回追加进 messages，继续
-```
-
-- 最大 4 步，防止死循环；
-- 未知 action、未知工具、参数错误、最终结果不合法都会抛明确错误；
-- 工具结果以 JSON 放回 user 消息；
-- 当前 `tools` 包为空，默认 `tools={}`，所以真实运行时只能走 `final`；
-- 测试里注入一个临时工具，验证了 tool_call→工具执行→回填→final 的循环仍然可用。
+本次没有 API Key，真实模型未实际调用；OpenAI SDK 调用参数用 mock 客户端测试过。
 
 ## 测试
 
@@ -159,13 +165,14 @@ while 步数 < 4:
 python -m unittest discover -s tests -t . -v
 ```
 
-当前结果：**21 个测试通过**。覆盖输入模板/Schema、提示词、OpenAI SDK 调用参数、核心循环、工具回填、最大步数和 final 结果校验。
+当前 **34 个测试通过**，包括：
 
-## 与上一版相比删改了什么
+- 输入模板与 JSON Schema 校验；
+- 提示词模板选择、变量填充、知识片段可选、工具清单可选；
+- 上下文消息顺序、`tokenCount`、截断 `truncated`、`PROMPT-4001/4091/5001`；
+- 工具模板字段、提示词渲染、tool_call→回填→final 循环；
+- OpenAI SDK 参数、环境变量、最大步数和最终结果引用校验。
 
-- 删除 `mini_agent/`、`input_data.py`、`prompts.py`、`llm.py`、`mock_llm.py`、`tools.py` 这些平铺文件；
-- 现在按大类目录放：`input/`、`prompt/`、`knowledge/`、`tools/`、`llm/`、`output/`；
-- 原来自己写的大模型 HTTP 客户端改成 OpenAI SDK；
-- 原来手写的输入/输出校验改为 JSON Schema（jsonschema 负责格式/枚举，少量引用检查由 output/result.py 负责）；
-- `knowledge/` 和 `tools/` 按你的要求先创建为空包；
-- 功能保留：读取输入、提示词、模型调用、输出候选链和主链建议、校验、非法输出报错。
+## Prompt 来源
+
+提示词是经允许后按报告字段起草的，**不是报告原文**，当前版本 `agent-prompt-v1.0-draft`。详见 [docs/提示词来源.md](docs/提示词来源.md)。

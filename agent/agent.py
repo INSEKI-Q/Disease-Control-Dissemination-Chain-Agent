@@ -22,6 +22,7 @@ from input.load import load_input
 from llm.mock import MockLLM
 from llm.openai_client import call_llm
 from llm.orchestrator import MAX_STEPS, run_agent
+from prompt.prompt_assembler import PromptException
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -49,7 +50,7 @@ def main(argv=None) -> int:
         input_data = load_input(args.input)
         model = _mock_llm() if args.mock else call_llm
         result = run_agent(input_data, llm_call=model, max_steps=args.max_steps)
-    except (ValueError, RuntimeError, FileNotFoundError) as exc:
+    except (ValueError, RuntimeError, FileNotFoundError, PromptException) as exc:
         print(f"运行失败：{exc}", file=sys.stderr)
         return 2
 

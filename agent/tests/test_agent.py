@@ -10,6 +10,7 @@ import agent
 from input.load import load_input
 from llm.orchestrator import run_agent
 from output.result import parse_json
+from tools import ToolTemplate
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -60,8 +61,32 @@ class AgentLoopTests(unittest.TestCase):
         self.assertEqual(second_messages[-2]["role"], "assistant")
         self.assertEqual(second_messages[-2]["content"], self.tool_call)
         self.assertEqual(second_messages[-1]["role"], "user")
-        self.assertIn("工具返回：", second_messages[-1]["content"])
+        self.assertIn("工具返回（tool_id=lookup）", second_messages[-1]["content"])
         self.assertIn('"found": true', second_messages[-1]["content"])
+
+    def test_tool_templates_supply_prompt_list_and_implementation(self):
+        calls = []
+        replies = [self.tool_call, self.final]
+        template = ToolTemplate(
+            tool_id="lookup",
+            tool_message="测试查找工具",
+            parameters={"type": "object", "properties": {"value": {"type": "string"}}},
+            implementation=lambda value: {"value": value, "found": True},
+        )
+
+        def fake_llm(messages):
+            calls.append(copy.deepcopy(messages))
+            return replies.pop(0)
+
+        result = run_agent(
+            self.input_data,
+            llm_call=fake_llm,
+            tool_templates=[template],
+            echo=lambda text: None,
+        )
+        self.assertEqual(result["task_no"], self.input_data["task_no"])
+        self.assertIn("测试查找工具", calls[0][0]["content"])
+        self.assertIn('"action":"tool_call"', calls[0][0]["content"])
 
     def test_unknown_tool_and_unknown_action_fail(self):
         def unknown_tool(messages):
