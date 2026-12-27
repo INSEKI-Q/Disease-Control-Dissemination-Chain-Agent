@@ -1,0 +1,33 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: epidemic-chain-auth
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://127.0.0.1:3306/epidemic_chain?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:hanwen20060212}
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+      schema-locations: classpath:schema.sql
+      data-locations: classpath:data.sql
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+
+app:
+  jwt:
+    # 本地课设默认值；可通过 JWT_SECRET 环境变量覆盖。上线生产前必须更换。
+    secret: ${JWT_SECRET:local-course-jwt-secret-change-me-2026-12-27-epidemic}
+    expiration-seconds: ${JWT_EXPIRATION_SECONDS:7200}
+
+logging:
+  level:
+    root: INFO
