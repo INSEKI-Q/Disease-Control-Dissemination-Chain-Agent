@@ -7,9 +7,10 @@
 | 文档模块/大类 | 目录 | 当前内容 |
 |---|---|---|
 | 输入 | `input/` | `load.py`：读取 `agent-input-v0.2` 并用 JSON Schema 校验 |
+| 数据校验与预处理（模块4） | `validation/` | `data_cleaner.py` + `rule_validator.py`：清洗、必填/引用校验、完整度评分 |
 | 提示词与上下文构建（模块7） | `prompt/` | `prompt_assembler.py` + `context_builder.py` |
 | 知识库检索（模块8） | `knowledge/` | 只有说明和 `__init__.py`；没有检索实现，但 prompt/context 已预留知识片段 |
-| 工具/Skill 调用（模块9） | `tools/` | 只有 `ToolTemplate` 模板和说明；没有具体业务工具 |
+| 工具/Skill 调用（模块9） | `tools/` | `tool_template.py` + `chain_confidence.py`：可信度评分工具和工具模板 |
 | 大模型推理与编排（模块10） | `llm/` | `openai_client.py`（OpenAI SDK）、`orchestrator.py`（核心循环）、`mock.py` |
 | 输出解析与校验（模块11） | `output/` | `result.py`：JSON 解析、输出 Schema 与引用校验 |
 
@@ -21,6 +22,9 @@
 agent/
 ├── agent.py
 ├── input/load.py
+├── validation/
+│   ├── data_cleaner.py           # 去重、字符串规范
+│   └── rule_validator.py         # 必填/时间/引用校验、完整度评分
 ├── prompt/
 │   ├── __init__.py
 │   ├── prompt_assembler.py       # 提示词组装器
@@ -31,6 +35,7 @@ agent/
 ├── tools/
 │   ├── __init__.py
 │   ├── tool_template.py          # ToolTemplate
+│   ├── chain_confidence.py       # 主链/候选链可信度评分工具
 │   └── README.md
 ├── llm/
 │   ├── __init__.py
@@ -102,7 +107,24 @@ build_context(
 
 注意：`build_context` 输入字段在报告里是 `taskNo/taskType/inputBundle/historyMessages/toolResults`，这里用 snake_case 参数，意义一一对应；`knowledge_hits` 和 `tool_templates` 是可选扩展参数，当前没有数据时传空不会影响。
 
-## 其他部分
+## 模块4：数据校验与预处理（主推理前固定执行）
+
+`agent.py` 在读入 JSON 后、调用大模型之前，会执行 `validation/preprocess_input`：
+
+1. **数据清洗** `data_cleaner.py`：去首尾空白，按业务编号去重（同一编号只留第一条）。
+2. **必须资料检查** `rule_validator.py`：
+   - 必须有 `cases`、`venues`、`tracks`，缺失或为空抛 `ValidationException(VALID-4001, "缺少必须资料：...")`；
+   - 输入模板字段/类型不符合要求也抛 `VALID-4001`；
+   - 时间倒置（tracks/contacts/analysis_window）抛 `VALID-4001`；
+   - 已有的引用编号必须能在对应数组中查到，否则抛 `VALID-4001`。
+3. **完整度评分**（0—100）：
+   - `dataset_availability`：七个数据数组中有数据的比例（权重 40%）；
+   - `field_completeness`：已有数据行里模板字段被填的比例（权重 60%）；
+   - `completeness_score = 0.4 × dataset_availability + 0.6 × field_completeness`；
+   - 阈值 **70**，低于阈值抛 `ValidationException(VALID-4001, "数据完整度不足...")`。
+4. 通过后返回清洗后的统一输入，再进入主推理。
+
+完整度明细（各数组行数、填充率、缺失数组、分数）在 `preprocess_input` 的返回值中；CLI 会打印分数，并可通过 `--quality-output` 保存。
 
 ### 输入
 
@@ -122,7 +144,24 @@ tool_id、tool_message、parameters、implementation、
 read_only、timeout_seconds、max_retries
 ```
 
-当前没有具体工具，`implementation` 可以留空。`llm/orchestrator.py` 已保留 `action=tool_call` → 执行 → 工具结果回填 → 再调模型 的循环；可以用 `tools={tool_id: implementation}` 或 `tool_templates=[ToolTemplate(...)]` 传入，后者会自动生成实现映射并写入 prompt 工具清单。
+当前已有一个内部业务工具 `tools/chain_confidence.py` 的 `evaluate_chain_confidence`，没有任何来自外部数据库/业务表的工具。以后新增工具时仍按 `ToolTemplate` 登记。`llm/orchestrator.py` 支持 `action=tool_call` → 执行 → 工具结果回填 → 再调模型；可以传 `tools={tool_id: implementation}` 或 `tool_templates=[ToolTemplate(...)]`，后者会自动生成实现映射并写入 prompt 工具清单。
+
+### 传播链可信度评分门禁
+
+`llm/orchestrator.py` 在模型输出 `action=final` 后，会**强制追加一轮大模型调用**，要求模型调用 `evaluate_chain_confidence`（`params={}`）。真正的待评分结果由编排器保存在 `pending_result` 中，工具不能接受模型自造分数。
+
+评分指标（满分 100，独立计算）：
+
+- 候选链 `candidate_score`，阈值 **85**
+  - 病例引用 20、场所引用 15、暴露时间窗 15、证据非空 10、证据可追溯 20、模型理由 20
+- 主链建议 `confirmed_score`，阈值 **90**
+  - 病例引用 20、场所引用 10、暴露时间窗 15、证据摘要 10、对应候选链支持 20、待审安全 15、代次 10
+- 任一链低于自己的阈值则 `passed=false`、`need_optimization=true`，编排器把扣分项/问题回填给模型，要求优化后重新 `action=final`；新 final 会再次强制调用评分工具。
+- 最多 `max_score_attempts=3` 次；仍不达标时**调用内部工具 `request_human_review`**，返回低分结果但标记 `requires_human_review=true`，不伪造通过。
+- `candidate_links` / `confirmed_links` 为空数组时视为没有待检查项，分数 100、通过。
+- 分数是显式 demo 硬指标，只做 Agent 自检和排序，不是传播概率。
+
+详细权重和判定见 [docs/可信度评分规则.md](docs/可信度评分规则.md)。评分结果通过 `run_agent(..., quality_out={})` 返回，CLI 用 `--quality-output` 保存。
 
 ### 大模型与输出
 
@@ -165,12 +204,14 @@ python agent.py --input examples/demo_input.json --output runs/output.json
 python -m unittest discover -s tests -t . -v
 ```
 
-当前 **34 个测试通过**，包括：
+当前 **49 个测试通过**，包括：
 
 - 输入模板与 JSON Schema 校验；
 - 提示词模板选择、变量填充、知识片段可选、工具清单可选；
 - 上下文消息顺序、`tokenCount`、截断 `truncated`、`PROMPT-4001/4091/5001`；
 - 工具模板字段、提示词渲染、tool_call→回填→final 循环；
+- 模块4：去重、必须资料缺失异常、时间倒置/引用校验、完整度评分与阈值；
+- 可信度评分：候选链/主链独立分数、证据不可追溯降分、阈值门禁、优化循环、3 次失败转人工；
 - OpenAI SDK 参数、环境变量、最大步数和最终结果引用校验。
 
 ## Prompt 来源

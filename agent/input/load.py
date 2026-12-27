@@ -6,6 +6,7 @@
 
 import json
 from datetime import datetime
+from copy import deepcopy
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
@@ -72,6 +73,19 @@ def validate_input_data(data) -> list[str]:
     return errors
 
 
+def normalize_input(data: dict) -> dict:
+    """校验输入，并返回把缺失可选数组补成空数组后的副本。"""
+    errors = validate_input_data(data)
+    if errors:
+        raise ValueError("输入数据校验失败：\n" + "\n".join(f"- {error}" for error in errors))
+
+    normalized = deepcopy(data)
+    for array_name in OPTIONAL_ARRAYS:
+        if normalized.get(array_name) is None:
+            normalized[array_name] = []
+    return normalized
+
+
 def load_input(path) -> dict:
     """读取输入 JSON，检查模型，并把缺失的可选数组补成空数组。"""
     file_path = Path(path)
@@ -81,12 +95,4 @@ def load_input(path) -> dict:
         raise FileNotFoundError(f"找不到输入文件：{file_path}") from exc
     except json.JSONDecodeError as exc:
         raise ValueError(f"输入文件不是合法 JSON：{file_path}: {exc}") from exc
-
-    errors = validate_input_data(data)
-    if errors:
-        raise ValueError("输入数据校验失败：\n" + "\n".join(f"- {error}" for error in errors))
-
-    for array_name in OPTIONAL_ARRAYS:
-        if data.get(array_name) is None:
-            data[array_name] = []
-    return data
+    return normalize_input(data)

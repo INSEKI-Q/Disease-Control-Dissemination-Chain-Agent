@@ -19,6 +19,9 @@ class AgentLoopTests(unittest.TestCase):
     def setUp(self):
         self.input_data = load_input(ROOT / "examples" / "demo_input.json")
         self.final = (ROOT / "examples" / "mock_final_response.json").read_text(encoding="utf-8")
+        self.confidence_call = (
+            ROOT / "examples" / "mock_confidence_tool_call_response.json"
+        ).read_text(encoding="utf-8")
         self.tool_call = (
             '{"action":"tool_call","tool":"lookup","params":{"value":"V001"}}'
         )
@@ -29,20 +32,28 @@ class AgentLoopTests(unittest.TestCase):
 
     def test_direct_final(self):
         calls = []
+        replies = [self.final, self.confidence_call]
 
         def fake_llm(messages):
             calls.append(copy.deepcopy(messages))
-            return self.final
+            return replies.pop(0)
 
-        result = run_agent(self.input_data, llm_call=fake_llm, echo=lambda text: None)
+        quality = {}
+        result = run_agent(
+            self.input_data, llm_call=fake_llm, echo=lambda text: None, quality_out=quality
+        )
         self.assertEqual(result["task_no"], self.input_data["task_no"])
-        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(calls), 2)
         self.assertEqual(len(result["candidate_links"]), 1)
         self.assertEqual(result["confirmed_links"][0]["status"], "PENDING_REVIEW")
+        self.assertTrue(quality["passed"])
+        self.assertEqual(quality["candidate_score"], 100)
+        self.assertEqual(quality["confirmed_score"], 100)
+        self.assertEqual(quality["score_attempts"], 1)
 
     def test_tool_call_is_executed_and_result_is_sent_back(self):
         calls = []
-        replies = [self.tool_call, self.final]
+        replies = [self.tool_call, self.final, self.confidence_call]
 
         def fake_llm(messages):
             calls.append(copy.deepcopy(messages))
@@ -55,7 +66,7 @@ class AgentLoopTests(unittest.TestCase):
             echo=lambda text: None,
         )
         self.assertEqual(result["task_no"], self.input_data["task_no"])
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), 3)
         # 第 2 次调模型时，消息中必须包含上一轮的 tool_call 和工具返回。
         second_messages = calls[1]
         self.assertEqual(second_messages[-2]["role"], "assistant")
@@ -66,7 +77,7 @@ class AgentLoopTests(unittest.TestCase):
 
     def test_tool_templates_supply_prompt_list_and_implementation(self):
         calls = []
-        replies = [self.tool_call, self.final]
+        replies = [self.tool_call, self.final, self.confidence_call]
         template = ToolTemplate(
             tool_id="lookup",
             tool_message="测试查找工具",
@@ -87,6 +98,65 @@ class AgentLoopTests(unittest.TestCase):
         self.assertEqual(result["task_no"], self.input_data["task_no"])
         self.assertIn("测试查找工具", calls[0][0]["content"])
         self.assertIn('"action":"tool_call"', calls[0][0]["content"])
+
+    def test_low_score_triggers_optimization_and_rescore(self):
+        bad = json.loads(self.final)
+        low_candidate = bad["result"]["candidate_links"][0]
+        low_candidate["venue_code"] = None
+        low_candidate["exposure_start"] = None
+        low_candidate["exposure_end"] = None
+        low_candidate["evidence_refs"] = []
+        low_final = json.dumps(bad, ensure_ascii=False)
+        calls = []
+        replies = [low_final, self.confidence_call, self.final, self.confidence_call]
+
+        def fake_llm(messages):
+            calls.append(copy.deepcopy(messages))
+            return replies.pop(0)
+
+        quality = {}
+        result = run_agent(
+            self.input_data,
+            llm_call=fake_llm,
+            echo=lambda text: None,
+            quality_out=quality,
+        )
+        self.assertEqual(result, json.loads(self.final)["result"])
+        self.assertEqual(len(calls), 4)
+        self.assertTrue(quality["passed"])
+        self.assertEqual(quality["score_attempts"], 2)
+        # 第 3 次模型调用前，上下文里应已经带回低分反馈。
+        self.assertIn("可信度评分未达到阈值", calls[2][-1]["content"])
+
+    def test_repeated_low_score_calls_human_review_after_max_attempts(self):
+        bad = json.loads(self.final)
+        bad["result"]["candidate_links"][0]["evidence_refs"] = []
+        bad["result"]["candidate_links"][0]["venue_code"] = None
+        bad["result"]["candidate_links"][0]["exposure_start"] = None
+        bad["result"]["candidate_links"][0]["exposure_end"] = None
+        bad_text = json.dumps(bad, ensure_ascii=False)
+        replies = [bad_text, self.confidence_call] * 3
+        seen_texts = []
+
+        def fake_llm(_messages):
+            return replies.pop(0)
+
+        def echo(text):
+            seen_texts.append(text)
+
+        quality = {}
+        result = run_agent(
+            self.input_data,
+            llm_call=fake_llm,
+            echo=echo,
+            max_score_attempts=3,
+            quality_out=quality,
+        )
+        self.assertEqual(result, bad["result"])
+        self.assertEqual(quality["score_attempts"], 3)
+        self.assertFalse(quality["passed"])
+        self.assertTrue(quality["requires_human_review"])
+        self.assertTrue(any("[工具 request_human_review 返回]" in item for item in seen_texts))
 
     def test_unknown_tool_and_unknown_action_fail(self):
         def unknown_tool(messages):

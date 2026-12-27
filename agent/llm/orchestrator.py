@@ -1,20 +1,45 @@
-"""大模型推理与编排（对应报告模块10）：
+"""大模型推理与编排（对应报告模块10）。
 
-第 5 块核心执行循环：
-    调模型 -> 如果模型要调工具，执行工具并回填 -> 再调模型 -> 收到 final 结束
+循环：
+    调模型 -> 如果 action=tool_call 就执行并回填 -> 再调模型
+    -> action=final 时，必须先固定增加一轮“调用可信度评分工具”
+    -> 分数通过才返回；低于阈值则让模型优化后重新 final，最多 3 次
+    -> 3 次仍低分，调用 request_human_review 并返回低分结果（保持待审）
 
-当前 tools 包是空包。run_agent 仍保留了 tools 参数和 tool_call 分支，
-以后把工具函数放进 tools/ 并传进来，就可以接上。
+这层自己不写数据库，不负责人工审批。
 """
 
 import json
 
 from llm.openai_client import call_llm
 from output.result import parse_json, validate_final_result
-from prompt.context_builder import build_context
-from prompt.context_builder import tool_result_messages
+from prompt.context_builder import build_context, tool_result_messages
+from tools.chain_confidence import (
+    CONFIDENCE_TOOL_ID,
+    HUMAN_REVIEW_TOOL_ID,
+    make_confidence_tool,
+    request_human_review,
+)
+from tools.tool_template import ToolTemplate
 
-MAX_STEPS = 4
+MAX_STEPS = 10
+MAX_SCORE_ATTEMPTS = 3
+
+
+def _copy_quality(target: dict | None, confidence: dict, attempts: int, passed: bool):
+    """把本次可信度评分写入调用方传进来的 quality_out 字典。"""
+    if target is None:
+        return
+    target.update(confidence)
+    target["score_attempts"] = attempts
+    target["passed"] = passed
+    target["requires_human_review"] = not passed
+
+
+def _echo_final(echo, result) -> None:
+    """通关或转人工后，都打印最后一份候选链/主链结果。"""
+    echo("\n[最终输出]")
+    echo(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 def run_agent(
@@ -27,30 +52,49 @@ def run_agent(
         task_type="INITIAL",
         knowledge_hits=None,
         context_max_tokens=None,
+        max_score_attempts=MAX_SCORE_ATTEMPTS,
+        quality_out=None,
 ):
-    """执行最小 Agent 循环，返回通过校验的 final.result。
+    """执行带可信度门禁的最小 Agent 循环，返回 final.result。
 
     参数：
     - input_data：已经通过 input.load_input 检查的输入字典；
-    - llm_call(messages)：返回模型文字的函数；默认调用真实大模型；
-    - tools：工具名到函数的映射；当前 tools 包为空，默认 {}；
-    - tool_templates：可选工具定义列表；给出后会写进 prompt，
-      并自动用 tool_id/implementation 生成 [tool_id]: [implementation] 映射；
-    - max_steps：最大循环步数，防止死循环；
-    - echo：打印函数，测试时可换成不输出的函数；
-    - task_type：INITIAL 或 REVISION，对应提示词模板；
-    - knowledge_hits：可选的知识库片段；为空也不影响；
-    - context_max_tokens：可选上下文 Token 上限。
+    - llm_call(messages)：返回模型文字的函数；
+    - tools：额外工具名到函数的映射；
+    - tool_templates：额外 ToolTemplate 列表；
+    - max_steps：最大模型调用步数，防止死循环；
+    - echo：打印函数；测试时可换成不输出的函数；
+    - task_type：INITIAL 或 REVISION；
+    - knowledge_hits：可选知识库片段；
+    - context_max_tokens：可选上下文 Token 上限；
+    - max_score_attempts：可信度评分最多尝试次数（默认 3）；
+    - quality_out：可选可变字典，用于接收评分和是否转人工复核。
     """
-    if not tools and tool_templates:
-        # ToolTemplate 提供 tool_id 和 implementation；只登记有实现的模板。
-        tools = {
-            template.tool_id: template.implementation
-            for template in tool_templates
-            if getattr(template, "implementation", None) is not None
-        }
-    tools = tools or {}
+    if not isinstance(max_score_attempts, int) or max_score_attempts < 1:
+        raise ValueError("max_score_attempts 必须是正整数")
+
+    # pending_holder 让评分工具读到“上一轮 final 的结果”；
+    # 这个值由本编排器维护，模型不能伪造评分。
+    pending_holder = {"result": None}
+    confidence_template = make_confidence_tool(
+        input_data, lambda: pending_holder["result"]
+    )
+    user_templates = list(tool_templates or [])
+    all_templates = [confidence_template] + [
+        item for item in user_templates if getattr(item, "tool_id", None) != CONFIDENCE_TOOL_ID
+    ]
+
+    # 用户显式传的 tools 优先；内部可信度工具始终强制存在。
+    tool_map = dict(tools or {})
+    for template in user_templates:
+        if getattr(template, "implementation", None) is not None:
+            tool_map.setdefault(template.tool_id, template.implementation)
+    tool_map[CONFIDENCE_TOOL_ID] = confidence_template.implementation
+
     history_messages = []
+    pending_result = None
+    last_confidence = None
+    score_attempts = 0
 
     for step in range(1, max_steps + 1):
         context = build_context(
@@ -59,7 +103,7 @@ def run_agent(
             input_bundle=input_data,
             history_messages=history_messages,
             knowledge_hits=knowledge_hits,
-            tool_templates=tool_templates,
+            tool_templates=all_templates,
             max_tokens=context_max_tokens,
         )
         raw = llm_call(context["messages"])
@@ -67,24 +111,16 @@ def run_agent(
         decision = parse_json(raw)
         action = decision.get("action")
 
-        # 分支1：模型给最终答案 -> 校验、打印、结束。
-        if action == "final":
-            result = decision.get("result")
-            validate_final_result(result, input_data)
-            echo("\n[最终输出]")
-            echo(json.dumps(result, ensure_ascii=False, indent=2))
-            return result
-
-        # 分支2：模型要调工具 -> 执行 -> 把结果塞回上下文继续。
+        # 分支1：模型要求调工具 -> 执行 -> 把结果回填历史消息后继续。
         if action == "tool_call":
             tool_name = decision.get("tool")
             params = decision.get("params") or {}
-            if tool_name not in tools:
-                raise ValueError(f"模型请求了不存在的工具：{tool_name}（当前 tools 为空）")
+            if tool_name not in tool_map:
+                raise ValueError(f"模型请求了不存在的工具：{tool_name}")
             if not isinstance(params, dict):
                 raise ValueError("tool_call.params 必须是对象")
             try:
-                tool_result = tools[tool_name](**params)
+                tool_result = tool_map[tool_name](**params)
             except TypeError as exc:
                 raise ValueError(f"工具 {tool_name} 参数错误：{exc}") from exc
 
@@ -94,8 +130,66 @@ def run_agent(
                 "tool_id": tool_name,
                 "data": tool_result,
             }]))
+
+            # 可信度评分工具是硬门禁；其他工具只按普通工具回填处理。
+            if tool_name == CONFIDENCE_TOOL_ID:
+                if pending_result is None:
+                    # 还没有 final 就先调评分：不增加尝试次数，也不接受评分。
+                    history_messages.append({
+                        "role": "user",
+                        "content": "还没有 final.result 可以评分；请先输出 action=final 的传播链结果。",
+                    })
+                    continue
+                if not isinstance(tool_result, dict) or "passed" not in tool_result:
+                    raise ValueError("可信度评分工具返回格式错误")
+
+                last_confidence = tool_result
+                score_attempts += 1
+                if tool_result.get("passed"):
+                    _copy_quality(quality_out, last_confidence, score_attempts, True)
+                    _echo_final(echo, pending_result)
+                    return pending_result
+
+                if score_attempts >= max_score_attempts:
+                    # 多次优化仍未达到阈值：按用户要求把这个失败处理也作为一个工具调用。
+                    review_tool = ToolTemplate(
+                        tool_id=HUMAN_REVIEW_TOOL_ID,
+                        tool_message="多次优化后仍低分，转人工核实",
+                        implementation=lambda **_: request_human_review(last_confidence, score_attempts),
+                    )
+                    review_result = review_tool.implementation()
+                    echo(f"\n[工具 {HUMAN_REVIEW_TOOL_ID} 返回]\n"
+                         f"{json.dumps(review_result, ensure_ascii=False)}")
+                    _copy_quality(quality_out, last_confidence, score_attempts, False)
+                    _echo_final(echo, pending_result)
+                    return pending_result
+
+                history_messages.append({
+                    "role": "user",
+                    "content": (
+                        "可信度评分未达到阈值。请根据 issues 优化 candidate_links 和 "
+                        "confirmed_links，然后输出新的 action=final JSON；不要提交与上一次相同的低分结果。"
+                    ),
+                })
+            continue
+
+        # 分支2：模型给 final -> 先不接受，强制进入“一轮模型调用评分工具”的步骤。
+        if action == "final":
+            result = decision.get("result")
+            validate_final_result(result, input_data)
+            pending_result = result
+            pending_holder["result"] = result
+            history_messages.append({"role": "assistant", "content": raw})
+            history_messages.append({
+                "role": "user",
+                "content": (
+                    "必须调用工具 evaluate_chain_confidence，对上一轮 final.result 的 "
+                    "candidate_links 和 confirmed_links 做可信度评分。params 传 {}；"
+                    "只输出 tool_call JSON，不要输出 final。"
+                ),
+            })
             continue
 
         raise ValueError("模型每步只能输出 action=tool_call 或 action=final 的 JSON")
 
-    raise RuntimeError(f"达到最大步数 {max_steps}，模型仍未给出 final")
+    raise RuntimeError(f"达到最大步数 {max_steps}，仍未完成可信度评分")
