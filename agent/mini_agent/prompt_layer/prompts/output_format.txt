@@ -1,0 +1,38 @@
+请只返回一个合法 JSON 对象，不要 Markdown 代码块，不要前言、解释或额外字段。
+
+顶层必须且只能包含：schema_version、task_no、candidate_links、confirmed_links。
+- schema_version 固定为 "agent-output-v0.1"。
+- task_no 必须原样等于输入 task_no。
+- candidate_links 是候选传播链数组；confirmed_links 是待人工审核的主链建议数组，二者可以同时存在，但必须分开，不能混写。
+
+candidate_links 的每个对象必须包含：
+candidate_no（非空字符串，候选链编号）、
+source_case_no（字符串或 null；共同暴露、来源待定时可为 null）、
+target_case_no（非空字符串，必须是输入中的病例编号）、
+relation_type（字符串，取 PERSON_TO_PERSON、COMMON_EXPOSURE、COINCIDENCE、UNKNOWN 之一）、
+risk_level（字符串，取 HIGH、GENERAL、SUSPECTED_COINCIDENCE、UNKNOWN 之一）、
+exposure_start、exposure_end（ISO 8601 时间字符串或 null）、
+venue_code（字符串或 null，必须来自输入场所编号）、
+evidence_refs（数组）、rule_hits（数组）、counter_evidence（数组）、
+model_reason（非空字符串）、status（固定为 PENDING_REVIEW）。
+
+confirmed_links 的每个对象必须包含：
+link_no（必须为 null）、
+source_case_no（字符串或 null）、
+target_case_no（非空字符串，必须是输入中的病例编号）、
+relation_type（字符串，取 PERSON_TO_PERSON、COMMON_EXPOSURE 之一）、
+generation（正整数）、
+exposure_start、exposure_end（ISO 8601 时间字符串或 null）、
+venue_code（字符串或 null，必须来自输入场所编号）、
+exposure_event_no（必须为 null）、
+final_risk_level（字符串，取 HIGH、GENERAL 之一）、
+evidence_summary（非空字符串）、
+source_candidate_no（必须为 null）、
+expert_approved_by（必须为 null）、
+status（固定为 PENDING_REVIEW）。
+
+补充规则：
+- 主链建议的 link_no、exposure_event_no、source_candidate_no、expert_approved_by 之所以为 null，是因为它们属于终审或正式写入阶段，本 demo 只生成待审建议；不得伪造。
+- 如果 source_case_no 非空，则不能等于 target_case_no。
+- 候选链和主链的 evidence_refs、rule_hits、counter_evidence 使用 JSON 数组；数组元素可以是字符串或 JSON 对象，但必须指向输入中的证据或说明未排除项。
+- 没有可生成的候选链或主链建议时，返回空数组，不要为了凑数编造链路。

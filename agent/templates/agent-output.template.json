@@ -1,0 +1,39 @@
+{
+  "schema_version": "agent-output-v0.1",
+  "task_no": null,
+  "candidate_links": [
+    {
+      "candidate_no": null,
+      "source_case_no": null,
+      "target_case_no": null,
+      "relation_type": null,
+      "risk_level": null,
+      "exposure_start": null,
+      "exposure_end": null,
+      "venue_code": null,
+      "evidence_refs": [],
+      "rule_hits": [],
+      "counter_evidence": [],
+      "model_reason": null,
+      "status": "PENDING_REVIEW"
+    }
+  ],
+  "confirmed_links": [
+    {
+      "link_no": null,
+      "source_case_no": null,
+      "target_case_no": null,
+      "relation_type": null,
+      "generation": null,
+      "exposure_start": null,
+      "exposure_end": null,
+      "venue_code": null,
+      "exposure_event_no": null,
+      "final_risk_level": null,
+      "evidence_summary": null,
+      "source_candidate_no": null,
+      "expert_approved_by": null,
+      "status": "PENDING_REVIEW"
+    }
+  ]
+}

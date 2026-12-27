@@ -1,0 +1,101 @@
+{
+  "schema_version": "agent-input-v0.2",
+  "task_no": null,
+  "batch_id": null,
+  "disease_code": null,
+  "analysis_window": {
+    "start_at": null,
+    "end_at": null
+  },
+  "persons": [
+    {
+      "person_code": null,
+      "sex": null,
+      "age": null,
+      "occupation": null,
+      "region_code": null
+    }
+  ],
+  "cases": [
+    {
+      "case_no": null,
+      "case_type": null,
+      "clinical_severity": null,
+      "onset_at": null,
+      "diagnosis_at": null,
+      "isolation_start_at": null,
+      "current_status": null
+    }
+  ],
+  "venues": [
+    {
+      "venue_code": null,
+      "venue_name": null,
+      "venue_type": null,
+      "address": null,
+      "indoor_outdoor": null,
+      "area_sqm": null,
+      "ventilation": null
+    }
+  ],
+  "tracks": [
+    {
+      "track_no": null,
+      "person_code": null,
+      "person_role": null,
+      "start_at": null,
+      "end_at": null,
+      "time_precision": null,
+      "venue_code": null,
+      "activity": null,
+      "mask_status": null,
+      "companions": [],
+      "evidence_type": null,
+      "certainty": null
+    }
+  ],
+  "contacts": [
+    {
+      "contact_no": null,
+      "case_no": null,
+      "person_code": null,
+      "relation": null,
+      "exposure_start": null,
+      "exposure_end": null,
+      "venue_code": null,
+      "contact_mode": null,
+      "duration_minutes": null,
+      "mask_status": null
+    }
+  ],
+  "lab_results": [
+    {
+      "sample_no": null,
+      "person_code": null,
+      "venue_code": null,
+      "sample_type": null,
+      "sample_time": null,
+      "result": null,
+      "ct_value": null
+    }
+  ],
+  "epi_records": [
+    {
+      "case_no": null,
+      "record_type": null,
+      "interview_at": null,
+      "paragraph_no": null,
+      "text": null
+    }
+  ],
+  "rule_params": [
+    {
+      "disease_code": null,
+      "param_code": null,
+      "param_value": null,
+      "unit": null,
+      "version_no": null,
+      "effective_from": null
+    }
+  ]
+}

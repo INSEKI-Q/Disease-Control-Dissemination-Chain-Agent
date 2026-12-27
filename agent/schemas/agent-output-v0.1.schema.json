@@ -1,0 +1,228 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/mini-agent/agent-output-v0.1.schema.json",
+  "title": "agent-output-v0.1",
+  "description": "最小 Agent 的输出：候选传播链数组 candidate_links 和待人工审核的主链建议数组 confirmed_links。主链建议的 PENDING_REVIEW 状态及终审字段为 null 是用户确认的 demo 约定，不是正式主链状态枚举。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "task_no",
+    "candidate_links",
+    "confirmed_links"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "agent-output-v0.1"
+    },
+    "task_no": {
+      "type": "string",
+      "minLength": 1
+    },
+    "candidate_links": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/candidate_link"
+      }
+    },
+    "confirmed_links": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/confirmed_link"
+      }
+    }
+  },
+  "$defs": {
+    "candidate_link": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate_no",
+        "source_case_no",
+        "target_case_no",
+        "relation_type",
+        "risk_level",
+        "exposure_start",
+        "exposure_end",
+        "venue_code",
+        "evidence_refs",
+        "rule_hits",
+        "counter_evidence",
+        "model_reason",
+        "status"
+      ],
+      "properties": {
+        "candidate_no": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_case_no": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "target_case_no": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relation_type": {
+          "enum": [
+            "PERSON_TO_PERSON",
+            "COMMON_EXPOSURE",
+            "COINCIDENCE",
+            "UNKNOWN"
+          ]
+        },
+        "risk_level": {
+          "enum": [
+            "HIGH",
+            "GENERAL",
+            "SUSPECTED_COINCIDENCE",
+            "UNKNOWN"
+          ]
+        },
+        "exposure_start": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "exposure_end": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "venue_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "evidence_refs": {
+          "type": "array",
+          "description": "通用 JSON 数组；元素可为字符串或对象"
+        },
+        "rule_hits": {
+          "type": "array",
+          "description": "通用 JSON 数组；元素可为字符串或对象"
+        },
+        "counter_evidence": {
+          "type": "array",
+          "description": "通用 JSON 数组；元素可为字符串或对象"
+        },
+        "model_reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "PENDING_REVIEW"
+          ]
+        }
+      }
+    },
+    "confirmed_link": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "link_no",
+        "source_case_no",
+        "target_case_no",
+        "relation_type",
+        "generation",
+        "exposure_start",
+        "exposure_end",
+        "venue_code",
+        "exposure_event_no",
+        "final_risk_level",
+        "evidence_summary",
+        "source_candidate_no",
+        "expert_approved_by",
+        "status"
+      ],
+      "properties": {
+        "link_no": {
+          "type": "null",
+          "description": "待审主链建议：终审前为 null"
+        },
+        "source_case_no": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "target_case_no": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relation_type": {
+          "enum": [
+            "PERSON_TO_PERSON",
+            "COMMON_EXPOSURE"
+          ]
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "exposure_start": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "exposure_end": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "venue_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "exposure_event_no": {
+          "type": "null",
+          "description": "输入模板无暴露事件，待审主链建议固定 null"
+        },
+        "final_risk_level": {
+          "enum": [
+            "HIGH",
+            "GENERAL"
+          ]
+        },
+        "evidence_summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_candidate_no": {
+          "type": "null",
+          "description": "待审主链建议：终审关联前为 null"
+        },
+        "expert_approved_by": {
+          "type": "null",
+          "description": "待审主链建议：终审前为 null"
+        },
+        "status": {
+          "enum": [
+            "PENDING_REVIEW"
+          ],
+          "description": "用户确认的待审主链建议状态，非表4-11正式链状态枚举"
+        }
+      }
+    }
+  }
+}
