@@ -4,3 +4,5 @@ target/
 .vscode/
 *.log
 *.class
+.pdfbox-cache/
+data/imports/

@@ -65,6 +65,24 @@ public class AuditService {
         auditLogMapper.insert(auditLog);
     }
 
+    /**
+     * 导入模块审计：object_id 使用批次号。
+     */
+    @Transactional
+    public void recordImportSuccess(String action, String batchNo, Map<String, Object> after) {
+        LoginUser operator = SecurityUtils.currentUser();
+        AuditLog auditLog = new AuditLog();
+        auditLog.setUserId(operator.getId());
+        auditLog.setUsername(operator.getUsername());
+        auditLog.setModule("IMPORT");
+        auditLog.setAction(action);
+        auditLog.setObjectType("IMPORT_BATCH");
+        auditLog.setObjectId(batchNo);
+        auditLog.setAfterJson(toJson(after));
+        auditLog.setResult("SUCCESS");
+        auditLogMapper.insert(auditLog);
+    }
+
     private void append(Long userId, String username, String action, String result) {
         AuditLog auditLog = new AuditLog();
         auditLog.setUserId(userId);

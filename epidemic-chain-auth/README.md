@@ -1,6 +1,6 @@
-# 流调传播链智能研判系统——模块1、模块2：用户认证与权限
+# 流调传播链智能研判系统——模块1、2、3：认证权限、数据接入与解析
 
-本工程已实现需求分析文档中的 **3.7.1 模块接口设定（1）用户认证与权限模块（2）用户与权限管理模块**，不包含数据导入、Agent 等其他模块，前端未实现。
+本工程已实现需求分析文档中的 **3.7.1 模块接口设定（1）用户认证与权限模块（2）用户与权限管理模块（3）数据接入与解析模块**，不包含数据校验与预处理、Agent 等其他模块，前端未实现。
 
 ## 1. 对照文档实现范围
 
@@ -24,6 +24,17 @@
 | 对应表 | sys_user、user_permission、audit_log |
 | 自定义异常 | `UserMgmtException`（USER-4001/4041/4091/4092） |
 
+模块3对照：
+
+| 文档要求 | 本项目实现 |
+|---|---|
+| `upload_import_file`：file、sourceOrg、diseaseCode、dataDate、requestId → batchNo、totalRows、successRows、errorRows、errorList | `POST /api/import/upload`（multipart/form-data） |
+| `get_import_batch`：batchNo → batchNo、status、totalRows、successRows、errorRows、errorList | `GET /api/import/batches/{batchNo}` |
+| Excel 模板解析器 | `ExcelTemplateParser`（Apache POI），支持 xlsx，也支持多 sheet |
+| 文档解析器 | `DocumentParser`（Word 用 POI XWPF、PDF 用 PDFBox、TXT） |
+| 对应表 | import_batch、source_file |
+| 自定义异常 | `ImportException`（IMPORT-4001/4002/4003/4041/4091/5001） |
+
 ## 2. 技术栈
 
 - Java 17（本机使用 JDK 21 运行）
@@ -32,6 +43,7 @@
 - MyBatis-Plus 3.5.5 + MySQL 8.0
 - Spring Web / Bean Validation
 - JWT HS256（项目内 `JwtService` 实现，不依赖外部 JWT 库）
+- Apache POI 5.2.5（xlsx、docx）、PDFBox 2.0.24（可复制文字 PDF）
 - JUnit 5/6 + MockMvc + AssertJ + Mockito
 - Maven
 
@@ -46,7 +58,7 @@ src/main/java/com/zhanghanwen/epidemicchain/
 ├── config/SecurityConfig.java                   Spring Security、CORS、过滤器链
 ├── config/JwtProperties.java                    JWT 配置
 ├── config/ClockConfig.java                      JWT 测试可注入的时钟
-└── auth/
+├── auth/
     ├── controller/AuthController.java           login、logout
     ├── service/AuthService.java                 登录/退出编排
     ├── service/LoginUserDetailsService.java     读取 sys_user、user_permission
@@ -62,11 +74,23 @@ src/main/java/com/zhanghanwen/epidemicchain/
     ├── entity/UserPermission.java
     ├── entity/AuditLog.java
     └── mapper/*.java                             MyBatis-Plus Mapper
-└── usermgmt/
+├── usermgmt/
     ├── controller/UserManagementController.java  create_user、assign_role
     ├── service/UserManagementService.java        管理员建号、授权编排
     ├── service/RoleDefinition.java               五类角色的默认权限映射
     └── dto/*.java                                CreateUser/AssignRole 请求和返回
+└── importing/
+    ├── controller/ImportController.java          upload_import_file、get_import_batch
+    ├── service/ImportService.java                解析、批次、归档、幂等、审计
+    ├── service/ImportStorageService.java          原始文件/解析 sidecar/错误报告存储
+    ├── parser/ImportFileParser.java               按扩展名选择解析器
+    ├── parser/ImportTemplate.java                 七类输入模板与字段别名
+    ├── parser/ExcelTemplateParser.java            Excel 模板解析器
+    ├── parser/CsvTemplateParser.java              CSV 模板解析器
+    ├── parser/DocumentParser.java                 Word/PDF/TXT 文本解析器
+    ├── entity/ImportBatch.java
+    ├── entity/SourceFile.java
+    └── mapper/*.java                             MyBatis-Plus Mapper
 ```
 
 ## 4. 数据库
@@ -75,6 +99,7 @@ src/main/java/com/zhanghanwen/epidemicchain/
 - 测试库：`epidemic_chain_test`
 - 启动时通过 `spring.sql.init` 自动执行 [schema.sql](src/main/resources/schema.sql) 和 [data.sql](src/main/resources/data.sql)。
 - 使用文档表4-1 `sys_user`、表4-2 `user_permission`、表4-12 `audit_log`，字段按文档；默认补充 `id`、`created_at`，可更新表补充 `updated_at`。
+- 模块3新增文档表4-3 `import_batch` 和表4-13 中 `source_file`，字段按文档表格；`source_file.sha256` 唯一索引用于重复导入判断。
 - `audit_log` 只追加，不提供更新或删除接口。
 - MySQL 连接默认值见 [application.yml](src/main/resources/application.yml)：`root / hanwen20060212`，可用 `MYSQL_USERNAME`、`MYSQL_PASSWORD` 环境变量覆盖。
 
@@ -232,6 +257,78 @@ Authorization: Bearer <登录返回的 token>
 | 专家/科室负责人 | link:final_approve |
 | 审计人员 | audit:read |
 
+### 7.6 上传并解析 upload_import_file
+
+`POST /api/import/upload`，`multipart/form-data`，需要数据管理员的 `data:import` 权限。
+
+表单字段：
+
+| 字段 | 说明 |
+|---|---|
+| file | 上传文件（xlsx、csv、docx、txt、可复制文字 pdf） |
+| sourceOrg | 来源机构 |
+| diseaseCode | 病种代码 |
+| dataDate | 资料日期，格式 yyyy-MM-dd |
+| requestId | 请求幂等号 |
+
+成功返回：
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "batchNo": "IB-2-1A2B3C4D5E6F7A8B9C0D",
+    "totalRows": 3,
+    "successRows": 3,
+    "errorRows": 0,
+    "errorList": []
+  }
+}
+```
+
+解析与归档行为：
+
+- **xlsx**：按七类输入模板解析；sheet 名支持“人员表、病例表、场所表、活动轨迹表、密切接触记录表、采样检测结果表、流调笔录表”等别名，也支持按表头自动识别。一个工作簿可含多个数据 sheet。表头支持文档中的英文字段名和中文名称。
+- **csv**：按表头识别七类模板之一，支持 BOM、逗号、双引号转义、引号内换行。
+- **docx/pdf/txt**：作为文档文本解析，提取带 `paragraphNo`/`pageNo` 的文本块（不按表格模板映射）。
+- 模板字段来自文档 3.5 的“输入文件多模块数据字典”（人员、病例、场所、轨迹、密接、检测、笔录）。
+- 解析完成后写入 `import_batch`（status=PARSED、file_count=1）和 `source_file`；原始文件保存到 `app.import.storage-root/source/...`，设为只读；解析结果写入 `parsed/<batchNo>.json`，错误明细写入 `error/<batchNo>.json`（error_file_path）。
+- **不写任何业务事实表，不调用 Agent，不做模块4的业务规则清洗/校验。**
+- 同一用户 + 同一 requestId 重试：返回原批次结果，不重复建档；同一文件（sha256 相同）换 requestId 再传：返回 `IMPORT-4091`。
+
+失败：
+
+- `IMPORT-4001 文件为空`
+- `IMPORT-4002 文件格式错误`（扩展名不支持、损坏的 xlsx、PDF/Word 解析失败等）
+- `IMPORT-4003 缺少必填列`（模板表头缺少文档规定字段）
+- `IMPORT-4091 重复导入`
+- `IMPORT-5001 导入失败`
+- 未登录 401、无 `data:import` 权限 403
+
+### 7.7 查询导入批次 get_import_batch
+
+`GET /api/import/batches/{batchNo}`，需要 `data:import` 权限。
+
+成功返回：
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "batchNo": "IB-2-...",
+    "status": "PARSED",
+    "totalRows": 3,
+    "successRows": 3,
+    "errorRows": 0,
+    "errorList": []
+  }
+}
+```
+
+批次不存在返回 404 `IMPORT-4041`；不返回其他批次数据；查询用 SLF4J 记录 operatorId 和 batchNo。
+
 ## 8. 认证与权限处理
 
 1. `login` 先在 `AuthService` 校验密码格式，再交给 `AuthenticationManager`。
@@ -261,7 +358,7 @@ Authorization: Bearer <登录返回的 token>
 mvn test
 ```
 
-本机已执行通过 **21 个测试**，覆盖：
+本机已执行通过 **27 个测试**，覆盖：
 
 - 正确登录、登录响应字段
 - 密码格式错误、错误密码、未知用户
@@ -276,6 +373,11 @@ mvn test
 - 模块2：参数错误、用户名重复、无管理员权限
 - 模块2：分配角色、权限替换、旧 token 立即按新权限生效
 - 模块2：用户不存在、用户状态冲突、非法角色不修改原授权
+- 模块3：xlsx 多 sheet 解析、中文/英文字段映射、导入批次与 source_file 归档
+- 模块3：CSV、Word、PDF 解析与错误明细
+- 模块3：文件为空、格式错误、缺列、非法扩展名
+- 模块3：requestId 幂等、同文件换 requestId 的重复导入
+- 模块3：上传/查询的 data:import 权限、批次不存在
 
 测试使用 `epidemic_chain_test` 数据库，不影响开发库 `epidemic_chain`。
 
@@ -289,6 +391,10 @@ mvn test
 6. 模块 1 不包含用户创建、角色分配、密码重置和前端页面；这些属于模块 2 或后续页面。
 7. 模块2的账号建号和授权按文档的两个接口实现。`create_user` 插入用户后按 roleCode 写默认权限；`assign_role` 会删除并重建该用户的 `user_permission` 行，旧授权和旧数据范围由事务回滚保护，历史通过 `audit_log` 的 before_json/after_json 留痕。
 8. 文档模块2“负责”中还提到停用/锁定、重置密码、维护个人信息，但接口小节只定义了 create_user、assign_role 两个接口；本次没有擅自新增 REST 接口。如需要完整账号生命周期，可在此基础上补充对应接口和异常码。
+9. 模块3接口小节只有 upload_import_file、get_import_batch，没有给出模板下载接口；本次实现这两个接口，尚未增加模板下载 REST。模板字段已按文档 3.5 的七类输入文件字段确定并支持中英文表头。
+10. 模块3的解析只做“模板/表头/行结构”检查，不检查码表、时间倒置、关联完整性等业务规则；这些属于模块4。`totalRows`=解析到的数据行，`errorRows` 目前只计行结构错误，典型合法模板为 0。
+11. 模块3没有写业务事实表；解析结果放在 `parsed/<batchNo>.json` 作为后续 Agent 预处理的输入 sidecar，原文在 `source/` 只读归档，审计记录 module=IMPORT、action=IMPORT_UPLOAD。
+12. 文档 import_batch 没有 request_id 字段；本项目按“操作人 + requestId”的 SHA-256 生成稳定 `batch_no` 来实现同一请求的幂等，避免擅自增加表字段。
 
 ## 12. 验证样式
 
