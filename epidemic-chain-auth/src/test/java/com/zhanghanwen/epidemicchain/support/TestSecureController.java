@@ -24,4 +24,16 @@ public class TestSecureController {
     public Result<String> importData() {
         return Result.success("import-ok");
     }
+
+    @GetMapping("/initial")
+    @PreAuthorize("hasAuthority('link:initial_review')")
+    public Result<String> initialReview() {
+        return Result.success("initial-ok");
+    }
+
+    @GetMapping("/final")
+    @PreAuthorize("hasAuthority('link:final_approve')")
+    public Result<String> finalApproval() {
+        return Result.success("final-ok");
+    }
 }

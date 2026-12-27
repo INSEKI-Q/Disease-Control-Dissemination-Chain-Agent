@@ -1,6 +1,6 @@
-# 流调传播链智能研判系统——模块1：用户认证与权限
+# 流调传播链智能研判系统——模块1、模块2：用户认证与权限
 
-本工程只实现需求分析文档中的 **3.7.1 模块接口设定（1）用户认证与权限模块**，不包含用户与权限管理、数据导入、Agent 等其他模块，前端未实现。
+本工程已实现需求分析文档中的 **3.7.1 模块接口设定（1）用户认证与权限模块（2）用户与权限管理模块**，不包含数据导入、Agent 等其他模块，前端未实现。
 
 ## 1. 对照文档实现范围
 
@@ -13,6 +13,16 @@
 | 对应表：sys_user、user_permission、audit_log | `schema.sql` + MyBatis-Plus 实体/Mapper |
 | 自定义异常 | `AuthException`、`BizException`、`GlobalExceptionHandler` |
 | 兜底动作 | 登录失败不签发 token；注销后旧 token 失效 |
+
+模块2对照：
+
+| 文档要求 | 本项目实现 |
+|---|---|
+| `create_user`：username、realName、orgCode、initialPassword、roleCode、dataScope → userId、username、status | `POST /api/admin/users` |
+| `assign_role`：userId、roleCode、dataScope → userId、roleCode、dataScope | `PUT /api/admin/users/{userId}/role` |
+| 管理员权限 | `@PreAuthorize` 分别检查 `user:manage`、`permission:manage` |
+| 对应表 | sys_user、user_permission、audit_log |
+| 自定义异常 | `UserMgmtException`（USER-4001/4041/4091/4092） |
 
 ## 2. 技术栈
 
@@ -31,6 +41,7 @@
 src/main/java/com/zhanghanwen/epidemicchain/
 ├── EpidemicChainAuthApplication.java
 ├── common/api/Result.java                      统一返回 Result{code,message,data}
+├── common/PasswordPolicy.java                  密码格式规则
 ├── common/exception/                            BizException、AuthException、全局异常处理
 ├── config/SecurityConfig.java                   Spring Security、CORS、过滤器链
 ├── config/JwtProperties.java                    JWT 配置
@@ -51,6 +62,11 @@ src/main/java/com/zhanghanwen/epidemicchain/
     ├── entity/UserPermission.java
     ├── entity/AuditLog.java
     └── mapper/*.java                             MyBatis-Plus Mapper
+└── usermgmt/
+    ├── controller/UserManagementController.java  create_user、assign_role
+    ├── service/UserManagementService.java        管理员建号、授权编排
+    ├── service/RoleDefinition.java               五类角色的默认权限映射
+    └── dto/*.java                                CreateUser/AssignRole 请求和返回
 ```
 
 ## 4. 数据库
@@ -150,6 +166,72 @@ Authorization: Bearer <登录返回的 token>
 
 也可以注入 `PermissionChecker` 做编程式判断；数据查询前使用 `DataScopeService` 的 `resolve`、`currentScope`、`canAccess`，不要依赖前端。
 
+### 7.4 创建用户 create_user
+
+`POST /api/admin/users`，需要系统管理员权限（`user:manage`）。
+
+```json
+{
+  "username": "new_reviewer",
+  "realName": "测试复核员",
+  "orgCode": "CDC3301",
+  "initialPassword": "InitPass@12345",
+  "roleCode": "研判复核人员",
+  "dataScope": "330100"
+}
+```
+
+成功返回：
+
+```json
+{"code":200,"message":"success","data":{"userId":8,"username":"new_reviewer","status":"ACTIVE"}}
+```
+
+同时写入：
+
+- `sys_user`：密码保存 BCrypt 哈希，不保存明文；
+- `user_permission`：按 `roleCode` 写入该角色的默认 permission_code，`granted_by` 为当前管理员；
+- `audit_log`：`module=USER_MGMT`、`action=CREATE_USER`。
+
+失败：
+
+- 参数或初始密码格式错误：HTTP 400，`USER-4001`
+- 用户名已存在：HTTP 409，`USER-4091`
+- 未登录：HTTP 401，`AUTH-4012`；无管理员权限：HTTP 403，`AUTH-4031`
+
+### 7.5 分配角色 assign_role
+
+`PUT /api/admin/users/{userId}/role`，需要系统管理员权限（`permission:manage`）。
+
+```json
+{"roleCode":"专家/科室负责人","dataScope":"330100"}
+```
+
+成功返回：
+
+```json
+{"code":200,"message":"success","data":{"userId":8,"roleCode":"专家/科室负责人","dataScope":"330100"}}
+```
+
+该接口在一个事务内替换用户的 `user_permission` 行，并写 `audit_log(module=USER_MGMT, action=ASSIGN_ROLE)`。失败回滚时原角色和数据范围不变。
+
+失败：
+
+- 用户不存在：HTTP 404，`USER-4041`
+- 用户状态为 DISABLED/LOCKED：HTTP 409，`USER-4092`
+- 参数错误：HTTP 400，`USER-4001`
+- 未登录 401、无权限 403：同模块1
+
+角色与默认权限映射（由文档五类角色推出）：
+
+| roleCode | permission_code |
+|---|---|
+| 系统管理员 | user:manage、permission:manage、audit:read |
+| 数据管理员 | data:import |
+| 研判复核人员 | link:initial_review |
+| 专家/科室负责人 | link:final_approve |
+| 审计人员 | audit:read |
+
 ## 8. 认证与权限处理
 
 1. `login` 先在 `AuthService` 校验密码格式，再交给 `AuthenticationManager`。
@@ -179,7 +261,7 @@ Authorization: Bearer <登录返回的 token>
 mvn test
 ```
 
-本机已执行通过 **15 个测试**，覆盖：
+本机已执行通过 **21 个测试**，覆盖：
 
 - 正确登录、登录响应字段
 - 密码格式错误、错误密码、未知用户
@@ -190,6 +272,10 @@ mvn test
 - 账号状态变更使旧 token 失效
 - JWT 签发、验签、过期
 - 数据范围 ALL/ORG/REGION/NONE 判断
+- 模块2：管理员创建用户及权限写入、初始密码哈希、新建用户登录
+- 模块2：参数错误、用户名重复、无管理员权限
+- 模块2：分配角色、权限替换、旧 token 立即按新权限生效
+- 模块2：用户不存在、用户状态冲突、非法角色不修改原授权
 
 测试使用 `epidemic_chain_test` 数据库，不影响开发库 `epidemic_chain`。
 
@@ -201,6 +287,8 @@ mvn test
 4. 密码格式规则（8—64 位，至少一个字母和一个数字）文档未细化，本项目作为课程实现约定写入 `AuthService`，后续可以改成配置。
 5. `audit_log` 登录成功记录与登录业务处于同一事务；失败记录使用 `REQUIRES_NEW`，避免登录异常回滚把失败审计也回滚。
 6. 模块 1 不包含用户创建、角色分配、密码重置和前端页面；这些属于模块 2 或后续页面。
+7. 模块2的账号建号和授权按文档的两个接口实现。`create_user` 插入用户后按 roleCode 写默认权限；`assign_role` 会删除并重建该用户的 `user_permission` 行，旧授权和旧数据范围由事务回滚保护，历史通过 `audit_log` 的 before_json/after_json 留痕。
+8. 文档模块2“负责”中还提到停用/锁定、重置密码、维护个人信息，但接口小节只定义了 create_user、assign_role 两个接口；本次没有擅自新增 REST 接口。如需要完整账号生命周期，可在此基础上补充对应接口和异常码。
 
 ## 12. 验证样式
 

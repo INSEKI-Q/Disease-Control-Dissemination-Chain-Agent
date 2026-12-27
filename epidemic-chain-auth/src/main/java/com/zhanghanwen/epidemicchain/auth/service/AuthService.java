@@ -10,6 +10,7 @@ import com.zhanghanwen.epidemicchain.auth.security.JwtService;
 import com.zhanghanwen.epidemicchain.auth.security.LoginUser;
 import com.zhanghanwen.epidemicchain.auth.security.SecurityUtils;
 import com.zhanghanwen.epidemicchain.auth.security.TokenBlacklistService;
+import com.zhanghanwen.epidemicchain.common.PasswordPolicy;
 import com.zhanghanwen.epidemicchain.common.exception.AuthException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,7 +24,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.regex.Pattern;
 
 /**
  * 登录认证器的业务编排：格式校验 → 认证 → JWT → 最近登录时间 → 审计。
@@ -32,11 +32,6 @@ import java.util.regex.Pattern;
 @Service
 @RequiredArgsConstructor
 public class AuthService {
-
-    /**
-     * 课程密码格式：8—64 位，至少包含一个字母和一个数字。规则在需求中未细化，后续可配置化。
-     */
-    private static final Pattern PASSWORD_PATTERN = Pattern.compile("^(?=.*[A-Za-z])(?=.*\\d).{8,64}$");
 
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
@@ -49,7 +44,7 @@ public class AuthService {
         String username = request == null ? null : request.username();
         String password = request == null ? null : request.password();
 
-        if (password == null || !PASSWORD_PATTERN.matcher(password).matches()) {
+        if (!PasswordPolicy.isValid(password)) {
             recordLoginFailureQuietly(username);
             throw new AuthException(AuthException.PASSWORD_FORMAT, "密码格式错误");
         }
