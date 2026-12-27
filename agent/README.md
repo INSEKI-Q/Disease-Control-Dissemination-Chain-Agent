@@ -46,6 +46,7 @@ agent/
 │   ├── __init__.py
 │   └── result.py                 # parse_json / validate_final_result
 ├── examples/
+│   └── scenarios/                # 23 个不同情况的测试输入文件 + manifest
 ├── templates/
 ├── schemas/
 ├── docs/
@@ -204,7 +205,7 @@ python agent.py --input examples/demo_input.json --output runs/output.json
 python -m unittest discover -s tests -t . -v
 ```
 
-当前 **49 个测试通过**，包括：
+当前 **56 个测试通过**，包括：
 
 - 输入模板与 JSON Schema 校验；
 - 提示词模板选择、变量填充、知识片段可选、工具清单可选；
@@ -212,6 +213,7 @@ python -m unittest discover -s tests -t . -v
 - 工具模板字段、提示词渲染、tool_call→回填→final 循环；
 - 模块4：去重、必须资料缺失异常、时间倒置/引用校验、完整度评分与阈值；
 - 可信度评分：候选链/主链独立分数、证据不可追溯降分、阈值门禁、优化循环、3 次失败转人工；
+- `examples/scenarios/` 中 23 个不同情况的 JSON 输入文件（完整、重复、可选缺失、缺必须资料、类型/时间/引用错误、低完整度、非法 JSON 等）；
 - OpenAI SDK 参数、环境变量、最大步数和最终结果引用校验。
 
 ## Prompt 来源

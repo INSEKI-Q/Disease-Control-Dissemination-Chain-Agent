@@ -1,0 +1,87 @@
+{
+  "schema_version": "agent-input-v0.2",
+  "task_no": "T202612270001",
+  "batch_id": "IB-20261227-001",
+  "disease_code": "COVID-19",
+  "analysis_window": {
+    "start_at": "2026-12-01T00:00:00+08:00",
+    "end_at": "2026-12-27T23:59:59+08:00"
+  },
+  "persons": [
+    {
+      "person_code": "P2026001"
+    },
+    {
+      "person_code": "P2026002"
+    }
+  ],
+  "cases": [
+    {
+      "case_no": "C2026001",
+      "case_type": "CONFIRMED"
+    },
+    {
+      "case_no": "C2026002",
+      "case_type": "CONFIRMED"
+    }
+  ],
+  "venues": [
+    {
+      "venue_code": "V001"
+    }
+  ],
+  "tracks": [
+    {
+      "track_no": "TRK-0001",
+      "person_code": "P2026001",
+      "start_at": "2026-12-05T14:00:00+08:00",
+      "end_at": "2026-12-05T16:00:00+08:00"
+    },
+    {
+      "track_no": "TRK-0002",
+      "person_code": "P2026002",
+      "start_at": "2026-12-05T14:30:00+08:00",
+      "end_at": "2026-12-05T16:00:00+08:00"
+    }
+  ],
+  "contacts": [
+    {
+      "contact_no": "CT-0001",
+      "case_no": "C2026001",
+      "person_code": "P2026002",
+      "exposure_start": "2026-12-05T14:00:00+08:00",
+      "exposure_end": "2026-12-05T16:00:00+08:00"
+    }
+  ],
+  "lab_results": [
+    {
+      "sample_no": "S-0001",
+      "person_code": "P2026001",
+      "sample_time": "2026-12-07T09:30:00+08:00",
+      "result": "POSITIVE"
+    },
+    {
+      "sample_no": "S-0002",
+      "person_code": "P2026002",
+      "sample_time": "2026-12-07T10:00:00+08:00",
+      "result": "POSITIVE"
+    }
+  ],
+  "epi_records": [
+    {
+      "case_no": "C2026001",
+      "record_type": "INTERVIEW",
+      "paragraph_no": 3,
+      "text": "患者自述 12 月 5 日下午在某某餐厅与朋友共同就餐。"
+    }
+  ],
+  "rule_params": [
+    {
+      "disease_code": "COVID-19",
+      "param_code": "INCUBATION_DAYS",
+      "param_value": "2-14",
+      "version_no": "R20261201",
+      "effective_from": "2026-12-01T00:00:00+08:00"
+    }
+  ]
+}

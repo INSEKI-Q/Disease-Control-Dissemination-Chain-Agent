@@ -1,0 +1,94 @@
+[
+  {
+    "file": "01_valid_complete.json",
+    "description": "完整合成数据，完整度 100，通过"
+  },
+  {
+    "file": "02_valid_with_duplicates.json",
+    "description": "含3条重复记录，去重后通过并统计 removedDuplicates"
+  },
+  {
+    "file": "03_valid_optional_missing.json",
+    "description": "可选数组缺失，完整度 77.14，仍通过"
+  },
+  {
+    "file": "03b_valid_missing_persons_params.json",
+    "description": "只缺 persons 和 rule_params，完整度 94.28，仍通过，且可跑通 mock 评分"
+  },
+  {
+    "file": "04_bad_missing_cases.json",
+    "description": "缺少必须资料 cases"
+  },
+  {
+    "file": "05_bad_missing_venues.json",
+    "description": "缺少必须资料 venues"
+  },
+  {
+    "file": "06_bad_missing_tracks.json",
+    "description": "缺少必须资料 tracks"
+  },
+  {
+    "file": "07_bad_empty_cases.json",
+    "description": "cases 为空数组"
+  },
+  {
+    "file": "08_bad_missing_required_field.json",
+    "description": "病例缺少必填字段 case_type"
+  },
+  {
+    "file": "09_bad_age_type.json",
+    "description": "年龄写成字符串，类型错误"
+  },
+  {
+    "file": "10_bad_datetime_format.json",
+    "description": "日期时间格式错误"
+  },
+  {
+    "file": "11_bad_track_time_order.json",
+    "description": "轨迹开始时间晚于结束时间"
+  },
+  {
+    "file": "12_bad_contact_time_order.json",
+    "description": "密接暴露开始时间晚于结束时间"
+  },
+  {
+    "file": "13_bad_venue_reference.json",
+    "description": "轨迹引用的场所编号不存在"
+  },
+  {
+    "file": "14_bad_case_reference.json",
+    "description": "笔录引用的病例编号不存在"
+  },
+  {
+    "file": "15_bad_person_reference.json",
+    "description": "轨迹引用的人员编号不存在"
+  },
+  {
+    "file": "16_bad_time_window.json",
+    "description": "分析窗口开始晚于结束"
+  },
+  {
+    "file": "17_bad_unknown_field.json",
+    "description": "包含模板之外的字段"
+  },
+  {
+    "file": "18_bad_schema_version.json",
+    "description": "schema_version 不匹配"
+  },
+  {
+    "file": "19_low_completeness_sparse_fields.json",
+    "description": "七个数组都在但大量可选字段为空，完整度 62.86，低于 70"
+  },
+  {
+    "file": "20_low_completeness_minimal.json",
+    "description": "只有必须数组和必须字段，完整度 33.3，低于 70"
+  },
+  {
+    "file": "21_invalid_json.json",
+    "description": "非法 JSON 文本，解析应直接报错"
+  },
+  {
+    "file": "22_empty_object.json",
+    "description": "空 JSON 对象，缺少所有必须资料"
+  }
+]

@@ -1,0 +1,110 @@
+{
+  "schema_version": "agent-input-v0.2",
+  "task_no": "T202612270001",
+  "batch_id": "IB-20261227-001",
+  "disease_code": "COVID-19",
+  "analysis_window": {
+    "start_at": "2026-12-01T00:00:00+08:00",
+    "end_at": "2026-12-27T23:59:59+08:00"
+  },
+  "persons": [
+    {
+      "person_code": "P2026001",
+      "sex": "M",
+      "age": 56,
+      "occupation": "退休",
+      "region_code": "320100"
+    },
+    {
+      "person_code": "P2026002",
+      "sex": "F",
+      "age": 32,
+      "occupation": "职员",
+      "region_code": "320100"
+    }
+  ],
+  "cases": [
+    {
+      "case_no": "C2026001",
+      "case_type": "CONFIRMED",
+      "clinical_severity": "MODERATE",
+      "onset_at": "2026-12-05T08:00:00+08:00",
+      "diagnosis_at": "2026-12-07T10:00:00+08:00",
+      "isolation_start_at": "2026-12-07T12:00:00+08:00",
+      "current_status": "ACTIVE"
+    },
+    {
+      "case_no": "C2026002",
+      "case_type": "CONFIRMED",
+      "clinical_severity": "MILD",
+      "onset_at": "2026-12-06T09:00:00+08:00",
+      "diagnosis_at": "2026-12-08T10:00:00+08:00",
+      "isolation_start_at": "2026-12-08T12:00:00+08:00",
+      "current_status": "ACTIVE"
+    }
+  ],
+  "venues": [
+    {
+      "venue_code": "V001",
+      "venue_name": "某某餐厅",
+      "venue_type": "RESTAURANT",
+      "address": "某区某路 1 号",
+      "indoor_outdoor": "INDOOR",
+      "area_sqm": 120.5,
+      "ventilation": "POOR"
+    }
+  ],
+  "contacts": [
+    {
+      "contact_no": "CT-0001",
+      "case_no": "C2026001",
+      "person_code": "P2026002",
+      "relation": "FRIEND",
+      "exposure_start": "2026-12-05T14:00:00+08:00",
+      "exposure_end": "2026-12-05T16:00:00+08:00",
+      "venue_code": "V001",
+      "contact_mode": "MEAL",
+      "duration_minutes": 90,
+      "mask_status": "NO"
+    }
+  ],
+  "lab_results": [
+    {
+      "sample_no": "S-0001",
+      "person_code": "P2026001",
+      "venue_code": "V001",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-07T09:30:00+08:00",
+      "result": "POSITIVE",
+      "ct_value": 28.5
+    },
+    {
+      "sample_no": "S-0002",
+      "person_code": "P2026002",
+      "venue_code": "V001",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-07T10:00:00+08:00",
+      "result": "POSITIVE",
+      "ct_value": 26.8
+    }
+  ],
+  "epi_records": [
+    {
+      "case_no": "C2026001",
+      "record_type": "INTERVIEW",
+      "interview_at": "2026-12-07T15:00:00+08:00",
+      "paragraph_no": 3,
+      "text": "患者自述 12 月 5 日下午在某某餐厅与朋友共同就餐。"
+    }
+  ],
+  "rule_params": [
+    {
+      "disease_code": "COVID-19",
+      "param_code": "INCUBATION_DAYS",
+      "param_value": "2-14",
+      "unit": "day",
+      "version_no": "R20261201",
+      "effective_from": "2026-12-01T00:00:00+08:00"
+    }
+  ]
+}
