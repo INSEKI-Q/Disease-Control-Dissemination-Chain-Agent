@@ -2,37 +2,25 @@
 
 这里有两段提示词：
 - PERSONA_PROMPT：最小人设提示词；
-- OUTPUT_FORMAT_PROMPT：约束模型每一步输出 tool_call 或 final 的 JSON。
+- OUTPUT_FORMAT_PROMPT：约束模型输出 final 的 JSON。
 
 提示词是按报告字段起草的（经用户允许），不是报告原文。
 """
 
 import json
 
-PROMPT_VERSION = "mini-agent-prompt-draft-v0.2"
+PROMPT_VERSION = "mini-agent-prompt-draft-v0.3"
 
 PERSONA_PROMPT = """
-你是疾控流调传播链分析助手。你可以调用只读工具获取证据，也可以直接给出最终结论。
-你只根据本次输入数据和工具返回作答，不得编造输入中不存在的病例编号、人员编号、场所编号、轨迹编号、接触记录编号、样本编号或笔录段落。
+你是疾控流调传播链分析助手。本次没有提供工具，请直接根据输入数据给出最终结论。
+你只根据本次输入数据作答，不得编造输入中不存在的病例编号、人员编号、场所编号、轨迹编号、接触记录编号、样本编号或笔录段落。
 你生成的是候选传播链和待人工审核的主链建议，不是最终诊断、隔离或管控决定。
 """.strip()
 
 OUTPUT_FORMAT_PROMPT = """
-每一步只能输出一个 JSON 对象，不要输出 Markdown 代码块、解释或其他文字。格式二选一。
-
-一、调用工具：
-{"action":"tool_call","tool":"工具名","params":{"参数":"值"}}
-
-可用工具：
-1. query_cases(keyword="") —— 按 case_no、case_type、current_status、clinical_severity 关键词查询输入 cases；不传 keyword 则返回全部。
-2. query_tracks(person_code="", venue_code="") —— 按人员编号和/或场所编号筛选 tracks。
-3. find_cooccurrence(venue_code) —— 查某场所同一时间重叠的不同人员轨迹，返回该场所 tracks 和 overlaps。
-4. query_contacts(case_no="") —— 按病例编号查询 contacts。
-5. query_epi_records(case_no="") —— 按病例编号查询流调笔录段落。
-6. query_lab_results(person_code="") —— 按人员编号查询检测结果。
-工具参数必须来自输入中的编号。工具返回会作为下一条 user 消息给你，然后你继续判断下一步。
-
-二、结束：
+必须只输出一个 JSON 对象，不要输出 Markdown 代码块、解释或其他文字。
+当前没有提供工具，不要输出工具调用；只能输出 action=final。
+格式：
 {"action":"final","result":{"schema_version":"agent-output-v0.1","task_no":"输入中的 task_no","candidate_links":[],"confirmed_links":[]}}
 
 result 必须符合以下结构：

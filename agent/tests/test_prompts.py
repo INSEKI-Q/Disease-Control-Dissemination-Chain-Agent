@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 import unittest
 
-from prompts import PROMPT_VERSION, build_messages
+from prompt.messages import PROMPT_VERSION, build_messages
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -14,16 +14,16 @@ class PromptTests(unittest.TestCase):
         self.assertEqual([message["role"] for message in messages], ["system", "user"])
         self.assertIn('"task_no": "T202612270001"', messages[1]["content"])
 
-    def test_system_prompt_has_tools_and_action_protocol(self):
+    def test_system_prompt_has_final_protocol_and_no_tools(self):
         messages = build_messages({"task_no": "T1"})
         system = messages[0]["content"]
-        self.assertIn("find_cooccurrence", system)
-        self.assertIn('"action":"tool_call"', system)
         self.assertIn('"action":"final"', system)
+        self.assertIn("当前没有提供工具", system)
+        self.assertNotIn('"action":"tool_call"', system)
         self.assertIn("candidate_links", system)
         self.assertIn("confirmed_links", system)
         self.assertIn("PENDING_REVIEW", system)
-        self.assertEqual(PROMPT_VERSION, "mini-agent-prompt-draft-v0.2")
+        self.assertEqual(PROMPT_VERSION, "mini-agent-prompt-draft-v0.3")
 
     def test_prompt_is_marked_as_draft_and_not_original(self):
         messages = build_messages({"task_no": "T1"})

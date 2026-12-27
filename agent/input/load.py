@@ -10,8 +10,8 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
 
-# 当前文件所在目录（agent/），用来找到 schemas/ 下的 JSON Schema。
-BASE_DIR = Path(__file__).resolve().parent
+# 项目根目录 agent/，用来找到 schemas/ 下的 JSON Schema。
+BASE_DIR = Path(__file__).resolve().parent.parent
 INPUT_SCHEMA_PATH = BASE_DIR / "schemas" / "agent-input-v0.2.schema.json"
 INPUT_SCHEMA = json.loads(INPUT_SCHEMA_PATH.read_text(encoding="utf-8"))
 

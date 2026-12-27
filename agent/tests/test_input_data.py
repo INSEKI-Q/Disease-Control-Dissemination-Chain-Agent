@@ -4,7 +4,7 @@ from pathlib import Path
 import unittest
 import uuid
 
-from input_data import load_input, validate_input_data
+from input.load import load_input, validate_input_data
 
 ROOT = Path(__file__).resolve().parents[1]
 

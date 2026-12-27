@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-import llm
+from llm import openai_client
 
 
 class _Message:
@@ -50,8 +50,8 @@ class LLMTests(unittest.TestCase):
             "LLM_TEMPERATURE": "0.3",
             "LLM_MAX_TOKENS": "1234",
         }
-        with patch.dict(os.environ, env, clear=True), patch("llm.OpenAI", _FakeClient):
-            result = llm.call_llm([{"role": "user", "content": "hi"}])
+        with patch.dict(os.environ, env, clear=True), patch("llm.openai_client.OpenAI", _FakeClient):
+            result = openai_client.call_llm([{"role": "user", "content": "hi"}])
         self.assertEqual(result, '{"action":"final","result":{}}')
         self.assertEqual(record["client"]["api_key"], "test-key")
         self.assertEqual(record["client"]["base_url"], "https://example.invalid/v1")
@@ -63,8 +63,8 @@ class LLMTests(unittest.TestCase):
     def test_defaults_when_only_api_key_set(self):
         record = {}
         _FakeClient.record = record
-        with patch.dict(os.environ, {"LLM_API_KEY": "test-key"}, clear=True), patch("llm.OpenAI", _FakeClient):
-            llm.call_llm([{"role": "user", "content": "hi"}])
+        with patch.dict(os.environ, {"LLM_API_KEY": "test-key"}, clear=True), patch("llm.openai_client.OpenAI", _FakeClient):
+            openai_client.call_llm([{"role": "user", "content": "hi"}])
         self.assertEqual(record["client"]["base_url"], "https://api.deepseek.com/v1")
         self.assertEqual(record["create"]["model"], "deepseek-chat")
         self.assertEqual(record["create"]["temperature"], 0.1)
@@ -72,4 +72,4 @@ class LLMTests(unittest.TestCase):
     def test_missing_api_key_has_clear_error(self):
         with patch.dict(os.environ, {}, clear=True):
             with self.assertRaises(RuntimeError):
-                llm.call_llm([{"role": "user", "content": "hi"}])
+                openai_client.call_llm([{"role": "user", "content": "hi"}])

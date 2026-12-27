@@ -1,1 +1,0 @@
-{"action":"tool_call","tool":"find_cooccurrence","params":{"venue_code":"V001"}}
