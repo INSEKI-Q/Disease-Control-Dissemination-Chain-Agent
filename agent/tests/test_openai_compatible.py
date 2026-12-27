@@ -3,9 +3,9 @@ import json
 import threading
 import unittest
 
-from mini_agent.config import LLMConfig
 from mini_agent.errors import LLMError
-from mini_agent.llm_layer import OpenAICompatibleClient
+from mini_agent.llm import OpenAICompatibleModel
+from mini_agent.settings import LLMSettings
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -52,7 +52,7 @@ class OpenAICompatibleTests(unittest.TestCase):
         self.thread.join(timeout=3)
 
     def test_chat_completions_request_and_response(self):
-        config = LLMConfig(
+        config = LLMSettings(
             base_url=f"http://127.0.0.1:{self.port}/v1",
             api_key="test-key",
             model="test-model",
@@ -61,8 +61,8 @@ class OpenAICompatibleTests(unittest.TestCase):
             timeout_seconds=5,
             json_mode=True,
         )
-        client = OpenAICompatibleClient(config)
-        result = client.complete([{"role": "user", "content": "hello"}])
+        model = OpenAICompatibleModel(config)
+        result = model.generate([{"role": "user", "content": "hello"}])
         self.assertEqual(result, '{"ok": true}')
         self.assertEqual(_Handler.received[0]["path"], "/v1/chat/completions")
         self.assertEqual(_Handler.received[0]["auth"], "Bearer test-key")
@@ -73,14 +73,14 @@ class OpenAICompatibleTests(unittest.TestCase):
         self.assertEqual(body["response_format"], {"type": "json_object"})
 
     def test_full_chat_url_and_optional_json_mode(self):
-        config = LLMConfig(
+        settings = LLMSettings(
             base_url=None,
             chat_completions_url=f"http://127.0.0.1:{self.port}/custom",
             api_key=None,
             model="test-model",
             json_mode=False,
         )
-        OpenAICompatibleClient(config).complete([{"role": "user", "content": "hi"}])
+        OpenAICompatibleModel(settings).generate([{"role": "user", "content": "hi"}])
         request = _Handler.received[0]
         self.assertEqual(request["path"], "/custom")
         self.assertIsNone(request["auth"])
@@ -89,13 +89,13 @@ class OpenAICompatibleTests(unittest.TestCase):
     def test_http_error_and_missing_config(self):
         _Handler.response_status = 429
         _Handler.response_payload = {"error": {"message": "rate limit"}}
-        config = LLMConfig(
+        settings = LLMSettings(
             base_url=f"http://127.0.0.1:{self.port}",
             api_key="test-key",
             model="test-model",
             timeout_seconds=5,
         )
         with self.assertRaises(LLMError):
-            OpenAICompatibleClient(config).complete([{"role": "user", "content": "hi"}])
+            OpenAICompatibleModel(settings).generate([{"role": "user", "content": "hi"}])
         with self.assertRaises(LLMError):
-            OpenAICompatibleClient(LLMConfig(base_url=None, api_key=None, model=""))
+            OpenAICompatibleModel(LLMSettings(base_url=None, api_key=None, model=""))

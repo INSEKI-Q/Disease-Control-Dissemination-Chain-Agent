@@ -13,4 +13,4 @@
 - 证据/规则命中/反证使用通用 JSON 数组是用户确认的最小约定。
 
 当前 prompt 版本：`mini-agent-prompt-draft-v0.1`。
-本 demo 不含知识库层和工具层，因此 system prompt 中不加入知识库片段或工具结果。
+本 demo 没有知识库，也没有工具，因此 system prompt 中不加入知识库片段或工具结果。

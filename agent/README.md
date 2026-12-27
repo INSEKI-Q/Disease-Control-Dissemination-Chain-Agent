@@ -1,21 +1,21 @@
 # 最小流调传播链 Agent demo
 
-这是“流调传播链智能研判系统”的最小 Agent 服务 demo，位于 git 仓库的 `agent` 目录，与 `epidemic-chain-auth` 同级。它只实现四层：
+这是“流调传播链智能研判系统”的最小 Agent 服务 demo，位于 git 仓库的 `agent` 目录，与 `epidemic-chain-auth` 同级。数据按四步走：
 
 ```text
-输入层 -> prompt 层 -> 大模型层 -> 输出层
+input -> prompt -> llm -> output
 ```
 
 不包含知识库和工具层，也不包含模块4的业务规则清洗、人工复核、正式写库或 Spring Boot 接口。
 
 ## 1. 范围
 
-| 层 | 实现 |
+| 目录 | 干什么 |
 |---|---|
-| 输入层 | 读取 `agent-input-v0.2` 统一 JSON；校验模板、必填/可选字段、类型和时间关系 |
-| prompt 层 | `persona_system.txt` + `output_format.txt`；不拼接知识库、工具结果或历史消息 |
-| 大模型层 | OpenAI 兼容 `POST /chat/completions` 适配器；base_url、api_key、model、temperature、max_tokens 来自环境变量 |
-| 输出层 | 从模型文本解析 JSON；校验候选链/主链模板、枚举、引用编号和待审字段 |
+| `input/` | 读取 `agent-input-v0.2` 统一 JSON；校验模板、必填/可选字段、类型和时间关系 |
+| `prompt/` | 读取 `persona_system.txt` + `output_format.txt`，拼成 system 消息；不拼接知识库、工具结果或历史消息 |
+| `llm/` | OpenAI 兼容 `POST /chat/completions` 适配器；base_url、api_key、model、temperature、max_tokens 来自环境变量 |
+| `output/` | 从模型文本解析 JSON；校验候选链/主链模板、枚举、引用编号和待审字段 |
 
 输出约定：模型同时生成 `candidate_links` 和 `confirmed_links` 两个数组。
 `confirmed_links` 是**待人工确认的主链建议**，不是正式主链：
@@ -28,17 +28,27 @@
 
 该 pending 状态和 null 字段约定是用户确认的 demo 约定，不是需求报告表4-11的正式链状态枚举。
 
-## 2. 目录
+## 2. 目录（就是 input、prompt、llm、output）
 
 ```text
 agent/
 ├── mini_agent/
-│   ├── input_layer/       # agent-input-v0.2 读取、字段分析、校验
-│   ├── prompt_layer/      # 最小人设提示词、输出格式提示词
-│   ├── llm_layer/         # OpenAI 兼容 HTTP 适配器、mock 客户端
-│   ├── output_layer/      # JSON 解析、输出校验
-│   ├── pipeline.py
-│   ├── cli.py
+│   ├── input/
+│   │   ├── fields.py           # 字段规则表：必填、可选、类型（不再叫 spec.py）
+│   │   └── read_input.py       # 读 JSON、校验字段、把可选数组补成 []
+│   ├── prompt/
+│   │   ├── build_messages.py   # 组装 system + user 两条消息
+│   │   └── templates/          # persona_system.txt、output_format.txt
+│   ├── llm/
+│   │   ├── openai_api.py       # 调用 OpenAI 兼容 /chat/completions
+│   │   └── mock_model.py       # 离线固定响应，不联网
+│   ├── output/
+│   │   ├── parse_json.py       # 从模型文本解析 JSON
+│   │   └── check_output.py     # 检查候选链/主链模板
+│   ├── settings.py             # 从环境变量读模型配置
+│   ├── run_agent.py            # 主流程：input -> prompt -> llm -> output
+│   ├── command_line.py         # 命令行入口
+│   ├── errors.py               # 自定义错误
 │   └── __main__.py
 ├── schemas/
 │   ├── agent-input-v0.2.schema.json
@@ -62,7 +72,7 @@ agent/
 
 ### 3.1 离线 mock demo
 
-`mock_model_response.json` 是开发夹具，只用于验证四层链路，**不是大模型推理结果**。
+`mock_model_response.json` 是开发夹具，只用于验证四步流程，**不是大模型推理结果**。
 
 ```powershell
 cd C:\Users\HUAWEI\Desktop\疾控传播链项目代码\agent
@@ -115,14 +125,14 @@ python -m mini_agent --input examples/demo_input.json --output runs/output.json 
 - `batch_id` 及其他数据数组可省略或为 `null`（按空数组处理）
 - 各对象只保留标识/连接/时间等最低必要字段为必填，其余可选
 - 输入 JSON 中未知字段会被拒绝，避免模板漂移
-- 输入层只做结构、类型、时间顺序等基础校验，不做业务规则清洗
+- `input/read_input.py` 只做结构、类型、时间顺序等基础校验，不做业务规则清洗
 
 `examples/demo_input.json` 在用户提供的原始实例基础上补充了 `P2026002`、`C2026002`、`TRK-0002`、`S-0002` 四个合成项，用于展示一条有证据的候选链；这是 demo 数据，不是真实流调数据。
 
-## 5. Prompt 层
+## 5. Prompt 文件
 
-- `mini_agent/prompt_layer/prompts/persona_system.txt`：最小人设提示词
-- `mini_agent/prompt_layer/prompts/output_format.txt`：输出格式提示词
+- `mini_agent/prompt/templates/persona_system.txt`：最小人设提示词
+- `mini_agent/prompt/templates/output_format.txt`：输出格式提示词
 - 组装方式：1 条 system（人设 + 输出格式）+ 1 条 user（统一输入 JSON）
 
 **来源标注**：修订版8文档只有 Prompt 组成公式，没有提示词原文。这两段是经用户明确选择“允许按文档字段起草并标注”后，按文档字段/枚举和用户确认的输出约定起草的，版本 `mini-agent-prompt-draft-v0.1`，不是文档原文。证据/规则命中/反证采用通用 JSON 数组。
@@ -150,7 +160,7 @@ python -m mini_agent --input examples/demo_input.json --output runs/output.json 
 
 `link_no`、`source_case_no`、`target_case_no`、`relation_type`、`generation`、`exposure_start`、`exposure_end`、`venue_code`、`exposure_event_no`、`final_risk_level`、`evidence_summary`、`source_candidate_no`、`expert_approved_by`、`status`
 
-输出层会验证：
+`output/check_output.py` 会验证：
 
 - 顶层字段恰好是四个；`task_no` 与输入一致；
 - 候选关系/风险枚举；主链关系/最终风险枚举；
@@ -176,12 +186,20 @@ python -m unittest discover -s tests -t . -v
 - Prompt 仅 system+user 两条、人设/格式/输入拼接、prompt 版本；
 - 输出 JSON 解析、代码围栏、候选/主链枚举、pending 状态、null 字段、引用校验；
 - OpenAI 兼容客户端：URL、Bearer、body、`response_format`、HTTP 错误、配置缺失；
-- Mock 四层流程和 CLI 输出，以及非法模型输出返回错误。
+- Mock 四步流程和 CLI 输出，以及非法模型输出返回错误。
 
 ## 8. 未实现 / 边界
 
-- 没有知识库检索层；
-- 没有工具/Skill 调用层；
+- 没有知识库检索；
+- 没有工具/Skill 调用；
 - 没有 Agent 任务表、审计、人工复核、正式入库接口；
 - 没有重试编排、Token 精确统计、日志持久化；
 - 本 demo 只产生待审候选链和主链建议，不写数据库，不声称审批通过。
+
+## 9. 命名说明
+
+- 目录统一叫 `input`、`prompt`、`llm`、`output`，不再叫 `input_layer`、`prompt_layer` 等。
+- 原 `input_layer/spec.py` 已删除；它的内容只是输入字段规则，现在改名为 `input/fields.py`，并直接写成可读的字段规则字典。
+- 原来拆在 `loader.py`/`validator.py` 的“读文件 + 校验”已合并到 `input/read_input.py`。
+- `pipeline.py` 改名为 `run_agent.py`，`config.py` 改名为 `settings.py`，`cli.py` 改名为 `command_line.py`。
+- 所有类和函数都加了中文说明，说明它“负责什么、什么时候用”；`loop`、`builder` 等命名不再作为目录或文件名出现。

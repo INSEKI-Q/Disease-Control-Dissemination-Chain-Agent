@@ -1,4 +1,8 @@
-"""大模型层环境变量配置。"""
+"""大模型接口的连接配置。
+
+这个文件只负责“从环境变量读取设置”，不负责发送请求。
+实际发送 HTTP 请求的代码在 llm/openai_api.py。
+"""
 
 from dataclasses import dataclass
 import os
@@ -6,14 +10,16 @@ import os
 from .errors import LLMError
 
 
-def _env_bool(name: str, default: bool) -> bool:
+def _read_flag(name: str, default: bool) -> bool:
+    """读取 true/false 型环境变量；没有设置时使用默认值。"""
     value = os.environ.get(name)
     if value is None or value.strip() == "":
         return default
     return value.strip().lower() in {"1", "true", "yes", "y", "on"}
 
 
-def _env_float(name: str, default: float) -> float:
+def _read_float(name: str, default: float) -> float:
+    """读取数字型环境变量；格式错误时给出明确错误。"""
     value = os.environ.get(name)
     if value is None or value.strip() == "":
         return default
@@ -23,7 +29,8 @@ def _env_float(name: str, default: float) -> float:
         raise LLMError(f"环境变量 {name} 必须是数字") from exc
 
 
-def _env_int(name: str, default: int) -> int:
+def _read_int(name: str, default: int) -> int:
+    """读取整数型环境变量；格式错误时给出明确错误。"""
     value = os.environ.get(name)
     if value is None or value.strip() == "":
         return default
@@ -34,11 +41,12 @@ def _env_int(name: str, default: int) -> int:
 
 
 @dataclass(frozen=True)
-class LLMConfig:
-    """OpenAI 兼容 chat completions 的配置。
+class LLMSettings:
+    """一次大模型调用的设置。
 
-    文档 3.5 的“大模型”字段为 model、api_key、base_url、temperature、max_tokens；
-    对应环境变量为 LLM_MODEL、LLM_API_KEY、LLM_BASE_URL、LLM_TEMPERATURE、LLM_MAX_TOKENS。
+    对应报告 3.5 的“大模型”字段：
+    model、api_key、base_url、temperature、max_tokens。
+    这些值都可以通过同名含义的环境变量传入，避免把密钥写进代码。
     """
 
     base_url: str | None
@@ -51,19 +59,21 @@ class LLMConfig:
     chat_completions_url: str | None = None
 
     @classmethod
-    def from_env(cls) -> "LLMConfig":
+    def from_env(cls) -> "LLMSettings":
+        """从当前进程的环境变量创建设置。"""
         return cls(
             base_url=os.environ.get("LLM_BASE_URL"),
             api_key=os.environ.get("LLM_API_KEY"),
             model=os.environ.get("LLM_MODEL", "").strip(),
-            temperature=_env_float("LLM_TEMPERATURE", 0.2),
-            max_tokens=_env_int("LLM_MAX_TOKENS", 4096),
-            timeout_seconds=_env_float("LLM_TIMEOUT_SECONDS", 120.0),
-            json_mode=_env_bool("LLM_JSON_MODE", True),
+            temperature=_read_float("LLM_TEMPERATURE", 0.2),
+            max_tokens=_read_int("LLM_MAX_TOKENS", 4096),
+            timeout_seconds=_read_float("LLM_TIMEOUT_SECONDS", 120.0),
+            json_mode=_read_flag("LLM_JSON_MODE", True),
             chat_completions_url=os.environ.get("LLM_CHAT_COMPLETIONS_URL"),
         )
 
-    def validate(self) -> None:
+    def check(self) -> None:
+        """在真正发请求前检查明显的配置缺失。"""
         if not self.model:
             raise LLMError("缺少环境变量 LLM_MODEL")
         if not self.chat_completions_url and not self.base_url:

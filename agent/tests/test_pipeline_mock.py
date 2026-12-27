@@ -4,10 +4,10 @@ import shutil
 import unittest
 import uuid
 
-from mini_agent.cli import DEFAULT_MOCK_RESPONSE, main
-from mini_agent.input_layer import load_input
-from mini_agent.llm_layer import MockLLMClient
-from mini_agent.pipeline import run_pipeline
+from mini_agent.command_line import DEFAULT_MOCK_RESPONSE, main
+from mini_agent.input import load_input
+from mini_agent.llm import MockModel
+from mini_agent.run_agent import run_agent
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -16,7 +16,7 @@ class PipelineMockTests(unittest.TestCase):
     def test_pipeline_runs_through_all_four_layers(self):
         bundle = load_input(ROOT / "examples" / "demo_input.json")
         raw = (ROOT / "examples" / "mock_model_response.json").read_text(encoding="utf-8")
-        result = run_pipeline(bundle, MockLLMClient(raw))
+        result = run_agent(bundle, MockModel(raw))
         self.assertEqual(len(result.messages), 2)
         self.assertEqual(result.output["task_no"], "T202612270001")
         self.assertEqual(len(result.output["candidate_links"]), 1)

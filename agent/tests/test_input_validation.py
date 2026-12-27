@@ -4,7 +4,7 @@ import unittest
 import uuid
 
 from mini_agent.errors import InputValidationError
-from mini_agent.input_layer import load_input, normalize_input, validate_input
+from mini_agent.input import load_input, normalize_input, validate_input
 
 ROOT = Path(__file__).resolve().parents[1]
 
