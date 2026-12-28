@@ -34,6 +34,17 @@
 
   <main class="main-content" id="mainContent" tabindex="-1"></main>
 
+  <dialog class="workspace-dialog" id="workspaceDialog">
+    <div class="workspace-dialog-bar">
+      <button class="workspace-exit" id="workspaceExit" type="button">← 退出</button>
+      <span class="workspace-dialog-title" id="workspaceDialogTitle"></span>
+    </div>
+    <div class="workspace-dialog-body" id="workspaceDialogBody"></div>
+  </dialog>
+
+  <input id="filePicker" type="file" multiple hidden
+         accept=".xlsx,.csv,.docx,.pdf,.txt">
+
   <dialog class="modal" id="actionDialog">
     <div class="modal-head">
       <h2 id="dialogTitle"></h2>

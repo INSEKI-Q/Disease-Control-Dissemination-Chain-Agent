@@ -1,0 +1,558 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/mini-agent/agent-input-v0.2.schema.json",
+  "title": "agent-input-v0.2",
+  "description": "最小 Agent 的统一输入模板。字段来自用户提供的 agent-input-v0.2 示例和报告 3.5 的七类输入文件字段字典；required 列出必填字段。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "task_no",
+    "disease_code",
+    "analysis_window",
+    "cases"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "agent-input-v0.2"
+    },
+    "task_no": {
+      "type": "string",
+      "minLength": 1
+    },
+    "batch_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "disease_code": {
+      "type": "string",
+      "minLength": 1
+    },
+    "analysis_window": {
+      "$ref": "#/$defs/analysis_window"
+    },
+    "persons": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/persons"
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/cases"
+      }
+    },
+    "venues": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/venues"
+      }
+    },
+    "tracks": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/tracks"
+      }
+    },
+    "contacts": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/contacts"
+      }
+    },
+    "lab_results": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/lab_results"
+      }
+    },
+    "epi_records": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/epi_records"
+      }
+    },
+    "rule_params": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/rule_params"
+      }
+    }
+  },
+  "$defs": {
+    "analysis_window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start_at",
+        "end_at"
+      ],
+      "properties": {
+        "start_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "end_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "persons": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "person_code"
+      ],
+      "properties": {
+        "person_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sex": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "age": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "occupation": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "region_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      }
+    },
+    "cases": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "case_no",
+        "case_type"
+      ],
+      "properties": {
+        "case_no": {
+          "type": "string",
+          "minLength": 1
+        },
+        "case_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clinical_severity": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "onset_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "diagnosis_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "isolation_start_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "current_status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      }
+    },
+    "venues": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "venue_code"
+      ],
+      "properties": {
+        "venue_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "venue_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "venue_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "indoor_outdoor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "area_sqm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "ventilation": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      }
+    },
+    "tracks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "track_no",
+        "person_code",
+        "start_at",
+        "end_at"
+      ],
+      "properties": {
+        "track_no": {
+          "type": "string",
+          "minLength": 1
+        },
+        "person_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "person_role": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "start_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "end_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "time_precision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "venue_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "activity": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "mask_status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "companions": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "evidence_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "certainty": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      }
+    },
+    "contacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contact_no",
+        "case_no",
+        "person_code",
+        "exposure_start",
+        "exposure_end"
+      ],
+      "properties": {
+        "contact_no": {
+          "type": "string",
+          "minLength": 1
+        },
+        "case_no": {
+          "type": "string",
+          "minLength": 1
+        },
+        "person_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relation": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "exposure_start": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "exposure_end": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "venue_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "contact_mode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "duration_minutes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "mask_status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      }
+    },
+    "lab_results": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sample_no",
+        "person_code",
+        "sample_time",
+        "result"
+      ],
+      "properties": {
+        "sample_no": {
+          "type": "string",
+          "minLength": 1
+        },
+        "person_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "venue_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "sample_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "sample_time": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "result": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ct_value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "epi_records": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "case_no",
+        "record_type",
+        "paragraph_no",
+        "text"
+      ],
+      "properties": {
+        "case_no": {
+          "type": "string",
+          "minLength": 1
+        },
+        "record_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "interview_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "paragraph_no": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "rule_params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "disease_code",
+        "param_code",
+        "param_value",
+        "version_no",
+        "effective_from"
+      ],
+      "properties": {
+        "disease_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "param_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "param_value": {
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "version_no": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effective_from": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}
