@@ -50,6 +50,11 @@ class AgentLoopTests(unittest.TestCase):
         self.assertEqual(quality["candidate_score"], 100)
         self.assertEqual(quality["confirmed_score"], 100)
         self.assertEqual(quality["score_attempts"], 1)
+        self.assertTrue(quality["traceId"])
+        system = calls[0][0]["content"]
+        for tool_id in ("query_cases", "query_tracks", "check_rules", "query_overlap"):
+            self.assertIn(tool_id, system)
+        self.assertIn("按场所和时间查询病例", system)
 
     def test_tool_call_is_executed_and_result_is_sent_back(self):
         calls = []
@@ -170,6 +175,46 @@ class AgentLoopTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             run_agent(self.input_data, llm_call=unknown_action, echo=lambda text: None)
+
+    def test_rule_graph_tool_call_runs_during_model_reasoning(self):
+        calls = []
+        replies = [
+            '{"action":"tool_call","tool":"query_overlap","params":'
+            '{"placeId":"V001","startTime":"2026-12-05T14:00:00+08:00",'
+            '"endTime":"2026-12-05T16:00:00+08:00"}}',
+            self.final,
+            self.confidence_call,
+        ]
+
+        def fake_llm(messages):
+            calls.append(copy.deepcopy(messages))
+            return replies.pop(0)
+
+        result = run_agent(self.input_data, llm_call=fake_llm, echo=lambda text: None)
+        self.assertEqual(result["task_no"], self.input_data["task_no"])
+        self.assertEqual(len(calls), 3)
+        tool_message = calls[1][-1]["content"]
+        self.assertIn("工具返回（tool_id=query_overlap）", tool_message)
+        self.assertIn("TRK-0001", tool_message)
+        self.assertIn("C2026002", tool_message)
+
+    def test_tool_exception_is_returned_to_model_as_tool_result(self):
+        calls = []
+        replies = [
+            '{"action":"tool_call","tool":"query_overlap","params":{"placeId":"V001"}}',
+            self.final,
+            self.confidence_call,
+        ]
+
+        def fake_llm(messages):
+            calls.append(copy.deepcopy(messages))
+            return replies.pop(0)
+
+        result = run_agent(self.input_data, llm_call=fake_llm, echo=lambda text: None)
+        self.assertEqual(result["task_no"], self.input_data["task_no"])
+        tool_message = calls[1][-1]["content"]
+        self.assertIn("TOOL-4001", tool_message)
+        self.assertIn("traceId", tool_message)
 
     def test_max_steps_stops_loop(self):
         def always_tool(messages):

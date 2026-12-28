@@ -30,3 +30,18 @@
 3. `run_agent` 已有 `action=tool_call` → 执行 → 结果回填 → 再调用模型 的循环。
 
 `evaluate_chain_confidence` 是强制调用的内部工具，不受外部工具列表影响。
+
+## 模块6：规则与图计算工具
+
+`rule_graph/` 下按内部细分拆成两个文件：
+
+- `rule_calculator.py`：规则计算器，`check_rules`，计算潜伏期、传染期、场
+  景风险基线；
+- `spatiotemporal_graph.py`：时空图构建器，`query_cases`、`query_tracks`、
+  `query_overlap`，并有内部 `find_person_paths` 多跳查询。
+
+`rule_graph/__init__.py` 提供 `build_rule_graph_tools(input_data, trace_id=None, authorizer=None)`，
+注册 4 个 `ToolTemplate`（`tool_id`/`tool_message`/`parameters`/`implementation`）。
+`run_agent` 默认自动加载这 4 个工具并把工具清单放入 prompt。
+
+详细 ID、message、异常码和字段对齐见 `docs/规则与图计算工具.md`。

@@ -7,7 +7,7 @@
     output/    解析 JSON、校验候选链/主链结果
     validation/ 模块4：七个数据文件的清洗、硬校验和完整度评分
     knowledge/  知识库空包（以后实现）
-    tools/      工具模板 + 可信度评分工具
+    tools/      工具模板 + 可信度评分 + 模块6规则/图计算工具
 
 运行方式（在 agent 目录）：
     python agent.py --input examples/demo_input.json --mock
@@ -23,6 +23,7 @@ from llm.mock import MockLLM
 from llm.openai_client import call_llm
 from llm.orchestrator import MAX_STEPS, run_agent
 from prompt.prompt_assembler import PromptException
+from tools.tool_exception import ToolException
 from validation import ValidationException, preprocess_input
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -70,7 +71,7 @@ def main(argv=None) -> int:
             max_steps=args.max_steps,
             quality_out=quality_report,
         )
-    except (ValueError, RuntimeError, FileNotFoundError, PromptException, ValidationException) as exc:
+    except (ValueError, RuntimeError, FileNotFoundError, PromptException, ValidationException, ToolException) as exc:
         print(f"运行失败：{exc}", file=sys.stderr)
         if isinstance(exc, ValidationException) and exc.details:
             print(json.dumps(exc.details, ensure_ascii=False, indent=2), file=sys.stderr)

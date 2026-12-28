@@ -8,9 +8,10 @@
 |---|---|---|
 | 输入 | `input/` | `load.py`：读取 `agent-input-v0.2` 并用 JSON Schema 校验 |
 | 数据校验与预处理（模块4） | `validation/` | `data_cleaner.py` + `rule_validator.py`：清洗、必填/引用校验、完整度评分 |
+| 规则与图计算（模块6） | `tools/rule_graph/` | `rule_calculator.py` + `spatiotemporal_graph.py`：规则计算、时空图与四个只读工具 |
 | 提示词与上下文构建（模块7） | `prompt/` | `prompt_assembler.py` + `context_builder.py` |
 | 知识库检索（模块8） | `knowledge/` | 只有说明和 `__init__.py`；没有检索实现，但 prompt/context 已预留知识片段 |
-| 工具/Skill 调用（模块9） | `tools/` | `tool_template.py` + `chain_confidence.py`：可信度评分工具和工具模板 |
+| 工具/Skill 调用（模块9） | `tools/` | 工具模板、可信度评分工具、模块6规则/图工具 |
 | 大模型推理与编排（模块10） | `llm/` | `openai_client.py`（OpenAI SDK）、`orchestrator.py`（核心循环）、`mock.py` |
 | 输出解析与校验（模块11） | `output/` | `result.py`：JSON 解析、输出 Schema 与引用校验 |
 
@@ -34,8 +35,13 @@ agent/
 │   └── README.md
 ├── tools/
 │   ├── __init__.py
+│   ├── tool_exception.py         # ToolException（TOOL-4001/4011/4031/5001）
 │   ├── tool_template.py          # ToolTemplate
 │   ├── chain_confidence.py       # 主链/候选链可信度评分工具
+│   ├── rule_graph/
+│   │   ├── __init__.py           # 4 个规则/图 ToolTemplate 的注册入口
+│   │   ├── rule_calculator.py    # 潜伏期/传染期/风险基线
+│   │   └── spatiotemporal_graph.py # 人员—场所—时间图/路径查询
 │   └── README.md
 ├── llm/
 │   ├── __init__.py
@@ -145,7 +151,27 @@ tool_id、tool_message、parameters、implementation、
 read_only、timeout_seconds、max_retries
 ```
 
-当前已有一个内部业务工具 `tools/chain_confidence.py` 的 `evaluate_chain_confidence`，没有任何来自外部数据库/业务表的工具。以后新增工具时仍按 `ToolTemplate` 登记。`llm/orchestrator.py` 支持 `action=tool_call` → 执行 → 工具结果回填 → 再调模型；可以传 `tools={tool_id: implementation}` 或 `tool_templates=[ToolTemplate(...)]`，后者会自动生成实现映射并写入 prompt 工具清单。
+当前内部工具：
+
+- `tools/chain_confidence.py` 的 `evaluate_chain_confidence`：可信度评分；
+- `tools/rule_graph/` 的 4 个只读工具：`query_cases`、`query_tracks`、`check_rules`、`query_overlap`。
+
+这四个规则/图工具由 `llm/orchestrator.py` 默认自动注册并写入 prompt，所以正常推理轮即可调用；没有来自外部数据库/业务表的工具。以后新增工具仍按 `ToolTemplate` 登记。`run_agent` 支持 `tools={tool_id: implementation}` 和 `tool_templates=[ToolTemplate(...)]`，也支持关闭默认注册：`enable_rule_graph_tools=False`。
+
+### 模块6：规则与图计算工具
+
+注册工具 ID 与接口名一致：
+
+| tool_id | 作用 | input |
+|---|---|---|
+| `query_cases` | 按场所/时间查询病例 | `placeId`、`startTime`、`endTime` |
+| `query_tracks` | 按人员/场所/时间查询轨迹 | `personCode`、`placeId`、`startTime`、`endTime` |
+| `check_rules` | 时间窗口、传染期、场景风险规则 | `diseaseCode`、`exposureStart`、`exposureEnd`、`onsetTime`、`venueType`、`maskStatus`、`durationMinutes` |
+| `query_overlap` | 同场所同时间段跨人员交集 | `placeId`、`startTime`、`endTime`、`personCodes` |
+
+`check_rules` 的硬性分值：潜伏期匹配 30、暴露落在传染期 20、高风险场所 25、一般风险场所 10、未戴口罩 20、部分防护 10、暴露时长达标 15；满分 100，HIGH ≥70、GENERAL ≥40、其余 UNKNOWN。规则参数可来自输入的 `rule_params`。
+
+`query_overlap` 的 `source_case_no`、`target_case_no`、`venue_code`、`exposure_start`、`exposure_end`、`evidence_refs` 与候选链同名字段直接对齐。`check_rules` 的 `matchedRules` 要转写到候选链 `rule_hits`，`riskLevel` 要转写到候选链 `risk_level` 或主链 `final_risk_level`；`riskScore` 没有最终输出字段。`final_risk_level` 只允许 HIGH/GENERAL，而工具可能返回 UNKNOWN。详细字段对齐和差异见 [docs/规则与图计算工具.md](docs/规则与图计算工具.md)。
 
 ### 传播链可信度评分门禁
 
@@ -205,7 +231,7 @@ python agent.py --input examples/demo_input.json --output runs/output.json
 python -m unittest discover -s tests -t . -v
 ```
 
-当前 **56 个测试通过**，包括：
+当前 **77 个测试通过**，包括：
 
 - 输入模板与 JSON Schema 校验；
 - 提示词模板选择、变量填充、知识片段可选、工具清单可选；
@@ -213,6 +239,8 @@ python -m unittest discover -s tests -t . -v
 - 工具模板字段、提示词渲染、tool_call→回填→final 循环；
 - 模块4：去重、必须资料缺失异常、时间倒置/引用校验、完整度评分与阈值；
 - 可信度评分：候选链/主链独立分数、证据不可追溯降分、阈值门禁、优化循环、3 次失败转人工；
+- 模块6：四个工具注册、查询过滤、时空交集、规则硬分、ToolException 异常、鉴权失败码、多跳路径；
+- 模块6返回字段转写为候选链/主链后通过输出 Schema 和可信度评分；
 - `examples/scenarios/` 中 23 个不同情况的 JSON 输入文件（完整、重复、可选缺失、缺必须资料、类型/时间/引用错误、低完整度、非法 JSON 等）；
 - OpenAI SDK 参数、环境变量、最大步数和最终结果引用校验。
 

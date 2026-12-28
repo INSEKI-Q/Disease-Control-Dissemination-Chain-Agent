@@ -10,6 +10,7 @@
 """
 
 import json
+import uuid
 
 from llm.openai_client import call_llm
 from output.result import parse_json, validate_final_result
@@ -20,6 +21,8 @@ from tools.chain_confidence import (
     make_confidence_tool,
     request_human_review,
 )
+from tools.rule_graph import build_rule_graph_tools
+from tools.tool_exception import ToolException
 from tools.tool_template import ToolTemplate
 
 MAX_STEPS = 10
@@ -54,6 +57,9 @@ def run_agent(
         context_max_tokens=None,
         max_score_attempts=MAX_SCORE_ATTEMPTS,
         quality_out=None,
+        trace_id=None,
+        authorizer=None,
+        enable_rule_graph_tools=True,
 ):
     """执行带可信度门禁的最小 Agent 循环，返回 final.result。
 
@@ -69,9 +75,15 @@ def run_agent(
     - context_max_tokens：可选上下文 Token 上限；
     - max_score_attempts：可信度评分最多尝试次数（默认 3）；
     - quality_out：可选可变字典，用于接收评分和是否转人工复核。
+    - trace_id：本任务追踪号；不传则自动生成；
+    - authorizer：可选内部鉴权回调 authorizer(tool_id, params) -> bool；
+    - enable_rule_graph_tools：默认启用模块6的四个规则/图工具。
     """
     if not isinstance(max_score_attempts, int) or max_score_attempts < 1:
         raise ValueError("max_score_attempts 必须是正整数")
+    trace_id = trace_id or uuid.uuid4().hex
+    if quality_out is not None:
+        quality_out.setdefault("traceId", trace_id)
 
     # pending_holder 让评分工具读到“上一轮 final 的结果”；
     # 这个值由本编排器维护，模型不能伪造评分。
@@ -79,17 +91,25 @@ def run_agent(
     confidence_template = make_confidence_tool(
         input_data, lambda: pending_holder["result"]
     )
+    rule_graph_templates = (
+        build_rule_graph_tools(input_data, trace_id=trace_id, authorizer=authorizer)
+        if enable_rule_graph_tools else []
+    )
+    internal_templates = [confidence_template] + list(rule_graph_templates)
+    internal_tool_ids = {template.tool_id for template in internal_templates}
     user_templates = list(tool_templates or [])
-    all_templates = [confidence_template] + [
-        item for item in user_templates if getattr(item, "tool_id", None) != CONFIDENCE_TOOL_ID
+    all_templates = internal_templates + [
+        item for item in user_templates if getattr(item, "tool_id", None) not in internal_tool_ids
     ]
 
-    # 用户显式传的 tools 优先；内部可信度工具始终强制存在。
+    # 用户显式传的 tools 和 tool_templates 提供额外工具；内部工具始终强制存在。
     tool_map = dict(tools or {})
     for template in user_templates:
         if getattr(template, "implementation", None) is not None:
-            tool_map.setdefault(template.tool_id, template.implementation)
-    tool_map[CONFIDENCE_TOOL_ID] = confidence_template.implementation
+            if template.tool_id not in internal_tool_ids:
+                tool_map.setdefault(template.tool_id, template.implementation)
+    for template in internal_templates:
+        tool_map[template.tool_id] = template.implementation
 
     history_messages = []
     pending_result = None
@@ -121,6 +141,15 @@ def run_agent(
                 raise ValueError("tool_call.params 必须是对象")
             try:
                 tool_result = tool_map[tool_name](**params)
+            except ToolException as exc:
+                # 仍然把工具异常作为回填数据交给模型，方便它修正参数或改用其它工具。
+                tool_result = {
+                    "error": {
+                        "business_code": exc.business_code,
+                        "message": exc.message,
+                        "traceId": exc.trace_id or trace_id,
+                    }
+                }
             except TypeError as exc:
                 raise ValueError(f"工具 {tool_name} 参数错误：{exc}") from exc
 
