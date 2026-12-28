@@ -1,4 +1,4 @@
-# 前端样例 v6：任务弹窗 + 完整传播链字段 + 真实重推理/导入导出
+# 前端样例 v7：后端持久化 + 真实重推理/导入导出
 
 这一版按 v3 反馈继续修正：退出按钮去边框、推理收起改图标、传播链预览改成完整内部字段与路径/建议，不再用简化关系图代替结果。
 
@@ -27,11 +27,11 @@
 - **不再一进入就是登录状态**：直接打开 `index.html` 默认显示登录页。登录实际调用运行中的 Spring Boot `POST /api/auth/login`；右上角“退出”清除会话并回到登录页，退出请求调用 `POST /api/auth/logout`。
 - 演示账号：`reviewer / Review@12345`、`expert / Expert@12345`、`data_admin / Data@12345`、`admin / Admin@12345`、`auditor / Audit@12345`。登录页有可点击回填的账号卡。页面刷新后会话保存在 sessionStorage；点退出后回到登录页。
 - `?preview=reviewer&...` 是给静态截图用的**预览旁路**，不是正常入口。旧 `?role=` 不再自动登录，只会预填用户名。
-- **可以新建任务**：首页“新建分析任务”打开弹窗，填写任务名称、病种、选择输入文件；创建后任务进入任务列表，状态为待初审，并带自己的输入文件（样例数据在内存中，刷新恢复初始样例；真实持久化需要后端任务创建接口）。
+- **可以新建任务**：首页“新建分析任务”打开弹窗，填写任务名称、病种、选择输入文件；创建后任务进入任务列表，状态为待初审，并带自己的输入文件。任务会通过 `POST /api/workbench/tasks` 落到 `workbench_task`，刷新/重新登录仍存在。
 - **推送成功有反馈**：确认推送后，候选链状态变为待终审、接收人更新、pushChain 增加推送记录，页面出现绿色横幅“推送成功：已推送给 陈主任（专家/科室负责人）”并伴有 toast；同时给接收人生成站内消息。退出后用 `expert` 登录，顶部铃铛出现未读数字，消息中能看到“新任务待终审：…”及任务编号。
 - **初审/终审可重新 AI 推理**：任务弹窗顶部对可审核角色显示“重新 AI 推理”按钮；现在它调用 `agent/reinfer_server.py`（8100）→ 子进程真实运行 `agent/agent.py` → DeepSeek 兼容接口，不再使用固定 5 秒的假动画。验证时代理调用耗时约 11.9 / 17.7 秒；返回后写回候选字段、`versionNo` 自增并提示真实模型和耗时。
 - **交互结果有反馈**：其他审核动作也有状态变化和成功提示（终审通过写正式链、打回退回、待补充等）；此前“请求未发送”的样例 toast 已从推送路径移除。
-- 登录、文件导入、重新推理和报告导出已接到真实本地服务；任务列表、推送、通知、任务创建仍主要是前端样例状态，真实环境仍需后端的推送、任务创建等 API，详见第 5 节。
+- 登录、文件导入、重新推理、报告导出、任务列表/编辑/推送/通知/任务创建已经接到本地服务；其中 workbench 接口是本轮新增的 Spring Boot 持久化入口。
 
 ## 0.3 v6：全字段编辑、真实模型、导入导出
 
@@ -41,12 +41,26 @@
   启动方式（在 `agent` 目录，先设置 `LLM_API_KEY`）：`python -X utf8 reinfer_server.py 8100`。
 - **修改字段真的生效**：提交前读取表单，写回任务字段；再次渲染候选预览、人员编号、场所、路径、评分和操作建议都会用修改后的值。已验证把 source/target case+person、venue、contact、path_summary、measures 改掉后，打回待补充并切回工作区，预览显示新值。
 - **数据导入有文件输入了**：数据管理页的“数据导入”表单增加 `input type=file name=file`，字段带 name，提交到真实 Spring Boot `POST /api/import/upload`，带登录 token；成功显示批次号、总行数、成功/错误行数。已用 `data_admin / Data@12345` 实际上传四类数据（13 行 13 成功 0 错误）；空模板或重复导入会显示后端错误信息。
-- **数据管理员和初审/终审人员可改左侧文件**：`canEditTaskFiles()` = `data:import` 或 `link:initial_review/link:final_approve`；这两个角色能看到上传按钮、拖拽区、hover 删除和进度条。没有权限的角色只读查看。注意这是前端样例文件；后端真实任务级文件接口仍缺（见第 5 节）。
+- **数据管理员和初审/终审人员可改左侧文件**：`canEditTaskFiles()` = `data:import` 或 `link:initial_review/link:final_approve`；这两个角色能看到上传按钮、拖拽区、hover 删除和进度条。没有权限的角色只读查看。上传调用 `POST /api/workbench/tasks/{id}/files` 写入 `workbench_task_file`，删除调用 `DELETE` 并同步任务 JSON 的文件清单。
 - **导出报告真的产出文件**：报告页提交后用当前任务字段生成 HTML 报告并实际下载：
   - WORD：`report-<taskId>-<TYPE>.doc`，可用 Word 打开；
   - EXCEL：`.xls`，可用 Excel 打开；
   - PDF：打开可打印报告窗口，使用浏览器“另存为 PDF”；弹窗被阻止时下载可打印 HTML。
   报告包含人员传播链、评分、路径、证据/规则/反证/模型理由、操作建议、人工补充路径和审核记录。
+
+## 0.4 v7：后端持久化
+
+新增 Spring Boot `WorkbenchController`（`/api/workbench`）和三张表：
+
+- `workbench_task`：任务 JSON + 审核字段、候选链、推送链、审核状态、版本号；保存、刷新、配置可见性都从数据库读。
+- `workbench_notification`：推送后给接收人的站内通知（标题、内容、时间、已读）。
+- `workbench_task_file`：任务级上传文件的元数据和二进制内容，以及上传人。
+
+- 登录成功（或带有效 token 刷新）会 `GET /api/workbench/tasks`。普通用户只返回 `assignedTo` 等于当前用户的任务；admin/data_admin 返回全部。第一次为空时会把前端初始样例任务写入数据库。
+- `POST /api/workbench/tasks` 保存审核修改、状态、推送链、通知和重推理结果。审核字段修改、通过/打回、推送、重推理、新建任务、上传/删除文件都会调用它。
+- `GET /api/workbench/notifications` 读取当前角色的真实通知；`POST /api/workbench/notifications` 在推送时写入接收人通知。刷新后通知未读数仍在。
+- `POST /api/workbench/tasks/{taskId}/files`、`DELETE /api/workbench/tasks/{taskId}/files/{fileId}` 先做服务端权限检查（`data:import` 或初审/终审权限），再写入/删除文件；如果角色没有权限返回 403。
+- 已验证：reviewer 改 `source_case_no/source_person_code/venue_name` 后推送 → 刷新后 reviewer 不再看到 T20261228-004，expert 登录能看到且审核页仍有修改后的字段；新建任务 T20261228-005 刷新后仍存在；上传文件刷新后仍存在，删除后刷新消失。
 
 ## 0.2 对传播链的理解 / 可修改边界
 
@@ -201,9 +215,9 @@
 | 任务列表 / 我的待办 / 历史任务查询（按当前用户、分配关系过滤） | 首页、任务中心、审核待办目前都是前端样例数据 |
 | `assignedTo`、`assigneeId`、下一阶段负责人、`pushChain` 字段及推送 API | “推送下一阶段人员”、任务可见性、管理员/数据管理员看推送链 |
 | 任务级输入文件查询 | 左侧原始文件列表（当前用样例）：需要返回任务的文件清单、类型、大小、解析状态 |
-| 任务级文件上传 / 删除（初审、终审等任务参与人） | 工作区 upload/delete；当前只有 `data:import` 上传接口 |
+| 任务级文件上传 / 删除 | 已新增 `/api/workbench/tasks/{id}/files` 与 DELETE，服务端校验 data_admin / 初审 / 终审权限；原全局 `/api/import/upload` 继续用于数据导入 |
 | 新建任务 API（任务名、病种、输入文件、批次，创建后分配初审） | 首页“新建分析任务”；当前只在浏览器内存样例任务中生效，刷新丢失 |
-| 初审/终审重新 AI 推理的 Spring Boot 权限/任务持久化 | 已新增独立本地桥 `agent/reinfer_server.py`（8100）真实调用 Agent/DeepSeek；但尚未收口到 Spring Boot 的用户授权、候选版本落库和审计，刷新会回退内存版本 |
+| 初审/终审重新 AI 推理 | `agent/reinfer_server.py`（8100）真实调用 Agent/DeepSeek；结果通过 `/api/workbench/tasks` 落库；尚未收口到 Spring Boot 的用户授权/审计 |
 | 推送成功后的站内通知查询/已读 API | 页面上已模拟成功横幅、站内消息、未读数；刷新或真实多账号仍需后端持久化 |
 | 疑点列表 / 可派发用户列表 | 派发核查任务时选择 suspicionNo、assigneeId |
 | 用户列表 | 角色授权（userId 手输）、推送负责人选择需要用户/角色/负责领域数据 |
@@ -249,7 +263,7 @@ index.html?preview=reviewer&view=help
 - 主页面正文无 `link:initial_review`、`query:read`、`权限`、`数据范围` 等开发文案；没有角色切换条；
 - 模板下载中的链接指向 `templates/` 的真实文件，帮助页和模板页都可从顶栏访问。
 
-前端任务列表/推送/通知仍是内存样例；但登录/退出、数据导入上传、Agent 重新推理、报告导出已真实调用本地服务或生成真实文件，局部写入了测试数据库。
+登录/退出、任务列表、审核修改、推送与通知、任务创建、任务级文件、数据导入和 Agent 重新推理均已真实调用本地服务并写入测试数据库；报告导出由前端生成实际可下载文件/打印窗口，尚未改为 Spring Boot `/api/reports/export` 的下载流。
 
 ## 7. 截图
 

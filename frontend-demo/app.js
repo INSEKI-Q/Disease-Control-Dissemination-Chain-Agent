@@ -444,6 +444,111 @@
     }
   }
 
+  function authHeaders(includeJson = false) {
+    const headers = {};
+    if (includeJson) headers["Content-Type"] = "application/json";
+    if (state.token) headers.Authorization = `Bearer ${state.token}`;
+    return headers;
+  }
+
+  async function persistTask(task) {
+    if (!state.loggedIn || !state.token) return false;
+    try {
+      const response = await fetch(`${API_BASE}/api/workbench/tasks`, {
+        method: "POST",
+        headers: authHeaders(true),
+        body: JSON.stringify(task),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.code !== 200) throw new Error(payload.message || `HTTP ${response.status}`);
+      return true;
+    } catch (error) {
+      toast(`任务保存到后端失败：${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    }
+  }
+
+  async function persistNotification(role, notification) {
+    if (!state.loggedIn || !state.token) return false;
+    try {
+      const response = await fetch(`${API_BASE}/api/workbench/notifications`, {
+        method: "POST",
+        headers: authHeaders(true),
+        body: JSON.stringify({
+          role,
+          title: notification.title,
+          content: notification.content,
+          time: notification.time,
+          read: notification.read === true,
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      return response.ok && payload.code === 200;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  async function loadWorkbenchFromBackend() {
+    if (!state.loggedIn || !state.token) return;
+    try {
+      let response = await fetch(`${API_BASE}/api/workbench/tasks`, { headers: authHeaders() });
+      let payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.code !== 200) return;
+      let list = Array.isArray(payload.data) ? payload.data : [];
+      if (list.length === 0 && TASKS.length > 0) {
+        for (const task of TASKS.slice()) await persistTask(task);
+        response = await fetch(`${API_BASE}/api/workbench/tasks`, { headers: authHeaders() });
+        payload = await response.json().catch(() => ({}));
+        list = Array.isArray(payload.data) ? payload.data : [];
+      }
+      if (Array.isArray(payload?.data) && payload.code === 200) {
+        TASKS.splice(0, TASKS.length, ...list);
+      }
+      let notifResponse = await fetch(`${API_BASE}/api/workbench/notifications`, { headers: authHeaders() });
+      let notifPayload = await notifResponse.json().catch(() => ({}));
+      let notifications = Array.isArray(notifPayload.data) ? notifPayload.data : [];
+      const localNotifications = NOTIFICATIONS_BY_ROLE[state.role] || [];
+      if (notifications.length === 0 && localNotifications.length > 0) {
+        for (const notification of localNotifications) await persistNotification(state.role, notification);
+        notifResponse = await fetch(`${API_BASE}/api/workbench/notifications`, { headers: authHeaders() });
+        notifPayload = await notifResponse.json().catch(() => ({}));
+        notifications = Array.isArray(notifPayload.data) ? notifPayload.data : [];
+      }
+      if (Array.isArray(notifPayload?.data) && notifPayload.code === 200) {
+        NOTIFICATIONS_BY_ROLE[state.role] = notifications.map((item) => ({
+          id: item.id, title: item.title, content: item.content, time: item.time, read: item.read === true,
+        }));
+      }
+    } catch (error) {
+      // Backend unavailable: keep the current front-end demo data usable.
+    }
+  }
+
+  async function uploadTaskFileToBackend(taskId, file) {
+    if (!state.token) return null;
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await fetch(`${API_BASE}/api/workbench/tasks/${encodeURIComponent(taskId)}/files`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: formData,
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload.code !== 200 || !payload.data) {
+      throw new Error(payload.message || `HTTP ${response.status}`);
+    }
+    return payload.data;
+  }
+
+  async function deleteTaskFileFromBackend(taskId, fileId) {
+    if (!state.token) return;
+    await fetch(`${API_BASE}/api/workbench/tasks/${encodeURIComponent(taskId)}/files/${encodeURIComponent(fileId)}`, {
+      method: "DELETE",
+      headers: authHeaders(),
+    }).catch(() => null);
+  }
+
   function renderLoginPage() {
     return `
       <div class="login-wrap">
@@ -509,6 +614,7 @@
       state.loginError = "";
       state.loginPrefill = "";
       state.page = "home";
+      await loadWorkbenchFromBackend();
       rememberAuth();
       render();
       toast("登录成功");
@@ -2073,6 +2179,8 @@ li { margin-bottom: 8px; }
       time,
       message: `推送成功：已推送给 ${leader.name}（${leader.title}）`,
     };
+    void persistTask(task);
+    void persistNotification(leader.id, NOTIFICATIONS_BY_ROLE[leader.id][0]);
     renderWorkspaceDialog();
     toast(`推送成功：已推送给 ${leader.name}`);
   }
@@ -2164,6 +2272,7 @@ li { margin-bottom: 8px; }
       progressRun.finished = true;
       progressRun.realLlm = { model: payload.model || "deepseek-chat", durationMs: payload.durationMs || 0 };
       state.aiRerunPending = false;
+      void persistTask(task);
       renderWorkspaceDialog();
       const seconds = ((payload.durationMs || 0) / 1000).toFixed(1);
       toast(`真实大模型推理完成（${seconds} 秒），候选链已更新为 version ${task.versionNo}`);
@@ -2243,6 +2352,7 @@ li { margin-bottom: 8px; }
       }
       const files = Array.from($("#newTaskFiles")?.files || []);
       const task = createNewTask(title, $("#newTaskDisease")?.value, files);
+      void persistTask(task);
       state.page = "tasks";
       state.taskQuery = "";
       state.taskStatus = "all";
@@ -2365,6 +2475,7 @@ li { margin-bottom: 8px; }
     if (changedFields.length && ["APPROVE", "REJECT", "MERGE"].includes(action)) {
       state.pushFeedback.message += `；已记录 ${changedFields.length} 项修改`;
     }
+    void persistTask(task);
     renderWorkspaceDialog();
   }
 
@@ -2514,15 +2625,31 @@ li { margin-bottom: 8px; }
       });
       const completed = state.uploads.filter((item) => item.progress >= 100);
       state.uploads = state.uploads.filter((item) => item.progress < 100);
-      completed.forEach((item) => {
+      completed.forEach(async (item) => {
         const source = pending.find((pendingItem) => pendingItem.id === item.id);
-        state.inputFiles.push({
-          id: item.id,
-          name: item.name,
-          label: "补充材料",
-          kind: item.kind,
-          customText: source && ["txt", "csv"].includes(item.kind) ? "" : "",
-        });
+        const task = currentTask();
+        if (task && state.token && source?.file) {
+          try {
+            const saved = await uploadTaskFileToBackend(task.id, source.file);
+            if (saved) {
+              state.inputFiles.push({ ...saved, label: saved.label || "上传文件", customText: saved.customText || "" });
+              task.files = state.inputFiles.map((file) => ({ ...file }));
+              void persistTask(task);
+              if (state.taskId === task.id) renderWorkspaceDialog();
+            }
+          } catch (error) {
+            toast(`文件上传到 Spring Boot 失败：${error instanceof Error ? error.message : String(error)}`);
+          }
+        } else {
+          state.inputFiles.push({
+            id: item.id,
+            name: item.name,
+            label: "补充材料",
+            kind: item.kind,
+            customText: "",
+          });
+          if (task) task.files = state.inputFiles.map((file) => ({ ...file }));
+        }
       });
       renderWorkspaceDialog();
       if (!hasPending && state.uploads.length === 0) clearInterval(timer);
@@ -2624,8 +2751,19 @@ li { margin-bottom: 8px; }
       const removeFile = target.closest("[data-remove-file]");
       if (removeFile) {
         event.stopPropagation();
-        state.inputFiles = state.inputFiles.filter((file) => file.id !== removeFile.dataset.removeFile);
-        if (state.selectedFile === removeFile.dataset.removeFile) state.selectedFile = "result";
+        if (!canEditTaskFiles()) {
+          toast("当前角色只读查看任务文件");
+          return;
+        }
+        const removedId = removeFile.dataset.removeFile;
+        state.inputFiles = state.inputFiles.filter((file) => file.id !== removedId);
+        if (state.selectedFile === removedId) state.selectedFile = "result";
+        const task = currentTask();
+        if (task) {
+          task.files = state.inputFiles.map((file) => ({ ...file }));
+          void persistTask(task);
+          void deleteTaskFileFromBackend(task.id, removedId);
+        }
         renderWorkspaceDialog();
         return;
       }
@@ -2791,7 +2929,7 @@ li { margin-bottom: 8px; }
     });
   }
 
-  function init() {
+  async function init() {
     const params = new URLSearchParams(window.location.search);
     const preview = params.get("preview");
     const saved = savedAuth();
@@ -2806,6 +2944,7 @@ li { margin-bottom: 8px; }
       const prefillRole = params.get("role");
       if (prefillRole && ROLES[prefillRole]) state.loginPrefill = prefillRole;
     }
+    if (state.loggedIn && state.token) await loadWorkbenchFromBackend();
     const view = params.get("view");
     if (state.loggedIn) {
       const visibleIds = topNavItems().filter((item) => item.visible).map((item) => item.id);

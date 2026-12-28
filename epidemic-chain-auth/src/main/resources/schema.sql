@@ -369,3 +369,39 @@ CREATE TABLE IF NOT EXISTS audit_event (
     CONSTRAINT fk_audit_event_audit
         FOREIGN KEY (audit_id) REFERENCES audit_log (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 前端任务工作区持久化：任务 JSON 保留候选链、审核字段、推送链等完整工作区状态。
+CREATE TABLE IF NOT EXISTS workbench_task (
+    id VARCHAR(64) NOT NULL,
+    task_json LONGTEXT NOT NULL,
+    created_by VARCHAR(64) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS workbench_notification (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    role_key VARCHAR(64) NOT NULL,
+    title VARCHAR(500) NOT NULL,
+    content TEXT NULL,
+    time_label VARCHAR(64) NULL,
+    read_flag TINYINT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_workbench_notification_role (role_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS workbench_task_file (
+    id VARCHAR(64) NOT NULL,
+    task_id VARCHAR(64) NOT NULL,
+    file_name VARCHAR(500) NOT NULL,
+    kind VARCHAR(16) NULL,
+    label VARCHAR(255) NULL,
+    content LONGBLOB NULL,
+    size_bytes BIGINT NOT NULL DEFAULT 0,
+    uploaded_by VARCHAR(64) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_workbench_task_file_task (task_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
