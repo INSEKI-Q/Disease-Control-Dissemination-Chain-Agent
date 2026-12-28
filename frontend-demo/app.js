@@ -2278,7 +2278,6 @@ li { margin-bottom: 8px; }
       const candidate = payload.result?.candidate_links?.[0];
       if (!candidate) throw new Error("Agent 运行成功，但没有返回 candidate_links");
       applyRealInference(task, candidate, payload);
-      task.versionNo = Number(task.versionNo || 1) + 1;
       progressRun.stages[3].status = "done";
       progressRun.llmEvents.push({ kind: "result", text: `真实模型返回：${task.candidateNo} · ${task.riskLevel} · ${task.relationType}` });
       progressRun.llmExpanded = false;
@@ -2288,10 +2287,12 @@ li { margin-bottom: 8px; }
       progressRun.finished = true;
       progressRun.realLlm = { model: payload.model || "deepseek-chat", durationMs: payload.durationMs || 0 };
       state.aiRerunPending = false;
-      void persistTask(task);
+      const saved = await persistTask(task);
       renderWorkspaceDialog();
       const seconds = ((payload.durationMs || 0) / 1000).toFixed(1);
-      toast(`真实大模型推理完成（${seconds} 秒），候选链已更新为 version ${task.versionNo}`);
+      toast(saved
+        ? `真实大模型推理完成（${seconds} 秒），候选链已更新为 version ${task.versionNo}`
+        : `真实大模型推理完成（${seconds} 秒），但保存到后端失败，请重试`);
     } catch (error) {
       if (token !== progressToken || state.taskId !== task.id) return;
       state.aiRerunPending = false;
