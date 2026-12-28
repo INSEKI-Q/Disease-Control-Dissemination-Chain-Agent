@@ -108,8 +108,9 @@ class AuthApiIntegrationTest {
                 .andExpect(jsonPath("$.code").value(401));
 
         String token = token("reviewer", "Review@12345");
-        String tampered = token.substring(0, token.length() - 1)
-                + (token.endsWith("A") ? "B" : "A");
+        // Appending a character always destroys the base64url signature. Flipping the
+        // final base64 character can be a no-op when only unused padding bits change.
+        String tampered = token + "x";
         mockMvc.perform(post("/api/auth/logout")
                         .header("Authorization", "Bearer " + tampered))
                 .andExpect(status().isUnauthorized())

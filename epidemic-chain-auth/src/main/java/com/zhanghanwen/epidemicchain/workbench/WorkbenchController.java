@@ -9,6 +9,7 @@ import com.zhanghanwen.epidemicchain.common.exception.AuthException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -63,17 +64,39 @@ public class WorkbenchController {
     }
 
     @PostMapping("/tasks")
+    @Transactional
     public Result<Map<String, Object>> saveTask(@RequestBody Map<String, Object> task) throws Exception {
         LoginUser user = SecurityUtils.currentUser();
         Object id = task.get("id");
         if (id == null || String.valueOf(id).isBlank()) {
             throw new AuthException("WORKBENCH-4000", "任务缺少 id");
         }
+        String taskId = String.valueOf(id);
+        List<String> existingRows = jdbcTemplate.queryForList(
+                "SELECT task_json FROM workbench_task WHERE id = ? FOR UPDATE", String.class, taskId
+        );
+        if (!existingRows.isEmpty()) {
+            Map<String, Object> existing = objectMapper.readValue(
+                    existingRows.get(0), new TypeReference<Map<String, Object>>() {}
+            );
+            boolean globalUser = GLOBAL_VIEW_USERS.contains(user.getUsername());
+            if (!globalUser && !user.getUsername().equals(String.valueOf(existing.get("assignedTo")))) {
+                throw new AuthException(AuthException.FORBIDDEN, "无权限修改未推送给自己的任务");
+            }
+            int existingVersion = versionOf(existing);
+            int incomingVersion = versionOf(task);
+            if (existingVersion != incomingVersion) {
+                throw new AuthException("WORKBENCH-4090", "任务已被其他用户更新，请刷新后重试");
+            }
+            task.put("versionNo", existingVersion + 1);
+        } else if (!task.containsKey("versionNo")) {
+            task.put("versionNo", 1);
+        }
         String json = objectMapper.writeValueAsString(task);
         jdbcTemplate.update(
                 "INSERT INTO workbench_task (id, task_json, created_by) VALUES (?, ?, ?) "
                         + "ON DUPLICATE KEY UPDATE task_json = VALUES(task_json), updated_at = CURRENT_TIMESTAMP",
-                String.valueOf(id), json, user.getUsername()
+                taskId, json, user.getUsername()
         );
         return Result.success(task);
     }
@@ -170,5 +193,17 @@ public class WorkbenchController {
 
     private boolean canEditTaskFiles(LoginUser user) {
         return user.getPermissions().stream().anyMatch(FILE_EDITOR_PERMISSIONS::contains);
+    }
+
+    private int versionOf(Map<String, Object> task) {
+        Object value = task.get("versionNo");
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        try {
+            return Integer.parseInt(String.valueOf(value));
+        } catch (NumberFormatException exception) {
+            return 1;
+        }
     }
 }

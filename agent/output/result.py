@@ -45,6 +45,16 @@ def validate_final_result(result, input_data) -> None:
     if not isinstance(result, dict):
         raise ValueError("final.result 必须是 JSON 对象")
 
+    # 真实 OpenAI 兼容模型偶尔会漏掉 status；输出契约里候选链/主链建议的
+    # status 只有 PENDING_REVIEW 一个合法值，统一补上，避免因单一默认字段
+    # 丢弃已经通过结构、引用和时间校验的候选结果。
+    for list_name in ("candidate_links", "confirmed_links"):
+        links = result.get(list_name)
+        if isinstance(links, list):
+            for link in links:
+                if isinstance(link, dict) and "status" not in link:
+                    link["status"] = "PENDING_REVIEW"
+
     errors = [
         f"{_error_path(error)}: {error.message}"
         for error in sorted(

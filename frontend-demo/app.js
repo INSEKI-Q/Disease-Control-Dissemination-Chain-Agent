@@ -366,6 +366,7 @@
   let progressRun = null;
   let progressToken = 0;
   let uploadToken = 0;
+  const taskSaveQueue = new Map();
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -451,21 +452,36 @@
     return headers;
   }
 
-  async function persistTask(task) {
-    if (!state.loggedIn || !state.token) return false;
-    try {
-      const response = await fetch(`${API_BASE}/api/workbench/tasks`, {
-        method: "POST",
-        headers: authHeaders(true),
-        body: JSON.stringify(task),
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok || payload.code !== 200) throw new Error(payload.message || `HTTP ${response.status}`);
-      return true;
-    } catch (error) {
-      toast(`任务保存到后端失败：${error instanceof Error ? error.message : String(error)}`);
-      return false;
-    }
+  function persistTask(task) {
+    if (!state.loggedIn || !state.token) return Promise.resolve(false);
+    const previous = taskSaveQueue.get(task.id) || Promise.resolve();
+    const run = previous.catch(() => {}).then(async () => {
+      try {
+        const response = await fetch(`${API_BASE}/api/workbench/tasks`, {
+          method: "POST",
+          headers: authHeaders(true),
+          body: JSON.stringify(task),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || payload.code !== 200) throw new Error(payload.message || `HTTP ${response.status}`);
+        if (payload.data && payload.data.versionNo !== undefined) {
+          task.versionNo = payload.data.versionNo;
+          if (state.taskId === task.id && $("#workspaceDialog").open) renderWorkspaceDialog();
+        }
+        return true;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        toast(message.includes("其他用户更新")
+          ? "保存冲突：任务已被其他用户更新，请刷新后重试"
+          : `任务保存到后端失败：${message}`);
+        return false;
+      }
+    });
+    taskSaveQueue.set(task.id, run);
+    run.finally(() => {
+      if (taskSaveQueue.get(task.id) === run) taskSaveQueue.delete(task.id);
+    });
+    return run;
   }
 
   async function persistNotification(role, notification) {
