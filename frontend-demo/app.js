@@ -80,6 +80,8 @@
       status: "PENDING_REVIEW",
       risk: "HIGH",
       riskLabel: "高风险",
+      venueCode: "V-004",
+      venueName: "社区活动中心",
       date: "2026-12-28",
       updated: "12-28 10:42",
       batchNo: "IB-20261228-004",
@@ -122,6 +124,8 @@
       status: "INITIAL_APPROVED",
       risk: "GENERAL",
       riskLabel: "一般风险",
+      venueCode: "V-003",
+      venueName: "某餐厅",
       date: "2026-12-27",
       updated: "12-27 16:20",
       batchNo: "IB-20261228-003",
@@ -165,6 +169,8 @@
       status: "NEED_MORE_INFO",
       risk: "HIGH",
       riskLabel: "高风险",
+      venueCode: "V-002",
+      venueName: "某社区活动场所",
       date: "2026-12-26",
       updated: "12-26 09:46",
       batchNo: "IB-20261228-002",
@@ -202,6 +208,8 @@
       status: "CONFIRMED",
       risk: "GENERAL",
       riskLabel: "一般风险",
+      venueCode: "V-001",
+      venueName: "某学校",
       date: "2026-12-25",
       updated: "12-25 11:02",
       batchNo: "IB-20261228-001",
@@ -351,6 +359,10 @@
       '"': "&quot;",
       "'": "&#39;",
     }[character]));
+  }
+
+  function splitPaneIcon() {
+    return `<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="1.8" stroke="currentColor" stroke-width="1.4"/><path d="M10 3.5v13" stroke="currentColor" stroke-width="1.4"/></svg>`;
   }
 
   function currentRole() {
@@ -769,49 +781,88 @@
 
   function renderChainResult(task) {
     const confirmed = task.status === "CONFIRMED";
-    const edgeColor = confirmed ? "#3b835d" : "#b77a22";
-    const dash = confirmed ? "" : 'stroke-dasharray="8 7"';
-    const lineLabel = confirmed ? "正式链 · ACTIVE" : `候选链 · ${STATUS_META[task.status]?.label || task.status}`;
     const scoreLines = Object.entries(task.scoreParts).map(([label, [earned, total]]) => `<span><b>${escapeHtml(label)}</b> ${earned}/${total}</span>`).join("");
+    const sourcePerson = task.sourceCase.replace(/^C/, "P");
+    const targetPerson = task.targetCase.replace(/^C/, "P");
+    const start = task.exposureStart.replace("T", " ");
+    const endTime = task.exposureEnd.slice(11, 16);
+    const reviewLabel = hasPerm("link:final_approve") && !hasPerm("link:initial_review") ? "终审" : "初审";
+    const field = (label, value, full = false) => `<div class="result-field${full ? " full" : ""}"><dt>${escapeHtml(label)}</dt><dd>${value}</dd></div>`;
+    const pathSteps = [
+      {
+        time: `${task.exposureStart.slice(0, 10)} ${task.exposureStart.slice(11, 16)}–${endTime}`,
+        title: `${task.venueName}（${task.venueCode}）`,
+        desc: `${task.sourceCase} / ${sourcePerson} 在此场所活动`,
+        refs: task.evidence[0] || "—",
+      },
+      {
+        time: `${task.exposureStart.slice(0, 10)} ${task.exposureStart.slice(11, 16)}–${endTime}`,
+        title: `${task.targetCase} / ${targetPerson} 与 ${task.sourceCase} 轨迹重叠`,
+        desc: `共同暴露于 ${task.venueName}，关系类型 ${relationLabel(task.relationType)}`,
+        refs: task.evidence[1] || task.evidence[0] || "—",
+      },
+      {
+        time: "采样检测",
+        title: "实验室检测与接触记录",
+        desc: "样本检测、接触记录及现场佐证用于印证上述路径",
+        refs: task.evidence.slice(2).join("、") || task.evidence[0] || "—",
+      },
+    ];
     return `
-      <div class="chain-result">
-        <div class="chain-result-head">
-          <strong>${confirmed ? "正式传播链" : "候选传播链"}</strong>
-          <span class="mono">${escapeHtml(confirmed ? task.confirmedLinkNo : task.candidateNo)}</span>
+      <div class="candidate-preview">
+        <div class="candidate-preview-head">
+          <div><strong>${confirmed ? "正式传播链结果" : "候选传播链结果"}</strong><span class="mono">${escapeHtml(confirmed ? task.confirmedLinkNo : task.candidateNo)}</span></div>
+          ${canReview() ? `<button class="text-button" type="button" data-ws-view="review">进入${reviewLabel}修改审核 →</button>` : ""}
         </div>
-        <div class="chain-svg-wrap">
-          <svg class="chain-svg" viewBox="0 0 720 245" role="img" aria-label="传播链关系图">
-            <defs>
-              <marker id="edgeArrow" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-                <path d="M0 0 10 5 0 10z" fill="${edgeColor}"></path>
-              </marker>
-            </defs>
-            <text x="360" y="37" text-anchor="middle" fill="${edgeColor}" font-size="11">${escapeHtml(lineLabel)}</text>
-            <text x="360" y="56" text-anchor="middle" fill="#8b94a0" font-size="10">score ${task.score}　·　generation ${task.generation}</text>
-            <path d="M 253 125 C 318 56 402 56 467 125" fill="none" stroke="${edgeColor}" stroke-width="1.8" ${dash} marker-end="url(#edgeArrow)"></path>
-            <rect x="42" y="103" width="211" height="65" rx="5" fill="#ffffff" stroke="#bccddb" stroke-width="1.2"></rect>
-            <rect x="468" y="103" width="211" height="65" rx="5" fill="#ffffff" stroke="#bccddb" stroke-width="1.2"></rect>
-            <circle cx="62" cy="121" r="4.5" fill="${edgeColor}"></circle>
-            <circle cx="488" cy="121" r="4.5" fill="${edgeColor}"></circle>
-            <text x="148" y="130" text-anchor="middle" fill="#314557" font-size="13" font-weight="600">${escapeHtml(task.sourceCase)}</text>
-            <text x="148" y="149" text-anchor="middle" fill="#8793a3" font-size="10">指示病例</text>
-            <text x="574" y="130" text-anchor="middle" fill="#314557" font-size="13" font-weight="600">${escapeHtml(task.targetCase)}</text>
-            <text x="574" y="149" text-anchor="middle" fill="#8793a3" font-size="10">关联病例</text>
-            <text x="360" y="219" text-anchor="middle" fill="#8793a3" font-size="10">点击左侧文件可直接查看对应内容</text>
-          </svg>
-        </div>
-        <div class="chain-legend">
-          <span><i class="legend-line${confirmed ? " solid" : ""}"></i>${confirmed ? "已写入 confirmed_link" : "候选边（待人工复核）"}</span>
-          <span>证据 ${task.evidence.length} 条</span>
-        </div>
-        <dl class="chain-facts">
-          <div><dt>关系</dt><dd>${escapeHtml(relationLabel(task.relationType))}</dd></div>
-          <div><dt>代次</dt><dd>${task.generation}</dd></div>
-          <div><dt>风险</dt><dd>${escapeHtml(task.riskLabel)}</dd></div>
-          <div><dt>可信度</dt><dd>${task.score} / 100</dd></div>
-        </dl>
-        <div class="score-detail"><span class="score-detail-title">评分</span>${scoreLines}</div>
-        <div class="measure-list"><span class="measure-title">处理措施</span>${task.measures.map((item) => `<span>${escapeHtml(item)}</span>`).join("")}</div>
+        <section class="result-section">
+          <h3>人员传播链</h3>
+          <div class="person-chain-line">
+            <span><b>${escapeHtml(task.sourceCase)}</b><em>${escapeHtml(sourcePerson)}</em></span>
+            <span class="person-chain-arrow">→</span>
+            <span><b>${escapeHtml(task.targetCase)}</b><em>${escapeHtml(targetPerson)}</em></span>
+          </div>
+          <dl class="result-grid">
+            ${field("candidate_no", escapeHtml(task.candidateNo))}
+            ${field("status", statusLabel(task.status))}
+            ${field("source_case_no", escapeHtml(task.sourceCase))}
+            ${field("target_case_no", escapeHtml(task.targetCase))}
+            ${field("source_person_code", escapeHtml(sourcePerson))}
+            ${field("target_person_code", escapeHtml(targetPerson))}
+            ${field("relation_type", `${escapeHtml(task.relationType)} · ${escapeHtml(relationLabel(task.relationType))}`)}
+            ${field("suggested_generation", escapeHtml(task.generation))}
+            ${field("risk_level", escapeHtml(task.riskLevel))}
+            ${field("risk_score", `${task.score} / 100`)}
+            ${field("model_confidence", `${task.score} / 100`)}
+            ${field("version_no", escapeHtml(task.versionNo))}
+            ${field("exposure_start", escapeHtml(task.exposureStart))}
+            ${field("exposure_end", escapeHtml(task.exposureEnd))}
+            ${field("venue_code", escapeHtml(task.venueCode))}
+            ${field("venue_name", escapeHtml(task.venueName))}
+          </dl>
+        </section>
+        <section class="result-section">
+          <h3>传播路径</h3>
+          <ol class="path-steps">
+            ${pathSteps.map((step) => `<li><time>${escapeHtml(step.time)}</time><div><strong>${escapeHtml(step.title)}</strong><p>${escapeHtml(step.desc)}</p><code>evidence_refs · ${escapeHtml(step.refs)}</code></div></li>`).join("")}
+          </ol>
+        </section>
+        <section class="result-section">
+          <h3>证据、规则与模型输出</h3>
+          <dl class="result-grid">
+            ${field("evidence_refs", `<div class="result-chips">${task.evidence.map((item) => `<code>${escapeHtml(item)}</code>`).join("")}</div>`, true)}
+            ${field("rule_hits", `<ul class="result-list">${task.ruleHits.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`, true)}
+            ${field("counter_evidence", escapeHtml(task.counterEvidence), true)}
+            ${field("model_reason", escapeHtml(task.modelReason), true)}
+          </dl>
+        </section>
+        <section class="result-section">
+          <h3>评分明细</h3>
+          <div class="score-grid">${scoreLines}</div>
+        </section>
+        <section class="result-section">
+          <h3>操作建议</h3>
+          <ol class="advice-list">${task.measures.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ol>
+        </section>
         <p class="muted-note">${confirmed ? "正式链来自 confirmed_link；来源候选链：" + escapeHtml(task.candidateNo) : "候选链只是线索，终审通过前不会写入 confirmed_link。"}</p>
       </div>
     `;
@@ -978,7 +1029,9 @@
     if (!run || run.stages.length === 0) {
       return `
         <aside class="workspace-pane progress-pane" id="progressPane">
-          <div class="pane-bar"><strong>AI 推理进度</strong><button class="pane-close" type="button" data-toggle-progress aria-label="隐藏推理进度">×</button></div>
+          <div class="pane-bar">
+            <span class="pane-title-group"><strong>AI 推理进度</strong><button class="pane-split" type="button" data-toggle-progress title="隐藏推理进度" aria-label="隐藏推理进度">${splitPaneIcon()}</button></span>
+          </div>
           <div class="progress-body"><div class="progress-state">等待开始…</div></div>
         </aside>
       `;
@@ -988,7 +1041,10 @@
       : "正在处理…";
     return `
       <aside class="workspace-pane progress-pane" id="progressPane">
-        <div class="pane-bar"><strong>AI 推理进度</strong><span class="pane-meta">${run.percent}%</span><button class="pane-close" type="button" data-toggle-progress aria-label="隐藏推理进度">×</button></div>
+        <div class="pane-bar">
+          <span class="pane-title-group"><strong>AI 推理进度</strong><button class="pane-split" type="button" data-toggle-progress title="隐藏推理进度" aria-label="隐藏推理进度">${splitPaneIcon()}</button></span>
+          <span class="pane-meta">${run.percent}%</span>
+        </div>
         <div class="progress-body">
           <div class="progress-state">${escapeHtml(stateText)}</div>
           <div class="progress-bar"><span style="width:${run.percent}%"></span></div>
@@ -1106,7 +1162,7 @@
           <div class="score-grid">${scoreLine}</div>
         </section>
         <section class="review-section">
-          <h3>处理措施</h3>
+          <h3>操作建议</h3>
           <div class="measure-list">${task.measures.map((item) => `<span>${escapeHtml(item)}</span>`).join("")}</div>
         </section>
         <form id="reviewForm" data-task-id="${escapeHtml(task.id)}" data-stage="${stage}" data-original="${escapeHtml(JSON.stringify(editorValues(task, stage)))}">
@@ -1210,7 +1266,7 @@
           ${hasGlobalTaskView() ? `<div class="push-chain-line">推送链：${escapeHtml(pushChainText(task))}</div>` : ""}
         </div>
         <div class="workspace-actions">
-          <button class="btn btn-small" type="button" data-toggle-progress>${state.progressHidden ? "显示推理进度" : "隐藏推理进度"}</button>
+          ${state.progressHidden ? `<button class="pane-split workspace-progress-restore" type="button" data-toggle-progress title="显示推理进度" aria-label="显示推理进度">${splitPaneIcon()}</button>` : ""}
         </div>
       </div>
       <nav class="workspace-tabs" aria-label="工作区页签">

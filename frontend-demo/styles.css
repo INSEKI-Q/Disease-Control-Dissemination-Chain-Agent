@@ -1715,17 +1715,20 @@ dialog.workspace-dialog {
 }
 
 .workspace-exit {
-  padding: 4px 6px;
-  color: #3a4e60;
-  border: 1px solid transparent;
-  border-radius: 3px;
+  appearance: none;
+  padding: 2px 0;
+  color: #536677;
+  border: 0;
+  border-radius: 0;
   background: transparent;
   font-size: 12px;
+  line-height: 1.5;
 }
 
 .workspace-exit:hover {
-  border-color: #bdcad6;
-  background: #fff;
+  color: var(--accent);
+  background: transparent;
+  text-decoration: underline;
 }
 
 .workspace-dialog-title {
@@ -1751,6 +1754,256 @@ dialog.workspace-dialog {
 
 .workspace-grid.progress-hidden .progress-pane {
   display: none;
+}
+
+.pane-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.pane-split {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0;
+  color: #7d8d9d;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  appearance: none;
+}
+
+.pane-split:hover {
+  color: #2d4a63;
+  background: #e8eef4;
+}
+
+.pane-split svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.workspace-progress-restore {
+  margin-left: 2px;
+}
+
+/* Detailed candidate result fields (not a summary graph) */
+.candidate-preview {
+  max-width: 880px;
+  margin: 0 auto;
+  color: #344657;
+}
+
+.candidate-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 3px;
+}
+
+.candidate-preview-head > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.candidate-preview-head strong {
+  color: #2f465b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.candidate-preview-head .mono {
+  color: #728395;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 11px;
+}
+
+.result-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.result-section h3 {
+  margin: 0 0 8px;
+  color: #40566b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.person-chain-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 11px;
+  padding: 10px 12px;
+  background: #f7f9fb;
+  border: 1px solid #dde5ec;
+  border-radius: 3px;
+}
+
+.person-chain-line > span:not(.person-chain-arrow) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.person-chain-line b {
+  color: #334b60;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.person-chain-line em {
+  color: var(--muted-2);
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 10px;
+  font-style: normal;
+}
+
+.person-chain-arrow {
+  color: #70879b;
+  font-size: 19px;
+}
+
+.result-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+  margin: 0;
+}
+
+.result-field {
+  display: grid;
+  grid-template-columns: 164px minmax(0, 1fr);
+  gap: 9px;
+  min-width: 0;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line-soft);
+  align-items: baseline;
+}
+
+.result-field.full {
+  grid-column: 1 / -1;
+}
+
+.result-field dt {
+  overflow-wrap: anywhere;
+  color: #8a97a5;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 10px;
+}
+
+.result-field dd {
+  min-width: 0;
+  margin: 0;
+  color: #3c5064;
+  font-size: 11px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.result-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.result-chips code {
+  padding: 1px 5px;
+  color: #295472;
+  background: #eef5fa;
+  border: 1px solid #dbe8f1;
+  border-radius: 2px;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 10px;
+}
+
+.result-list {
+  margin: 0;
+  padding-left: 16px;
+  color: #3c5064;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.path-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.path-steps li {
+  display: grid;
+  grid-template-columns: 152px minmax(0, 1fr);
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.path-steps li:first-child {
+  border-top: 0;
+}
+
+.path-steps time {
+  color: #7c8ea2;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.path-steps strong {
+  display: block;
+  color: #364d63;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.path-steps p {
+  margin: 2px 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.path-steps code {
+  color: #71869a;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 10px;
+}
+
+.advice-list {
+  margin: 0;
+  padding-left: 19px;
+  color: #455b70;
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+.advice-list li::marker {
+  color: #7894aa;
+}
+
+@media (max-width: 760px) {
+  .result-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .result-field {
+    grid-template-columns: 140px minmax(0, 1fr);
+  }
+
+  .path-steps li {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
 }
 
 .push-chain {
