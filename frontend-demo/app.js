@@ -659,51 +659,194 @@
     `;
   }
 
-  function rawFilePreview(task, fileId) {
+  function addMinutes(value, minutes) {
+    const [datePart, timePart] = value.split("T");
+    const [hours, mins] = timePart.split(":").map(Number);
+    const total = hours * 60 + mins + minutes;
+    return `${datePart}T${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+  }
+
+  function minutesBetween(start, end) {
+    const toMinutes = (value) => {
+      const [hours, mins] = value.split("T")[1].split(":").map(Number);
+      return hours * 60 + mins;
+    };
+    return Math.max(0, toMinutes(end) - toMinutes(start));
+  }
+
+  function venueDetails(task) {
+    const table = {
+      "T20261228-004": ["COMMUNITY", "某区某路 1 号", "120.5", "POOR"],
+      "T20261228-003": ["RESTAURANT", "某区某街 8 号", "80.0", "POOR"],
+      "T20261228-002": ["COMMUNITY", "某社区 3 号", "60.0", "POOR"],
+      "T20261228-001": ["SCHOOL", "某学校教学楼", "90.0", "MIXED"],
+    }[task.id] || ["COMMUNITY", "某区某路 1 号", "120.5", "POOR"];
+    return { type: table[0], address: table[1], area: table[2], ventilation: table[3] };
+  }
+
+  function evidenceFrames(task) {
     const p1 = task.sourceCase.replace(/^C/, "P");
     const p2 = task.targetCase.replace(/^C/, "P");
     const tail = task.id.slice(-3);
-    const venue = `V-${tail}`;
-    const table = (sheet, columns, rows) => ({ type: "table", sheet, columns, rows });
-    const document = (title, paragraphs) => ({ type: "text", title, paragraphs });
-    const previews = {
-      person_csv: table("人员信息.csv", ["person_code", "sex", "age", "occupation", "region_code"], [
-        [p1, "M", 56, "退休", "330100"],
-        [p2, "F", 32, "职员", "330100"],
-      ]),
-      case_xlsx: table("病例数据.xlsx · 病例个案表", ["case_no", "case_type", "clinical_severity", "onset_at", "diagnosis_at", "isolation_start_at", "current_status"], [
-        [task.sourceCase, "CONFIRMED", "MODERATE", "2026-12-24T08:00", "2026-12-24T18:00", "2026-12-24T19:00", "ACTIVE"],
-        [task.targetCase, "CONFIRMED", "MILD", "2026-12-26T09:30", "2026-12-26T13:00", "2026-12-26T14:00", "ACTIVE"],
-      ]),
-      venue_xlsx: table("场所台账.xlsx · 场所表", ["venue_code", "venue_name", "venue_type", "address", "indoor_outdoor", "area_sqm", "ventilation"], [
-        [venue, "社区活动中心", "COMMUNITY", "某区某路 1 号", "INDOOR", "120.5", "POOR"],
-      ]),
-      track_csv: table("活动轨迹.csv", ["track_no", "person_code", "start_at", "end_at", "venue_code", "activity", "mask_status", "certainty"], [
-        [task.evidence[0], p1, "2026-12-24T14:00", "2026-12-24T16:00", venue, "参加活动", "NO", "CERTAIN"],
-        [task.evidence[1] || task.evidence[0], p2, "2026-12-24T14:30", "2026-12-24T16:00", venue, "参加活动", "NO", "CERTAIN"],
-      ]),
-      contact_csv: table("密切接触记录.csv", ["contact_no", "case_no", "person_code", "relation", "exposure_start", "exposure_end", "venue_code", "contact_mode", "duration_minutes", "mask_status"], [
-        [task.evidence[2] || `CT-${tail}`, task.sourceCase, p2, "FRIEND", "2026-12-24T14:30", "2026-12-24T16:00", venue, "同处一室", 90, "NO"],
-      ]),
-      lab_pdf: document("实验室检测报告", [
-        `报告编号：LAB-${tail}　检测日期：2026-12-24`,
-        `样本 ${task.evidence[3] || "LAB-1"}：${task.sourceCase}，咽拭子，甲型流感病毒核酸检测 阳性，Ct 28.5`,
-        `样本 ${task.evidence[3] || "LAB-1"}：${task.targetCase}，咽拭子，甲型流感病毒核酸检测 阳性，Ct 26.8`,
-        "备注：该 PDF 为可复制文字的文本型 PDF；不包含扫描图片 OCR。",
-      ]),
-      epi_docx: document("流调笔录", [
-        `调查编号：EPI-${tail}　调查对象：${task.sourceCase}`,
-        "问：发病前 7 天内是否参加过集体活动？",
-        "答：12 月 24 日下午到过社区活动中心，时长约 2 小时，室内人群较密集。",
-        "问：活动期间是否佩戴口罩？",
-        "答：没有。",
-      ]),
-      notes_txt: document("补充说明.txt", [
-        "该场所为室内活动中心，通风较差，现场观察未见机械通风设备。",
-        "活动参与人数约 30 人；病例 A、B 均表示参加过同一时段的活动。",
-      ]),
+    const venue = task.venueCode;
+    const venueInfo = venueDetails(task);
+    const trackNos = task.evidence.filter((item) => item.startsWith("TRK"));
+    const track1 = trackNos[0] || `TRK-${tail}-01`;
+    const track2 = trackNos[1] || `TRK-${tail}-02`;
+    const contactNo = task.evidence.find((item) => item.startsWith("CT")) || `CT-${tail}-01`;
+    const labNos = task.evidence.filter((item) => item.startsWith("LAB"));
+    const lab1 = labNos[0] || `LAB-${tail}-01`;
+    const lab2 = labNos[1] || (lab1.endsWith("-01") ? `${lab1.slice(0, -2)}02` : `${lab1}-02`);
+    const targetStart = addMinutes(task.exposureStart, 30);
+    const overlap = minutesBetween(targetStart, task.exposureEnd);
+    return {
+      persons: {
+        title: "人员信息", file: "人员信息.csv",
+        columns: ["person_code", "sex", "age", "occupation", "region_code"],
+        rows: [
+          [p1, "M", 56, "退休", "330100"],
+          [p2, "F", 32, "职员", "330100"],
+        ],
+      },
+      cases: {
+        title: "病例个案", file: "病例数据.xlsx · 病例个案表",
+        columns: ["case_no", "case_type", "clinical_severity", "onset_at", "diagnosis_at", "isolation_start_at", "current_status"],
+        rows: [
+          [task.sourceCase, "CONFIRMED", "MODERATE", "2026-12-24T08:00", "2026-12-24T18:00", "2026-12-24T19:00", "ACTIVE"],
+          [task.targetCase, "CONFIRMED", "MILD", "2026-12-26T09:30", "2026-12-26T13:00", "2026-12-26T14:00", "ACTIVE"],
+        ],
+      },
+      venue: {
+        title: "场所台账", file: "场所台账.xlsx · 场所表",
+        columns: ["venue_code", "venue_name", "venue_type", "address", "indoor_outdoor", "area_sqm", "ventilation"],
+        rows: [[venue, task.venueName, venueInfo.type, venueInfo.address, "INDOOR", venueInfo.area, venueInfo.ventilation]],
+      },
+      tracks: {
+        title: "活动轨迹", file: "活动轨迹.csv",
+        columns: ["track_no", "person_code", "person_role", "start_at", "end_at", "time_precision", "venue_code", "activity", "mask_status", "companions", "evidence_type", "certainty"],
+        rows: [
+          [track1, p1, "CASE", task.exposureStart, task.exposureEnd, "MINUTE", venue, "参加活动", "NO", p2, "TRACK", "CERTAIN"],
+          [track2, p2, "CASE", targetStart, task.exposureEnd, "MINUTE", venue, "参加活动", "NO", p1, "TRACK", "CERTAIN"],
+        ],
+      },
+      contacts: {
+        title: "密切接触记录", file: "密切接触记录.csv",
+        columns: ["contact_no", "case_no", "person_code", "relation", "exposure_start", "exposure_end", "venue_code", "contact_mode", "duration_minutes", "mask_status"],
+        rows: [[contactNo, task.sourceCase, p2, "FRIEND", targetStart, task.exposureEnd, venue, "同处一室", overlap, "NO"]],
+      },
+      labs: {
+        title: "采样检测结果", file: "实验室检测.pdf · 结构化字段",
+        columns: ["sample_no", "person_code", "venue_code", "sample_type", "sample_time", "result", "ct_value"],
+        rows: [
+          [lab1, p1, venue, "THROAT_SWAB", task.exposureEnd, "POSITIVE", "28.5"],
+          [lab2, p2, venue, "THROAT_SWAB", targetStart, "POSITIVE", "26.8"],
+        ],
+      },
+      epi: {
+        title: "流调笔录", file: "流调笔录.docx · 段落",
+        columns: ["case_no", "record_type", "interview_at", "paragraph_no", "text"],
+        rows: [
+          [task.sourceCase, "CASE_INVESTIGATION", "2026-12-25T10:00", "1", "问：发病前7天内是否参加过集体活动？"],
+          [task.sourceCase, "CASE_INVESTIGATION", "2026-12-25T10:00", "2", `答：${task.exposureStart.slice(5, 10).replace("-", "月")}日下午到过${task.venueName}，时长约${overlap}分钟，室内人群较密集。`],
+          [task.sourceCase, "CASE_INVESTIGATION", "2026-12-25T10:00", "3", "问：活动期间是否佩戴口罩？答：没有。"],
+        ],
+      },
     };
-    return previews[fileId] || document("文件内容", ["文件内容暂不可预览。"]);
+  }
+
+  function rawFilePreview(task, fileId) {
+    const frames = evidenceFrames(task);
+    const table = (key) => ({ type: "table", sheet: frames[key].file, columns: frames[key].columns, rows: frames[key].rows });
+    const previews = {
+      person_csv: table("persons"),
+      case_xlsx: table("cases"),
+      venue_xlsx: table("venue"),
+      track_csv: table("tracks"),
+      contact_csv: table("contacts"),
+      lab_pdf: table("labs"),
+      epi_docx: table("epi"),
+      notes_txt: { type: "text", title: "补充说明.txt", paragraphs: [
+        `该场所为${task.venueName}，通风情况：${venueDetails(task).ventilation}。`,
+        "活动参与人数约 30 人；病例 A、B 均表示参加过同一时段的活动。",
+      ] },
+    };
+    return previews[fileId] || { type: "text", title: "文件内容", paragraphs: ["文件内容暂不可预览。"] };
+  }
+
+  function buildPathSteps(task) {
+    const frames = evidenceFrames(task);
+    const sourcePerson = task.sourceCase.replace(/^C/, "P");
+    const targetPerson = task.targetCase.replace(/^C/, "P");
+    const [sourceTrack, targetTrack] = frames.tracks.rows;
+    const [contact] = frames.contacts.rows;
+    const [lab] = frames.labs.rows;
+    const [epi] = frames.epi.rows;
+    return [
+      {
+        time: `${task.exposureStart.replace("T", " ")}–${task.exposureEnd.slice(11, 16)}`,
+        title: `${task.sourceCase} / ${sourcePerson} 进入 ${task.venueName}（${task.venueCode}）`,
+        desc: `轨迹 ${sourceTrack[0]}：${sourceTrack[3]} 至 ${sourceTrack[4]}。活动：${sourceTrack[7]}；口罩：${sourceTrack[8]}。`,
+        refs: sourceTrack[0],
+      },
+      {
+        time: `${targetTrack[3].replace("T", " ")}–${targetTrack[4].slice(11, 16)}`,
+        title: `${task.targetCase} / ${targetPerson} 与指示病例处于同一场所`,
+        desc: `轨迹 ${targetTrack[0]} 与 ${sourceTrack[0]} 在同一场所时间重叠 ${contact[8]} 分钟；接触记录 ${contact[0]}：${contact[4]} 至 ${contact[5]}，${contact[7]}。`,
+        refs: `${targetTrack[0]}、${contact[0]}`,
+      },
+      {
+        time: "采样检测",
+        title: `样本 ${lab[0]} / ${frames.labs.rows[1][0]}`,
+        desc: `${task.sourceCase} 与 ${task.targetCase} 的咽拭子核酸检测均为 POSITIVE；Ct 值 ${lab[6]} / ${frames.labs.rows[1][6]}。`,
+        refs: `${lab[0]}、${frames.labs.rows[1][0]}`,
+      },
+      {
+        time: "流调核实",
+        title: `流调笔录段落 ${epi[3]}`,
+        desc: `${epi[4]} ${frames.epi.rows[1][4]} ${frames.epi.rows[2][4]}`,
+        refs: `EPI-${task.id.slice(-3)}`,
+      },
+    ];
+  }
+
+  function evidenceFileId(ref) {
+    if (ref.startsWith("TRK")) return "track_csv";
+    if (ref.startsWith("CT")) return "contact_csv";
+    if (ref.startsWith("LAB")) return "lab_pdf";
+    if (ref.startsWith("EPI")) return "epi_docx";
+    return null;
+  }
+
+  function renderEvidenceDossier(task) {
+    const frames = evidenceFrames(task);
+    const entries = [
+      ["persons", "人员信息", "人员信息.csv"],
+      ["cases", "病例个案", "病例数据.xlsx · 病例个案表"],
+      ["venue", "场所台账", "场所台账.xlsx · 场所表"],
+      ["tracks", "活动轨迹", "活动轨迹.csv"],
+      ["contacts", "密切接触记录", "密切接触记录.csv"],
+      ["labs", "采样检测结果", "实验室检测.pdf · 结构化字段"],
+      ["epi", "流调笔录", "流调笔录.docx · 段落"],
+    ];
+    return `
+      <div class="evidence-dossier">
+        ${entries.map(([key, title, file]) => {
+          const frame = frames[key];
+          const cited = frame.rows.filter((row) => task.evidence.includes(String(row[0]))).length;
+          return `
+            <details class="dossier-section" open>
+              <summary><strong>${escapeHtml(title)}</strong><span class="dossier-file">${escapeHtml(file)}</span>${cited ? `<span class="dossier-cited">evidence_refs × ${cited}</span>` : ""}</summary>
+              <div class="table-scroll">
+                <table class="preview-table detail-table">
+                  <thead><tr>${frame.columns.map((column) => `<th>${escapeHtml(column)}</th>`).join("")}</tr></thead>
+                  <tbody>${frame.rows.map((row) => `<tr class="${task.evidence.includes(String(row[0])) ? "cited" : ""}">${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("")}</tbody>
+                </table>
+              </div>
+            </details>
+          `;
+        }).join("")}
+      </div>
+    `;
   }
 
   function renderRawPreview(task) {
@@ -784,30 +927,15 @@
     const scoreLines = Object.entries(task.scoreParts).map(([label, [earned, total]]) => `<span><b>${escapeHtml(label)}</b> ${earned}/${total}</span>`).join("");
     const sourcePerson = task.sourceCase.replace(/^C/, "P");
     const targetPerson = task.targetCase.replace(/^C/, "P");
-    const start = task.exposureStart.replace("T", " ");
-    const endTime = task.exposureEnd.slice(11, 16);
     const reviewLabel = hasPerm("link:final_approve") && !hasPerm("link:initial_review") ? "终审" : "初审";
     const field = (label, value, full = false) => `<div class="result-field${full ? " full" : ""}"><dt>${escapeHtml(label)}</dt><dd>${value}</dd></div>`;
-    const pathSteps = [
-      {
-        time: `${task.exposureStart.slice(0, 10)} ${task.exposureStart.slice(11, 16)}–${endTime}`,
-        title: `${task.venueName}（${task.venueCode}）`,
-        desc: `${task.sourceCase} / ${sourcePerson} 在此场所活动`,
-        refs: task.evidence[0] || "—",
-      },
-      {
-        time: `${task.exposureStart.slice(0, 10)} ${task.exposureStart.slice(11, 16)}–${endTime}`,
-        title: `${task.targetCase} / ${targetPerson} 与 ${task.sourceCase} 轨迹重叠`,
-        desc: `共同暴露于 ${task.venueName}，关系类型 ${relationLabel(task.relationType)}`,
-        refs: task.evidence[1] || task.evidence[0] || "—",
-      },
-      {
-        time: "采样检测",
-        title: "实验室检测与接触记录",
-        desc: "样本检测、接触记录及现场佐证用于印证上述路径",
-        refs: task.evidence.slice(2).join("、") || task.evidence[0] || "—",
-      },
-    ];
+    const pathSteps = buildPathSteps(task);
+    const evidenceRefsHtml = `<div class="result-chips">${task.evidence.map((item) => {
+      const fileId = evidenceFileId(item);
+      return fileId
+        ? `<button class="result-chip" type="button" data-select-file="${fileId}">${escapeHtml(item)}</button>`
+        : `<code>${escapeHtml(item)}</code>`;
+    }).join("")}</div>`;
     return `
       <div class="candidate-preview">
         <div class="candidate-preview-head">
@@ -847,9 +975,14 @@
           </ol>
         </section>
         <section class="result-section">
+          <h3>证据链明细（来自上传文件）</h3>
+          <p class="evidence-lede">下列为关联人员、病例、场所、轨迹、接触记录、检测结果和流调笔录的原始字段；浅绿色行是被 evidence_refs 引用的记录。</p>
+          ${renderEvidenceDossier(task)}
+        </section>
+        <section class="result-section">
           <h3>证据、规则与模型输出</h3>
           <dl class="result-grid">
-            ${field("evidence_refs", `<div class="result-chips">${task.evidence.map((item) => `<code>${escapeHtml(item)}</code>`).join("")}</div>`, true)}
+            ${field("evidence_refs", evidenceRefsHtml, true)}
             ${field("rule_hits", `<ul class="result-list">${task.ruleHits.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`, true)}
             ${field("counter_evidence", escapeHtml(task.counterEvidence), true)}
             ${field("model_reason", escapeHtml(task.modelReason), true)}
@@ -1164,6 +1297,11 @@
         <section class="review-section">
           <h3>操作建议</h3>
           <div class="measure-list">${task.measures.map((item) => `<span>${escapeHtml(item)}</span>`).join("")}</div>
+        </section>
+        <section class="review-section">
+          <h3>证据链明细（与工作区预览同一数据）</h3>
+          <p class="evidence-lede">审核时可以看到候选链引用的全部关联原始字段：人员、病例、场所、轨迹、接触记录、采样检测和流调笔录。</p>
+          ${renderEvidenceDossier(task)}
         </section>
         <form id="reviewForm" data-task-id="${escapeHtml(task.id)}" data-stage="${stage}" data-original="${escapeHtml(JSON.stringify(editorValues(task, stage)))}">
           <section class="review-section">

@@ -40,6 +40,8 @@
    - 初审页下方是“推送下一阶段人员”，只列出负责本任务领域的终审负责人。
    - 工作区中间 `candidate_link.md` **不再显示简化关系图**，而是直接显示完整传播链结果字段：`candidate_no`、`status`、`source_case_no`、`target_case_no`、`source_person_code`、`target_person_code`、`relation_type`、`suggested_generation`、`risk_level`、`risk_score`、`model_confidence`、`version_no`、`exposure_start`、`exposure_end`、`venue_code`、`venue_name`、`evidence_refs`、`rule_hits`、`counter_evidence`、`model_reason`；
    - 同时显示**人员传播链**（病例/人员代码）、**传播路径**（时间、场所、轨迹重叠、证据引用）、**评分明细**和**操作建议**；
+   - 在传播路径下面增加**证据链明细（来自上传文件）**：直接列出与候选链关联的**人员信息、病例个案、场所台账、活动轨迹、密切接触记录、采样检测结果、流调笔录**七类原始字段表；`evidence_refs` 被引用行浅绿色高亮，证据引用按钮可点跳到对应文件；
+   - 上方“初审/终审”页也显示同一份完整证据链明细，审核不是黑盒：审核人能看到传播路径和七类关联原始字段后，再修改候选字段、通过或打回；
    - 预览标题右侧有“进入初审修改审核 →”，可直接转到上方审核选项卡；上方审核页的字段同样可以修改后通过/打回。
 9. **初审人员也能在任务工作区工作**：所有被推送到任务的初审/终审人员都可打开三栏工作区、查看文件；样例中文件上传/删除对任务参与人开放。**注意：后端当前的上传接口要求 `data:import`，这个工作区上传行为需要后端补“任务级上传/删除”接口并允许任务参与人，否则会 403。**
 10. **推送下一阶段人员**：初审页显示 `陈主任（呼吸道传染病/学校聚集性疫情）`、`李副主任（学校卫生/呼吸道传染病）` 等负责本任务领域的负责人；不负责本任务的其他领导不显示。点通过时会要求先选择负责人；也可以直接点“推送下一阶段”。
@@ -177,6 +179,7 @@ index.html?role=reviewer&view=help
 已用 Edge headless + DOM 检查：
 
 - `candidate_link.md` 预览包含 20 个结果字段标签，以及人员传播链、路径步骤、操作建议和“进入初审修改审核 →”入口；不再是关系图摘要；
+- 候选预览与初审页都渲染 7 个证据表（人员信息、病例个案、场所台账、活动轨迹、密切接触记录、采样检测结果、流调笔录）；task004 有 4 条 evidence_refs 引用行高亮；
 - AI 推理进度标题旁是方框竖线图标，不再出现 `×` 或“隐藏推理进度”文字按钮；点击图标后 `.workspace-grid.progress-hidden` 生效；
 - 工作区是 `workspaceDialog` 弹窗；工作区主视图恰好 3 个 `workspace-pane`（文件/预览/推理进度），中间无 Tab；
 - 访问 `file=case_xlsx` 时显示 `.spreadsheet-preview`、`preview-table`，不是弹窗/摘要；
