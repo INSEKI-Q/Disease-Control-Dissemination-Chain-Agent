@@ -3,83 +3,55 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>流调传播链智能研判 · 前端原型</title>
+  <title>流调传播链智能研判</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="app">
-    <header class="topbar">
-      <a class="brand" href="#" data-nav="home" aria-label="流调传播链智能研判首页">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" fill="none">
-            <path d="M16 3.5 27 8v7.2c0 6.3-4.5 10.5-11 13.3C9.5 25.7 5 21.5 5 15.2V8l11-4.5Z" stroke="currentColor" stroke-width="2"/>
-            <path d="M11 16h3l1.5-4 2.5 8 1.5-4h2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </span>
-        <span class="brand-copy">
-          <strong>流调传播链智能研判</strong>
-          <small>EPIDEMIC CHAIN WORKBENCH</small>
-        </span>
-      </a>
-      <nav class="topnav" id="topNav" aria-label="主导航"></nav>
-      <div class="topbar-right">
-        <button class="icon-button notification-button" id="notificationButton" type="button" aria-label="站内消息" title="站内消息">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          <span class="notification-badge" id="notificationBadge" hidden>2</span>
-        </button>
-        <div class="identity" id="identity" aria-label="当前用户身份"></div>
-        <button class="logout-button" id="logoutButton" type="button" title="退出登录">退出</button>
+  <header class="app-header">
+    <a class="brand" href="#" data-nav="home" aria-label="返回首页">
+      <svg class="brand-logo" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <path d="M14 2.7 23.6 6.5v6.2c0 5.4-3.8 9-9.6 11.4C8.2 21.7 4.4 18.1 4.4 12.7V6.5L14 2.7Z" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M9.5 14h2.7l1.2-3.4 2.2 6.8 1.2-3.4h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>流调传播链智能研判</span>
+    </a>
+    <nav class="top-nav" id="topNav" aria-label="主菜单"></nav>
+    <div class="header-user">
+      <button class="icon-button" id="notificationButton" type="button" aria-label="站内消息" title="站内消息">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="notification-badge" id="notificationBadge" hidden></span>
+      </button>
+      <div class="user-meta">
+        <span class="user-name" id="userName"></span>
+        <span class="user-role" id="userRole"></span>
+        <span class="user-status"><i></i>正常</span>
       </div>
-    </header>
-
-    <div class="demo-strip" role="note" aria-label="原型演示说明">
-      <span class="demo-tag">原型演示</span>
-      <label for="roleSelect">切换角色，预览不同权限入口</label>
-      <select id="roleSelect" class="role-select"></select>
-      <span class="demo-note">这里只切换界面可见性，不是登录授权；提交时权限仍由后端从 token 重新判断。</span>
+      <button class="logout-button" id="logoutButton" type="button">退出</button>
     </div>
+  </header>
 
-    <div class="app-shell" id="appShell">
-      <aside class="sidebar" id="sidebar" aria-label="操作栏"></aside>
-      <main class="main-content" id="mainContent" tabindex="-1"></main>
-    </div>
+  <main class="main-content" id="mainContent" tabindex="-1"></main>
 
-    <footer class="statusbar">
-      <span class="status-item"><span class="online-dot"></span>原型模式 · 未连接后端</span>
-      <span class="status-separator">/</span>
-      <span class="status-item">权限由后端 SecurityContext 最终决定</span>
-      <span class="status-spacer"></span>
-      <span class="status-item" id="statusScope"></span>
-    </footer>
-  </div>
-
-  <dialog class="action-dialog" id="actionDialog">
-    <div class="dialog-head">
-      <div>
-        <span class="eyebrow" id="dialogEyebrow">操作确认</span>
-        <h3 id="dialogTitle">确认操作</h3>
-      </div>
+  <dialog class="modal" id="actionDialog">
+    <div class="modal-head">
+      <h2 id="dialogTitle"></h2>
       <button class="close-button" type="button" data-close-dialog aria-label="关闭">×</button>
     </div>
-    <div class="dialog-body" id="dialogBody"></div>
-    <div class="dialog-actions">
-      <button class="btn btn-ghost" type="button" data-close-dialog>取消</button>
-      <button class="btn btn-primary" type="button" id="dialogConfirm">确定（演示，不提交）</button>
+    <div class="modal-body" id="dialogBody"></div>
+    <div class="modal-actions">
+      <button class="btn btn-quiet" type="button" data-close-dialog>取消</button>
+      <button class="btn btn-primary" type="button" id="dialogConfirm">确定</button>
     </div>
   </dialog>
 
-  <dialog class="notification-dialog" id="notificationDialog">
-    <div class="dialog-head">
-      <div>
-        <span class="eyebrow">站内消息</span>
-        <h3>我的通知</h3>
-      </div>
+  <dialog class="modal notification-modal" id="notificationDialog">
+    <div class="modal-head">
+      <h2>消息</h2>
       <button class="close-button" type="button" data-close-dialog aria-label="关闭">×</button>
     </div>
-    <div id="notificationList" class="notification-list"></div>
-    <p class="dialog-hint">数据来源：GET /api/notifications。当前后端只提供列表，没有“标记已读”接口；所以这里不提供已读按钮。</p>
+    <div class="notification-list" id="notificationList"></div>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
