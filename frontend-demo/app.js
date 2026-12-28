@@ -29,6 +29,16 @@
     },
   };
 
+  const API_BASE = "http://127.0.0.1:8080";
+  const AUTH_STORAGE_KEY = "epidemic-chain-demo-session";
+  const DEMO_ACCOUNTS = [
+    { role: "reviewer", password: "Review@12345" },
+    { role: "expert", password: "Expert@12345" },
+    { role: "data_admin", password: "Data@12345" },
+    { role: "auditor", password: "Audit@12345" },
+    { role: "admin", password: "Admin@12345" },
+  ];
+
   const STATUS_META = {
     PENDING_REVIEW: { label: "待初审", tone: "amber" },
     INITIAL_APPROVED: { label: "待终审", tone: "blue" },
@@ -327,6 +337,11 @@
 
   const state = {
     role: "reviewer",
+    loggedIn: false,
+    token: null,
+    loginError: "",
+    loginPrefill: "",
+    pushFeedback: null,
     page: "home",
     taskId: null,
     wsView: "workspace",
@@ -394,6 +409,133 @@
     if (hasPerm("data:import")) return "数据管理";
     if (hasPerm("audit:read")) return "审计管理";
     return "管理";
+  }
+
+  function savedAuth() {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(AUTH_STORAGE_KEY) || "null");
+      return saved && ROLES[saved.role] ? saved : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function rememberAuth() {
+    try {
+      sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ role: state.role, token: state.token }));
+    } catch (error) {
+      // file:// or a browser with disabled storage still works in-memory.
+    }
+  }
+
+  function forgetAuth() {
+    try {
+      sessionStorage.removeItem(AUTH_STORAGE_KEY);
+    } catch (error) {
+      // ignore storage restrictions
+    }
+  }
+
+  function renderLoginPage() {
+    return `
+      <div class="login-wrap">
+        <section class="login-panel">
+          <div class="login-brand">
+            <svg class="brand-logo" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <path d="M14 2.7 23.6 6.5v6.2c0 5.4-3.8 9-9.6 11.4C8.2 21.7 4.4 18.1 4.4 12.7V6.5L14 2.7Z" stroke="currentColor" stroke-width="1.7"/>
+              <path d="M9.5 14h2.7l1.2-3.4 2.2 6.8 1.2-3.4h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>流调传播链智能研判</span>
+          </div>
+          <h1>登录</h1>
+          <form class="login-form" data-form="login-form">
+            <label class="field">
+              <span>用户名</span>
+              <input id="loginUsername" name="username" autocomplete="username" value="${escapeHtml(state.loginPrefill || "")}" required autofocus>
+            </label>
+            <label class="field">
+              <span>密码</span>
+              <input id="loginPassword" name="password" type="password" autocomplete="current-password" required>
+            </label>
+            ${state.loginError ? `<p class="login-error" role="alert">${escapeHtml(state.loginError)}</p>` : ""}
+            <button class="btn btn-primary login-submit" type="submit">登录</button>
+          </form>
+          <div class="login-help">
+            <span>演示账号</span>
+            <div class="login-accounts">
+              ${DEMO_ACCOUNTS.map((account) => {
+                const role = ROLES[account.role];
+                return `<button type="button" data-login-account="${account.role}"><strong>${escapeHtml(role.name)}</strong><span>${escapeHtml(role.username)} / ${escapeHtml(account.password)}</span></button>`;
+              }).join("")}
+            </div>
+          </div>
+          <p class="login-footnote">登录调用 Spring Boot <code>POST /api/auth/login</code>；如果没有启动 8080，会提示连接失败。</p>
+        </section>
+      </div>
+    `;
+  }
+
+  async function loginWithBackend(username, password) {
+    try {
+      const response = await fetch(`${API_BASE}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.code !== 200 || !payload.data) {
+        state.loginError = payload.message || "用户名或密码错误";
+        render();
+        return;
+      }
+      const user = payload.data;
+      const role = ROLES[user.username] ? user.username : null;
+      if (!role) {
+        state.loginError = "该账号没有对应的前端样例视图";
+        render();
+        return;
+      }
+      state.role = role;
+      state.token = user.token;
+      state.loggedIn = true;
+      state.loginError = "";
+      state.loginPrefill = "";
+      state.page = "home";
+      rememberAuth();
+      render();
+      toast("登录成功");
+    } catch (error) {
+      state.loginError = "无法连接 Spring Boot 8080，请先启动后端服务";
+      render();
+    }
+  }
+
+  async function logoutCurrentUser() {
+    const token = state.token;
+    if (token) {
+      try {
+        await fetch(`${API_BASE}/api/auth/logout`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch (error) {
+        // 后端不可达时仍然退出本地界面
+      }
+    }
+    forgetAuth();
+    progressToken += 1;
+    uploadToken += 1;
+    progressRun = null;
+    state.loggedIn = false;
+    state.token = null;
+    state.role = "reviewer";
+    state.page = "home";
+    state.taskId = null;
+    state.pushFeedback = null;
+    state.loginError = "";
+    if ($("#workspaceDialog").open) $("#workspaceDialog").close();
+    render();
+    toast("已退出登录");
   }
 
   function hasGlobalTaskView() {
@@ -1069,7 +1211,7 @@
     if (timeline) timeline.scrollTop = timeline.scrollHeight;
   }
 
-  function startProgress(task, instant = false) {
+  function startProgress(task, instant = false, onComplete = null) {
     const token = ++progressToken;
     progressRun = {
       taskId: task.id,
@@ -1082,6 +1224,7 @@
     if (instant) {
       progressRun = finishedProgress(task);
       refreshProgressOnly(task);
+      if (typeof onComplete === "function") onComplete();
       return;
     }
     const active = () => token === progressToken && state.taskId === task.id && $("#workspaceDialog").open;
@@ -1121,6 +1264,7 @@
       progressRun.percent = task.status === "CONFIRMED" ? 100 : 97;
       progressRun.finished = true;
       refreshProgressOnly(task);
+      if (typeof onComplete === "function") onComplete();
     })();
   }
 
@@ -1282,6 +1426,12 @@
           <h2>${stageLabel} · 传播链结果模板</h2>
           <p>${escapeHtml(actionHint)}</p>
         </div>
+        ${state.pushFeedback && state.pushFeedback.taskId === task.id ? `
+          <div class="success-banner" role="status">
+            <strong>✓ ${escapeHtml(state.pushFeedback.message)}</strong>
+            <span>${escapeHtml(state.pushFeedback.time)} · ${state.pushFeedback.leaderId ? "已生成站内通知，接收人登录后可在消息中看到" : "状态已更新"}</span>
+          </div>
+        ` : ""}
         <section class="review-basic">
           <div class="basic-title">基本信息</div>
           <div class="review-brief">
@@ -1306,6 +1456,7 @@
         <form id="reviewForm" data-task-id="${escapeHtml(task.id)}" data-stage="${stage}" data-original="${escapeHtml(JSON.stringify(editorValues(task, stage)))}">
           <section class="review-section">
             <h3>传播链结果（可直接修改）</h3>
+            <p class="edit-note"><b>可修改</b>：${stage === "INITIAL" ? "relation_type、risk_level、suggested_generation、risk_score、exposure_start/end、evidence_refs、counter_evidence、model_reason" : "relation_type、final_risk_level、generation、exposure_start/end、evidence_summary"}。<b>只读</b>：candidate_no、source_case_no、target_case_no、status、version_no 和原始证据表。</p>
             ${renderReviewFields(task, stage)}
             <label class="field full review-comment"><span>审核意见</span><textarea id="reviewComment" placeholder="填写审核意见、修改说明或退回原因"></textarea></label>
           </section>
@@ -1404,6 +1555,7 @@
           ${hasGlobalTaskView() ? `<div class="push-chain-line">推送链：${escapeHtml(pushChainText(task))}</div>` : ""}
         </div>
         <div class="workspace-actions">
+          ${canReview() ? '<button class="btn btn-small rerun-ai" type="button" data-rerun-ai title="初审 / 终审可对已推送的任务重新运行 AI 推理">重新 AI 推理</button>' : ""}
           ${state.progressHidden ? `<button class="pane-split workspace-progress-restore" type="button" data-toggle-progress title="显示推理进度" aria-label="显示推理进度">${splitPaneIcon()}</button>` : ""}
         </div>
       </div>
@@ -1434,7 +1586,8 @@
     state.wsView = options.tab || "workspace";
     state.selectedFile = options.file || "result";
     state.progressHidden = false;
-    state.inputFiles = DEFAULT_INPUT_FILES.map((file) => ({ ...file }));
+    state.pushFeedback = null;
+    state.inputFiles = (Array.isArray(task.files) && task.files.length ? task.files : DEFAULT_INPUT_FILES).map((file) => ({ ...file }));
     state.uploads = [];
     uploadToken += 1;
     const dialog = $("#workspaceDialog");
@@ -1498,8 +1651,8 @@
             <li><span class="help-num">1</span><div><strong>准备文件</strong><p>支持 xlsx、csv 表格，docx、txt 文档，以及可复制文字的 PDF。扫描图片 PDF 不做 OCR。上传前可在「模板下载」获取固定模板。</p></div></li>
             <li><span class="help-num">2</span><div><strong>导入与解析</strong><p>数据管理员上传文件，系统解析、清洗并生成源文件归档、导入批次和错误报告。解析后的七类数据会进入任务数据。</p></div></li>
             <li><span class="help-num">3</span><div><strong>Agent 分析</strong><p>系统按「输入文件 → 解析文件 → 文件预处理 → 大模型推理」处理，输出候选传播链、证据、反证、规则命中和可信度评分。候选链不是正式链。</p></div></li>
-            <li><span class="help-num">4</span><div><strong>初审与修改</strong><p>被推送到初审的任务会出现在任务列表。进入工作区后可以查看原始文件、传播链和评分；初审页可直接修改传播链字段、评价结果，选择通过或打回。</p></div></li>
-            <li><span class="help-num">5</span><div><strong>推送给终审负责人</strong><p>初审通过后，在初审页下方选择负责本任务的专家/科室负责人推送。系统只列出负责当前病种或领域的领导，由你手动选择。</p></div></li>
+            <li><span class="help-num">4</span><div><strong>初审与修改</strong><p>被推送到初审的任务会出现在任务列表。进入工作区后可以查看原始文件、传播链和评分；初审页可直接修改传播链字段、评价结果，选择通过或打回。初审/终审人员可在任务弹窗顶部点击“重新 AI 推理”，让模型按当前输入重新生成候选。</p></div></li>
+            <li><span class="help-num">5</span><div><strong>推送给终审负责人</strong><p>初审通过后，在初审页下方选择负责本任务的专家/科室负责人推送。系统只列出负责当前病种或领域的领导，由你手动选择。确认后页面显示推送成功、接收人和时间，接收人登录后会在站内消息中看到待终审任务。</p></div></li>
             <li><span class="help-num">6</span><div><strong>终审与正式链</strong><p>专家终审通过后，系统写入正式传播链；可退回初审或驳回。只有经过终审通过的结果才作为正式结论。</p></div></li>
           </ol>
         </section>
@@ -1611,6 +1764,15 @@
   }
 
   function render() {
+    const main = $("#mainContent");
+    if (!state.loggedIn) {
+      document.body.classList.add("logged-out");
+      main.className = "main-content login-main";
+      main.innerHTML = renderLoginPage();
+      return;
+    }
+    document.body.classList.remove("logged-out");
+    main.className = "main-content";
     const visibleIds = topNavItems().filter((item) => item.visible).map((item) => item.id);
     if (!visibleIds.includes(state.page)) state.page = "home";
     renderTopNav();
@@ -1631,12 +1793,132 @@
     toastTimer = setTimeout(() => element.classList.remove("show"), 2800);
   }
 
-  function showDialog(title, html, confirmText, toastText) {
+  function showDialog(title, html, confirmText, toastText, onConfirm = null) {
     $("#dialogTitle").textContent = title;
     $("#dialogBody").innerHTML = html;
     $("#dialogConfirm").textContent = confirmText;
-    pendingDialog = { toastText };
+    pendingDialog = { toastText, onConfirm };
     $("#actionDialog").showModal();
+  }
+
+  function nowLabel() {
+    const now = new Date();
+    const pad = (value) => String(value).padStart(2, "0");
+    return `${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  }
+
+  function applyPush(task, leader) {
+    const time = nowLabel();
+    task.status = "INITIAL_APPROVED";
+    task.assignedTo = leader.id;
+    task.pushChain = [...(task.pushChain || []), { stage: "推送终审", name: leader.name, time }];
+    if (!NOTIFICATIONS_BY_ROLE[leader.id]) NOTIFICATIONS_BY_ROLE[leader.id] = [];
+    NOTIFICATIONS_BY_ROLE[leader.id].unshift({
+      title: `新任务待终审：${task.title}`,
+      content: `任务 ${task.id} 已由初审推送给您，请进入终审。`,
+      time,
+      read: false,
+    });
+    state.pushFeedback = {
+      taskId: task.id,
+      leaderId: leader.id,
+      leaderName: leader.name,
+      time,
+      message: `推送成功：已推送给 ${leader.name}（${leader.title}）`,
+    };
+    renderWorkspaceDialog();
+    toast(`推送成功：已推送给 ${leader.name}`);
+  }
+
+  function handleRerunAI() {
+    const task = currentTask();
+    if (!task || !canReview()) return;
+    state.progressHidden = false;
+    state.wsView = "workspace";
+    renderWorkspaceDialog();
+    startProgress(task, false, () => {
+      if (state.taskId === task.id) {
+        task.versionNo = Number(task.versionNo || 1) + 1;
+        renderWorkspaceDialog();
+        toast(`AI 重新推理完成，候选链已更新为 version ${task.versionNo}，可继续人工复核`);
+      }
+    });
+    toast("已重新开始 AI 推理");
+  }
+
+  function createNewTask(title, diseaseCode, uploadedFiles = []) {
+    const diseases = {
+      INFLUENZA: { name: "流行性感冒", leaders: ["expert", "expert_li"] },
+      NOROVIRUS: { name: "诺如病毒胃肠炎", leaders: ["expert_zhou"] },
+      DENGUE: { name: "登革热", leaders: ["expert_lin"] },
+      CHIKUNGUNYA: { name: "基孔肯雅热", leaders: ["expert_lin", "expert_other"] },
+    };
+    const disease = diseases[diseaseCode] || diseases.INFLUENZA;
+    let ordinal = 5;
+    while (TASKS.some((task) => task.id === `T20261228-${String(ordinal).padStart(3, "0")}`)) ordinal += 1;
+    const suffix = String(ordinal).padStart(3, "0");
+    const template = TASKS.find((task) => task.id === "T20261228-004") || TASKS[0];
+    const task = JSON.parse(JSON.stringify(template).replaceAll("004", suffix));
+    const assignee = ["reviewer", "expert"].includes(state.role) ? state.role : "reviewer";
+    Object.assign(task, {
+      id: `T20261228-${suffix}`,
+      title,
+      diseaseName: disease.name,
+      date: "2026-12-28",
+      updated: "刚刚",
+      status: "PENDING_REVIEW",
+      assignedTo: assignee,
+      confirmedLinkNo: null,
+      confirmedCount: 0,
+      candidateCount: 1,
+      versionNo: 1,
+      responsibleLeaderIds: disease.leaders,
+      pushChain: [
+        { stage: "上传", name: state.role === "data_admin" ? "数据管理员" : state.role === "admin" ? "系统管理员" : "当前用户", time: "刚刚" },
+        { stage: "推送初审", name: assignee === "expert" ? "专家/科室负责人" : "研判复核人员", time: "刚刚" },
+      ],
+    });
+    const customFiles = uploadedFiles.map((file, index) => {
+      const lower = file.name.toLowerCase();
+      const kind = lower.endsWith(".xlsx") ? "xlsx" : lower.endsWith(".csv") ? "csv" : lower.endsWith(".docx") ? "docx" : lower.endsWith(".pdf") ? "pdf" : lower.endsWith(".txt") ? "txt" : "txt";
+      return { id: `new-${suffix}-${index}`, name: file.name, label: "上传文件", kind, customText: "" };
+    });
+    task.files = [...DEFAULT_INPUT_FILES.map((file) => ({ ...file })), ...customFiles];
+    TASKS.unshift(task);
+    return task;
+  }
+
+  function openNewTaskDialog() {
+    const html = `
+      <div class="new-task-form">
+        <label class="field"><span>任务名称</span><input id="newTaskTitle" value="新建传染病研判任务" autocomplete="off"></label>
+        <label class="field"><span>病种</span><select id="newTaskDisease">
+          <option value="INFLUENZA">流行性感冒</option>
+          <option value="NOROVIRUS">诺如病毒胃肠炎</option>
+          <option value="DENGUE">登革热</option>
+          <option value="CHIKUNGUNYA">基孔肯雅热</option>
+        </select></label>
+        <label class="field full"><span>输入文件（可多选，xlsx / csv / docx / pdf / txt）</span><input id="newTaskFiles" type="file" multiple accept=".xlsx,.csv,.docx,.pdf,.txt"></label>
+        <p class="form-hint">未选择文件时使用样例输入文件；创建后的任务会出现在任务列表，并自动纳入你的可见范围。</p>
+      </div>
+    `;
+    showDialog("新建分析任务", html, "创建并开始分析", null, () => {
+      const title = $("#newTaskTitle")?.value.trim();
+      if (!title) {
+        toast("请填写任务名称");
+        return false;
+      }
+      const files = Array.from($("#newTaskFiles")?.files || []);
+      const task = createNewTask(title, $("#newTaskDisease")?.value, files);
+      state.page = "tasks";
+      state.taskQuery = "";
+      state.taskStatus = "all";
+      state.taskDateFrom = "";
+      state.taskDateTo = "";
+      render();
+      toast(`任务 ${task.id} 已创建并加入任务列表`);
+      return true;
+    });
   }
 
   function showReviewDialog(task, stage, action, changedFields = []) {
@@ -1667,8 +1949,46 @@
        <p>${escapeHtml(descriptions[action] || "")}</p>${changed}
        <p>审核意见：${escapeHtml($("#reviewComment")?.value.trim() || "（未填写）")}</p>`,
       "确认",
-      "样例：审核请求未发送。"
+      null,
+      () => {
+        applyReviewAction(task, stage, action, changedFields);
+        return true;
+      }
     );
+  }
+
+  function applyReviewAction(task, stage, action, changedFields = []) {
+    const time = nowLabel();
+    if (action === "APPROVE") {
+      task.status = "CONFIRMED";
+      task.confirmedLinkNo = task.confirmedLinkNo || `LINK-${task.id.replace(/^T/, "")}-01`;
+      task.confirmedCount = 1;
+      task.pushChain = [...(task.pushChain || []), { stage: "终审通过", name: "专家/科室负责人", time }];
+      state.pushFeedback = { taskId: task.id, time, message: `终审通过：已写入正式传播链 ${task.confirmedLinkNo}` };
+      toast("终审通过，已写入正式传播链");
+    } else if (action === "RETURN") {
+      task.status = "PENDING_REVIEW";
+      task.assignedTo = "reviewer";
+      task.pushChain = [...(task.pushChain || []), { stage: "打回初审", name: "专家/科室负责人", time }];
+      state.pushFeedback = { taskId: task.id, time, message: "已打回初审，任务已退回研判复核人员" };
+      toast("已打回初审");
+    } else if (action === "NEED_MORE_INFO") {
+      task.status = "NEED_MORE_INFO";
+      state.pushFeedback = { taskId: task.id, time, message: "已打回待补充，等待补充材料后重新初审" };
+      toast("已打回待补充");
+    } else if (action === "REJECT") {
+      task.status = "REJECTED";
+      state.pushFeedback = { taskId: task.id, time, message: "已驳回该候选传播链" };
+      toast("已驳回该候选传播链");
+    } else if (action === "MERGE") {
+      task.status = "MERGED";
+      state.pushFeedback = { taskId: task.id, time, message: "已合并该候选传播链" };
+      toast("已合并该候选传播链");
+    }
+    if (changedFields.length && ["APPROVE", "REJECT", "MERGE"].includes(action)) {
+      state.pushFeedback.message += `；已记录 ${changedFields.length} 项修改`;
+    }
+    renderWorkspaceDialog();
   }
 
   function changedReviewFields(form, stage) {
@@ -1709,7 +2029,11 @@
            <p><strong>${escapeHtml(leader.name)}</strong> · ${escapeHtml(leader.title)} · ${escapeHtml(leader.scope)}</p>
            ${changed.length ? `<p>已修改字段：${changed.map((field) => `<code>${escapeHtml(field)}</code>`).join("、")}</p>` : ""}`,
           "确认推送",
-          "样例：初审通过并推送下一阶段的请求未发送。"
+          null,
+          () => {
+            applyPush(task, leader);
+            return true;
+          }
         );
         return;
       }
@@ -1737,7 +2061,11 @@
        <p><strong>${escapeHtml(leader.name)}</strong> · ${escapeHtml(leader.title)} · ${escapeHtml(leader.scope)}</p>
        <p>仅负责本任务领域的终审负责人可选；未获推送的终审人员不会看到该任务。</p>`,
       "确认推送",
-      "样例：推送下一阶段请求未发送。"
+      null,
+      () => {
+        applyPush(task, leader);
+        return true;
+      }
     );
   }
 
@@ -1820,7 +2148,10 @@
   }
 
   function handleDemoAction(action) {
-    if (action === "new-task") return toast("样例中新建分析任务暂未接入。");
+    if (action === "new-task") {
+      openNewTaskDialog();
+      return;
+    }
     if (action === "dispatch") {
       const task = currentTask();
       if (task && canDispatch()) showDispatchDialog(task);
@@ -1831,6 +2162,18 @@
     document.addEventListener("click", (event) => {
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
+      const loginAccount = target.closest("[data-login-account]");
+      if (loginAccount) {
+        const account = DEMO_ACCOUNTS.find((item) => item.role === loginAccount.dataset.loginAccount);
+        if (account) {
+          const usernameInput = $("#loginUsername");
+          const passwordInput = $("#loginPassword");
+          if (usernameInput) usernameInput.value = ROLES[account.role].username;
+          if (passwordInput) passwordInput.value = account.password;
+          passwordInput?.focus();
+        }
+        return;
+      }
       const nav = target.closest("[data-nav]");
       if (nav) {
         event.preventDefault();
@@ -1878,6 +2221,11 @@
         renderWorkspaceDialog();
         return;
       }
+      const rerunAi = target.closest("[data-rerun-ai]");
+      if (rerunAi) {
+        handleRerunAI();
+        return;
+      }
       const llmToggle = target.closest("[data-toggle-llm]");
       if (llmToggle) {
         if (progressRun) progressRun.llmExpanded = !progressRun.llmExpanded;
@@ -1919,6 +2267,10 @@
       event.preventDefault();
       const data = new FormData(form);
       const type = form.dataset.form;
+      if (type === "login-form") {
+        void loginWithBackend(String(data.get("username") || "").trim(), String(data.get("password") || ""));
+        return;
+      }
       if (type === "task-filter") {
         state.taskQuery = String(data.get("query") || "");
         state.taskStatus = String(data.get("status") || "all");
@@ -1966,13 +2318,16 @@
     });
 
     $("#logoutButton").addEventListener("click", () => {
-      toast("样例：退出登录请求未发送。");
+      void logoutCurrentUser();
     });
 
     $("#dialogConfirm").addEventListener("click", () => {
+      const current = pendingDialog;
+      if (!current) return;
+      if (current.onConfirm && current.onConfirm() === false) return;
       $("#actionDialog").close();
-      if (pendingDialog?.toastText) toast(pendingDialog.toastText);
       pendingDialog = null;
+      if (current.toastText) toast(current.toastText);
     });
 
     $("#workspaceExit").addEventListener("click", closeWorkspace);
@@ -1997,15 +2352,28 @@
 
   function init() {
     const params = new URLSearchParams(window.location.search);
-    const role = params.get("role");
-    if (role && ROLES[role]) state.role = role;
+    const preview = params.get("preview");
+    const saved = savedAuth();
+    if (preview && ROLES[preview]) {
+      state.role = preview;
+      state.loggedIn = true;
+    } else if (saved) {
+      state.role = saved.role;
+      state.token = saved.token || null;
+      state.loggedIn = true;
+    } else {
+      const prefillRole = params.get("role");
+      if (prefillRole && ROLES[prefillRole]) state.loginPrefill = prefillRole;
+    }
     const view = params.get("view");
-    const visibleIds = topNavItems().filter((item) => item.visible).map((item) => item.id);
-    if (view === "workspace") state.page = "tasks";
-    else if (view && visibleIds.includes(view)) state.page = view;
+    if (state.loggedIn) {
+      const visibleIds = topNavItems().filter((item) => item.visible).map((item) => item.id);
+      if (view === "workspace") state.page = "tasks";
+      else if (view && visibleIds.includes(view)) state.page = view;
+    }
     bindEvents();
     render();
-    if (view === "workspace") {
+    if (state.loggedIn && view === "workspace") {
       const requestedTask = params.get("task") || visibleTasks()[0]?.id;
       if (requestedTask && visibleTasks().some((task) => task.id === requestedTask)) {
         const tab = params.get("tab");

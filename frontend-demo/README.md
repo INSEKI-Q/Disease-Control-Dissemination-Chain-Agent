@@ -22,6 +22,44 @@
 
 前 8 个文件可用鼠标悬停显示 `×` 删除；也可以点击“上传文件”或把文件拖进文件区。每个上传中文件下面有进度条，到 100% 条消失、文件进入列表。
 
+## 0.1 v5：登录、新建任务、推送反馈和重新推理
+
+- **不再一进入就是登录状态**：直接打开 `index.html` 默认显示登录页。登录实际调用运行中的 Spring Boot `POST /api/auth/login`；右上角“退出”清除会话并回到登录页，退出请求调用 `POST /api/auth/logout`。
+- 演示账号：`reviewer / Review@12345`、`expert / Expert@12345`、`data_admin / Data@12345`、`admin / Admin@12345`、`auditor / Audit@12345`。登录页有可点击回填的账号卡。页面刷新后会话保存在 sessionStorage；点退出后回到登录页。
+- `?preview=reviewer&...` 是给静态截图用的**预览旁路**，不是正常入口。旧 `?role=` 不再自动登录，只会预填用户名。
+- **可以新建任务**：首页“新建分析任务”打开弹窗，填写任务名称、病种、选择输入文件；创建后任务进入任务列表，状态为待初审，并带自己的输入文件（样例数据在内存中，刷新恢复初始样例；真实持久化需要后端任务创建接口）。
+- **推送成功有反馈**：确认推送后，候选链状态变为待终审、接收人更新、pushChain 增加推送记录，页面出现绿色横幅“推送成功：已推送给 陈主任（专家/科室负责人）”并伴有 toast；同时给接收人生成站内消息。退出后用 `expert` 登录，顶部铃铛出现未读数字，消息中能看到“新任务待终审：…”及任务编号。
+- **初审/终审可重新 AI 推理**：任务弹窗顶部对可审核角色显示“重新 AI 推理”按钮；点击后清空旧进度，重新按 输入文件 → 解析文件 → 文件预处理 → 大模型推理 → 人工复核 流式走一遍，结束后候选链 `versionNo` 自增并提示“AI 重新推理完成，候选链已更新为 version N”。
+- **交互结果有反馈**：其他审核动作也有状态变化和成功提示（终审通过写正式链、打回退回、待补充等）；此前“请求未发送”的样例 toast 已从推送路径移除。
+- 这块是前端样例的状态模拟；真实环境仍需后端的推送、通知已读、任务创建、重新推理 API，详见第 5 节。
+
+## 0.2 对传播链的理解 / 可修改边界
+
+传播链不是单独一条 `candidate_link` 记录，而是**从原始文件到正式链的完整证据链**：
+
+```text
+上传文件（人员/病例/场所/轨迹/密接/检测/流调笔录）
+  → 解析成七类规范化记录
+  → Agent 规则/图计算/模型找出共同暴露、时间重叠、检测结果等证据
+  → candidate_link 候选链（candidate_no / source_case_no / target_case_no ...）
+  → 初审/终审
+  → confirmed_link 正式链
+```
+
+前端现在是分三层展示的：
+
+1. **候选链记录字段**：`candidate_no`、来源/目标病例与人员、`relation_type`、`suggested_generation`、`risk_level`、`risk_score`、`model_confidence`、`exposure_start/end`、`venue_code/name`、`status`、`version_no` 等；
+2. **传播路径**：人员 A 在该时段进入场所 → 人员 B 在同一场所轨迹重叠 N 分钟 → 接触记录 → 采样检测阳性（Ct 值）→ 流调笔录；
+3. **证据链明细**：人员信息、病例个案、场所台账、活动轨迹、密切接触记录、采样检测结果、流调笔录七张表，`evidence_refs` 引用的行浅绿色高亮，引用标签可点击跳到对应原始文件。
+
+**可修改 vs 只读（初审）**：
+
+- 可修改：`relation_type`、`risk_level`、`suggested_generation`、`risk_score`、`exposure_start`、`exposure_end`、`evidence_refs`、`counter_evidence`、`model_reason`；
+- 只读：`candidate_no`、`source_case_no`、`target_case_no`、`source_person_code`、`target_person_code`、`status`、`version_no`，以及七类原始证据表；
+- **终审**可修改：`relation_type`、`final_risk_level`、`generation`、`exposure_start`、`exposure_end`、`evidence_summary`。
+
+原始证据事实不由审核页直接改：如果原始文件有错，应补充/重新上传或重新导入；重新 AI 推理会按当前输入产生新的候选版本，不能绕过审核直接写正式链。审核页的所有输入框就是“可修改信息设定”的可视化，审核记录会保留字段修改、通过、打回、推送等结果。
+
 ## 1. 本轮修改清单
 
 1. **输入文件不再限制为 JSON**：支持 xlsx、csv、docx、pdf、txt；按格式使用不同折角文档图标和类型标记。
@@ -149,6 +187,9 @@
 | `assignedTo`、`assigneeId`、下一阶段负责人、`pushChain` 字段及推送 API | “推送下一阶段人员”、任务可见性、管理员/数据管理员看推送链 |
 | 任务级输入文件查询 | 左侧原始文件列表（当前用样例）：需要返回任务的文件清单、类型、大小、解析状态 |
 | 任务级文件上传 / 删除（初审、终审等任务参与人） | 工作区 upload/delete；当前只有 `data:import` 上传接口 |
+| 新建任务 API（任务名、病种、输入文件、批次，创建后分配初审） | 首页“新建分析任务”；当前只在浏览器内存样例任务中生效，刷新丢失 |
+| 初审/终审重新 AI 推理 API（生成新候选版本并保留审核记录） | 工作区“重新 AI 推理”按钮；当前样例只重播流程并递增 versionNo |
+| 推送成功后的站内通知查询/已读 API | 页面上已模拟成功横幅、站内消息、未读数；刷新或真实多账号仍需后端持久化 |
 | 疑点列表 / 可派发用户列表 | 派发核查任务时选择 suspicionNo、assigneeId |
 | 用户列表 | 角色授权（userId 手输）、推送负责人选择需要用户/角色/负责领域数据 |
 | 通知标记已读与未读数 | 铃铛只能展示 read 字段 |
@@ -159,25 +200,29 @@
 
 ## 6. 预览与验证
 
-直接打开 `index.html`。角色只通过 URL 参数切换，不在页面上显示角色下拉条/权限文字：
+正常入口是 `index.html`，先显示登录页，使用第 0.1 节的演示账号登录。下面的 `preview` URL 只用于截图/自动化验证，绕过登录：
 
 ```text
-index.html?role=reviewer&view=home
-index.html?role=reviewer&view=workspace&task=T20261228-004&progress=done
-index.html?role=reviewer&view=workspace&task=T20261228-004&progress=done&file=case_xlsx
-index.html?role=reviewer&view=workspace&task=T20261228-004&progress=done&tab=review
-index.html?role=expert&view=workspace&task=T20261228-003&progress=done&tab=review
-index.html?role=admin&view=tasks
-index.html?role=admin&view=manage
-index.html?role=auditor&view=manage
-index.html?role=reviewer&view=templates
-index.html?role=reviewer&view=help
+index.html?preview=reviewer&view=home
+index.html?preview=reviewer&view=workspace&task=T20261228-004&progress=done
+index.html?preview=reviewer&view=workspace&task=T20261228-004&progress=done&file=case_xlsx
+index.html?preview=reviewer&view=workspace&task=T20261228-004&progress=done&tab=review
+index.html?preview=expert&view=workspace&task=T20261228-003&progress=done&tab=review
+index.html?preview=admin&view=tasks
+index.html?preview=admin&view=manage
+index.html?preview=auditor&view=manage
+index.html?preview=reviewer&view=templates
+index.html?preview=reviewer&view=help
 ```
 
 `progress=done` 只是静态截图的快照参数；不传时会从“输入文件”开始流式播放。
 
 已用 Edge headless + DOM 检查：
 
+- 默认落地页含登录表单；真实调用 8080 用 reviewer 登录后进入最近任务，点击退出后回到登录页；
+- 新建任务弹窗可创建任务并出现在任务列表（任务数增加，新任务行可见）；
+- 初审 push 后出现绿色成功横幅“已推送给 陈主任”，状态变为待终审；退出并用 expert 登录后通知铃铛未读数变为 2，首条为“新任务待终审…”；
+- 点击“重新 AI 推理”后进度重新流式：约 450ms 只有输入、解析阶段，约 6.5s 后五阶段齐全并提示 version 更新；
 - `candidate_link.md` 预览包含 20 个结果字段标签，以及人员传播链、路径步骤、操作建议和“进入初审修改审核 →”入口；不再是关系图摘要；
 - 候选预览与初审页都渲染 7 个证据表（人员信息、病例个案、场所台账、活动轨迹、密切接触记录、采样检测结果、流调笔录）；task004 有 4 条 evidence_refs 引用行高亮；
 - AI 推理进度标题旁是方框竖线图标，不再出现 `×` 或“隐藏推理进度”文字按钮；点击图标后 `.workspace-grid.progress-hidden` 生效；
@@ -192,6 +237,8 @@ index.html?role=reviewer&view=help
 这是纯静态样例，没有调用真实 API、没有写数据库。
 
 ## 7. 截图
+
+![登录页：默认未登录，输入账号或点演示账号回填](screenshots/login.png)
 
 ![首页：最近任务、待办、模板下载](screenshots/home-reviewer.png)
 
