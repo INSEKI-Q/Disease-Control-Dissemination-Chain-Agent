@@ -1,6 +1,6 @@
-# 流调传播链智能研判系统——模块1、2、3、16：认证权限、数据接入与综合查询
+# 流调传播链智能研判系统——模块1、2、3、12、16：认证权限、数据接入、人工复核与综合查询
 
-本工程已实现需求分析文档中的 **3.7.1 模块接口设定（1）用户认证与权限模块（2）用户与权限管理模块（3）数据接入与解析模块（16）综合查询模块**，不包含数据校验与预处理、Agent 等其他模块，前端未实现。报告已同步把 `query_case_data` 从模块5移到独立模块16，模块5只保留业务数据维护边界；模块5的维护接口本次未在代码中实现。
+本工程已实现需求分析文档中的 **3.7.1 模块接口设定（1）用户认证与权限模块（2）用户与权限管理模块（3）数据接入与解析模块（12）人工复核与审批模块（16）综合查询模块**，不包含数据校验与预处理、Agent 等其他模块，前端未实现。报告已同步把 `query_case_data` 从模块5移到独立模块16，模块5只保留业务数据维护边界；模块5的维护接口本次未在代码中实现。
 
 ## 1. 对照文档实现范围
 
@@ -44,6 +44,17 @@
 | 聚合事实数据、来源文件、候选链、主链 | 返回 `sourceFiles`、`candidateLinks`、`confirmedLinks`，候选链与正式主链分开 |
 | 对应表（只读） | person、case_report、source_file、candidate_link、confirmed_link、import_batch |
 | 自定义异常 | `QueryException`（QUERY-4001、QUERY-5001）；未登录/无权限沿用 AuthException |
+
+模块12对照：
+
+| 文档要求 | 本项目实现 |
+|---|---|
+| `submit_review`：candidateNo、stage、action、modifiedFields、comment → candidateNo、status、reviewId、confirmedLinkNo | `POST /api/review/submit`（JSON） |
+| 初审处理器：INITIAL 的 CONFIRM/MODIFY/REJECT/MERGE/NEED_MORE_INFO | `InitialReviewHandler` + `ReviewService` 状态机 |
+| 终审审批器：EXPERT 的 APPROVE/REJECT/RETURN | `ExpertReviewHandler` + `FormalChainWriteService` |
+| 权限、数据范围 | 现有 `PermissionChecker`（`link:initial_review` / `link:final_approve`）、`DataScopeService`；不信任前端权限 JSON |
+| 对应表 | `candidate_link`、`review_record`、`confirmed_link`；`audit_log` 追加审计 |
+| 自定义异常 | `ReviewException`（REVIEW-4001/4041/4091/5001）；未登录/无权限沿用 AuthException |
 
 ## 2. 技术栈
 
@@ -101,7 +112,7 @@ src/main/java/com/zhanghanwen/epidemicchain/
     ├── entity/ImportBatch.java
     ├── entity/SourceFile.java
     └── mapper/*.java                             MyBatis-Plus Mapper
-└── query/
+├── query/
     ├── controller/QueryController.java           query_case_data（POST JSON）
     ├── service/QueryService.java                 只读聚合、数据范围、分页、排序
     ├── dto/SearchRequest.java                    search/page/size/sort/includeHistory
@@ -109,6 +120,18 @@ src/main/java/com/zhanghanwen/epidemicchain/
     ├── dto/CaseSearchRecord.java                 病例摘要 + sourceFiles + 两类链路
     ├── entity/                                   Person、CaseReport、CandidateLink、ConfirmedLink
     └── mapper/*.java                             MyBatis-Plus Mapper（只读使用）
+└── review/
+    ├── controller/ReviewController.java          submit_review（POST JSON）
+    ├── service/ReviewService.java                @Transactional 审核编排、权限/状态/字段/并发
+    ├── service/InitialReviewHandler.java         初审处理器状态机
+    ├── service/ExpertReviewHandler.java          终审审批器状态机
+    ├── service/ReviewFieldValidator.java         字段白名单、枚举/时间/引用纯校验
+    ├── service/FormalChainWriteService.java      终审后正式写入 confirmed_link
+    ├── service/ReviewAuditService.java           review_record + audit_log
+    ├── service/ReviewSnapshots.java              审核前后快照
+    ├── entity/ReviewRecord、Venue、ExposureEvent
+    ├── mapper/*.java                             MyBatis-Plus Mapper
+    └── dto/ReviewRequest.java、ReviewResponse.java
 ```
 
 ## 4. 数据库
@@ -119,6 +142,7 @@ src/main/java/com/zhanghanwen/epidemicchain/
 - 使用文档表4-1 `sys_user`、表4-2 `user_permission`、表4-12 `audit_log`，字段按文档；默认补充 `id`、`created_at`，可更新表补充 `updated_at`。
 - 模块3新增文档表4-3 `import_batch` 和表4-13 中 `source_file`，字段按文档表格；`source_file.sha256` 唯一索引用于重复导入判断。
 - 为实现模块16的只读查询，按文档表4-4、4-5、4-9、4-11 新增 `person`、`case_report`、`candidate_link`、`confirmed_link` 表；查询模块只读这些表，不修改任何业务数据或链路状态。
+- 模块12新增文档表4-10 `review_record`，并新增引用校验用的 `venue`、`exposure_event` 表；`review_record.result` 是扩展字段（SUCCESS/FAIL），用于记录失败审核尝试。`review_record.reviewer_id` 指向 `sys_user`。
 - `audit_log` 只追加，不提供更新或删除接口。
 - MySQL 连接默认值见 [application.yml](src/main/resources/application.yml)：`root / hanwen20060212`，可用 `MYSQL_USERNAME`、`MYSQL_PASSWORD` 环境变量覆盖。
 
@@ -421,6 +445,55 @@ Authorization: Bearer <登录返回的 token>
 - 查询执行失败：HTTP 500，`QUERY-5001`
 - 未登录 401 `AUTH-4012`；无 `query:read` 权限 403 `AUTH-4031`
 
+### 7.9 人工复核与审批 submit_review
+
+`POST /api/review/submit`，`Content-Type: application/json`；只要求已登录，具体阶段权限由 `ReviewService` 根据 stage 动态检查：
+
+- `stage=INITIAL` 需要 `link:initial_review`
+- `stage=EXPERT` 需要 `link:final_approve`
+
+请求示例（不传角色、权限、dataScope）：
+
+```json
+{
+  "candidateNo": "CAND-20261227-0001",
+  "stage": "INITIAL",
+  "action": "MODIFY",
+  "modifiedFields": {
+    "risk_level": "GENERAL"
+  },
+  "comment": "轨迹时间有重叠，但证据尚不充分",
+  "versionNo": 1
+}
+```
+
+成功返回 `Result<ReviewResponse>`：
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "candidateNo": "CAND-20261227-0001",
+    "status": "INITIAL_APPROVED",
+    "reviewId": 101,
+    "confirmedLinkNo": null
+  }
+}
+```
+
+状态机摘要：
+
+- INITIAL：CONFIRM/MODIFY -> INITIAL_APPROVED；REJECT -> REJECTED；MERGE -> MERGED；NEED_MORE_INFO -> NEED_MORE_INFO
+- EXPERT（仅 INITIAL_APPROVED 可审）：APPROVE -> EXPERT_APPROVED -> CONFIRMED；REJECT -> REJECTED；RETURN -> PENDING_REVIEW
+- 终审 APPROVE 后由 `FormalChainWriteService` 写入 `confirmed_link`，返回的 `confirmedLinkNo` 是 `confirmed_link.id`（long）；不会把 Agent 的 `confirmed_links` 建议当正式链。
+- 高风险链路的初审人与终审人必须不同；`modifiedFields` 按阶段/动作白名单严格限制，字段枚举、时间顺序、venue、exposure_event、来源/目标病例引用均校验。
+- 版本先到先用：可选 `versionNo` 或服务端 `id+version_no+status` 乐观更新，冲突/旧状态返回 `REVIEW-4091`。
+- 完整说明和字段白名单见 [docs/模块12_人工复核与审批实现说明.md](docs/模块12_人工复核与审批实现说明.md)。
+- 本地 curl 实测（初审 200 -> 终审 200 -> 重复确认 409，数据库 review_record/audit_log 均落库）见 [docs/模块12_curl验证记录.md](docs/模块12_curl验证记录.md)。
+
+失败码：参数/动作/字段 `400 REVIEW-4001`；候选不存在 `404 REVIEW-4041`；状态/版本冲突 `409 REVIEW-4091`；保存失败 `500 REVIEW-5001`；未登录 `401 AUTH-4012`；无阶段权限或数据范围外 `403 AUTH-4031`。失败审核尝试保留 `audit_log(result=FAIL)`，已读到候选时也保留 `review_record(result=FAIL)`。
+
 ## 8. 认证与权限处理
 
 1. `login` 先在 `AuthService` 校验密码格式，再交给 `AuthenticationManager`。
@@ -450,7 +523,7 @@ Authorization: Bearer <登录返回的 token>
 mvn test
 ```
 
-本机已执行通过 **31 个测试**，覆盖：
+本机已执行通过 **39 个测试**，覆盖：
 
 - 正确登录、登录响应字段
 - 密码格式错误、错误密码、未知用户
@@ -473,6 +546,10 @@ mvn test
 - 模块16：按 search JSON 分页/排序/条件查询、来源文件、候选链与正式主链分别返回
 - 模块16：ALL/REGION/ORG 数据范围、跨辖区请求不越权、`includeHistory`
 - 模块16：参数校验、未登录、缺少 query:read 的 403、查询不写事实表/链路表
+- 模块12：初审 CONFIRM/MODIFY/REJECT/MERGE/NEED_MORE_INFO、终审 APPROVE/REJECT/RETURN
+- 模块12：REVIEW-4001/4041/4091、服务端权限和数据范围、高风险初审/终审分离
+- 模块12：字段白名单、枚举/时间/引用校验、失败审核记录、乐观版本冲突
+- 模块12：终审通过后同事务写 confirmed_link、review_record、audit_log，重复确认被拒绝
 
 测试使用 `epidemic_chain_test` 数据库，不影响开发库 `epidemic_chain`。
 
@@ -493,7 +570,10 @@ mvn test
 13. 文档模块5原先的 `query_case_data` 已按独立查询模块拆分到模块16；模块5保留 `save_case_data`，并新增编辑页接口 `get_case_for_edit` 的文档定义。本次只实现独立综合查询模块，没有实现模块5的保存/维护代码。
 14. 查询模块的列表记录直接携带 `candidateLinks`、`confirmedLinks` 和 `sourceFiles`（未另设 detail 接口），符合“列表就带数组或详情单独返回”的可选设计；数组中的链路是脱敏摘要。
 15. `query:read` 是独立查询模块新增的只读权限码，五类角色均有；数据的可见范围仍由 `dataScope` 决定。未登录/无权限继续使用模块1的 AuthException。
-16. 为只读查询新增了 `person`、`case_report`、`candidate_link`、`confirmed_link` 表及实体，字段按文档表4-4/4-5/4-9/4-11；`candidate_link.task_id`、`venue_id` 和 `confirmed_link.exposure_event_id`、`venue_id` 等引用未实现表的字段暂未加物理外键，查询不依赖这些外键。
+16. 为只读查询新增了 `person`、`case_report`、`candidate_link`、`confirmed_link` 表及实体，字段按文档表4-4/4-5/4-9/4-11；这些表的 task_id/venue_id/exposure_event_id 等字段当时未加物理外键，查询不依赖这些外键（venue/exposure_event 表在本轮模块12为字段引用校验而新增）。
+17. 模块12为终审字段 `venue_code`/`exposure_event_no` 的引用校验新增只读 `venue`、`exposure_event` 表；`confirmed_link`/`candidate_link` 表结构未改。`review_record.result` 是实现补充字段，用于保留失败审核。`MODIFY` 视为初审修改后通过，进入 `INITIAL_APPROVED`；`MERGE` 需要 `modifiedFields.merge_target_candidate_no` 指向存在的其他候选。
+18. 审核失败记录使用 `REQUIRES_NEW` 保存；成功审核、候选状态、正式链和成功审计在同一 `@Transactional` 事务中。已登录但未读到候选的失败（如无阶段权限）只有 audit_log；读到候选后的失败还会写 review_record(result=FAIL)。
+19. 本轮只做模块12后端和 MockMvc 接口验证，没有新增前端页面；按“先静态线框图、后接口验证、再接前端”的顺序保留后续工作。
 
 ## 12. 验证样式
 

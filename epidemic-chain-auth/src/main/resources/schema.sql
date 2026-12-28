@@ -16,6 +16,57 @@ CREATE TABLE IF NOT EXISTS sys_user (
     KEY idx_sys_user_region (region_code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE IF NOT EXISTS venue (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    venue_code VARCHAR(32) NOT NULL,
+    venue_name VARCHAR(128) NULL,
+    venue_type VARCHAR(32) NULL,
+    address VARCHAR(255) NULL,
+    indoor_outdoor VARCHAR(16) NULL,
+    area_sqm DECIMAL(10,2) NULL,
+    ventilation VARCHAR(32) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_venue_venue_code (venue_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS exposure_event (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    event_no VARCHAR(64) NOT NULL,
+    venue_id BIGINT NULL,
+    start_at DATETIME NULL,
+    end_at DATETIME NULL,
+    description VARCHAR(500) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_exposure_event_event_no (event_no),
+    KEY idx_exposure_event_venue (venue_id),
+    CONSTRAINT fk_exposure_event_venue
+        FOREIGN KEY (venue_id) REFERENCES venue (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS review_record (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    object_type VARCHAR(24) NOT NULL,
+    object_id BIGINT NOT NULL,
+    stage VARCHAR(16) NOT NULL,
+    action VARCHAR(24) NOT NULL,
+    reviewer_id BIGINT NOT NULL,
+    comment VARCHAR(500) NULL,
+    before_json JSON NULL,
+    after_json JSON NULL,
+    result VARCHAR(16) NOT NULL DEFAULT 'SUCCESS',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_review_record_object (object_type, object_id),
+    KEY idx_review_record_stage_action (stage, action),
+    KEY idx_review_record_reviewer (reviewer_id),
+    CONSTRAINT fk_review_record_reviewer
+        FOREIGN KEY (reviewer_id) REFERENCES sys_user (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 CREATE TABLE IF NOT EXISTS user_permission (
     id BIGINT NOT NULL AUTO_INCREMENT,
     user_id BIGINT NOT NULL,
