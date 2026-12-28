@@ -71,7 +71,7 @@ def run_agent(
     - max_steps：最大模型调用步数，防止死循环；
     - echo：打印函数；测试时可换成不输出的函数；
     - task_type：INITIAL 或 REVISION；
-    - knowledge_hits：可选知识库片段；
+    - knowledge_hits：可选知识库片段，可来自 knowledge.search_knowledge 的返回；不传时上下文不含知识片段；
     - context_max_tokens：可选上下文 Token 上限；
     - max_score_attempts：可信度评分最多尝试次数（默认 3）；
     - quality_out：可选可变字典，用于接收评分和是否转人工复核。

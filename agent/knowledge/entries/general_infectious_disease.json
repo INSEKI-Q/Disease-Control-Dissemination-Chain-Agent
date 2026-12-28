@@ -1,0 +1,46 @@
+[
+  {
+    "knowledgeId": "KB-GENERAL-001",
+    "title": "潜伏期、传染期的定义与防控意义",
+    "diseaseCodes": [
+      "GENERAL"
+    ],
+    "category": "general_concept",
+    "categoryName": "基础概念",
+    "source": "传染病学（第10版）",
+    "version": "第10版",
+    "sourceFile": "+. 传染病学（第10版）Lynn(1).pdf",
+    "sourceLocation": "第一章 总论（PDF第13—14、22页/书页6—7、15）",
+    "sourceWeight": 3,
+    "tags": [
+      "潜伏期",
+      "传染期",
+      "隔离",
+      "医学观察",
+      "基础概念"
+    ],
+    "snippet": "潜伏期指从病原体侵入机体起至开始出现临床症状为止的时期；每种传染病的潜伏期有最短、最长范围并呈常态分布，是检疫工作观察、留验接触者的重要依据。传染期指患者有传染性的时期，在不同传染病中相对固定，可作为隔离患者的依据之一。"
+  },
+  {
+    "knowledgeId": "KB-GENERAL-002",
+    "title": "传染病流行过程三个基本环节",
+    "diseaseCodes": [
+      "GENERAL"
+    ],
+    "category": "general_concept",
+    "categoryName": "基础概念",
+    "source": "传染病学（第10版）",
+    "version": "第10版",
+    "sourceFile": "+. 传染病学（第10版）Lynn(1).pdf",
+    "sourceLocation": "第一章 总论 第一节（PDF第24页/书页7页）",
+    "sourceWeight": 3,
+    "tags": [
+      "流行过程",
+      "传染源",
+      "传播途径",
+      "易感人群",
+      "基础概念"
+    ],
+    "snippet": "传染病流行过程的发生需要三个基本条件：传染源、传播途径和人群易感性；这三个环节必须同时存在，若切断任何一个环节，流行即告终止。流行过程本身又受自然因素、社会因素和个人行为因素的影响。"
+  }
+]

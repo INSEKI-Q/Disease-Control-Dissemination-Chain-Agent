@@ -6,12 +6,13 @@
     llm/       OpenAI SDK 调用和核心执行循环
     output/    解析 JSON、校验候选链/主链结果
     validation/ 模块4：七个数据文件的清洗、硬校验和完整度评分
-    knowledge/  知识库空包（以后实现）
+    knowledge/  模块8：知识条目索引、按病种检索、来源排序
     tools/      工具模板 + 可信度评分 + 模块6规则/图计算工具
 
 运行方式（在 agent 目录）：
     python agent.py --input examples/demo_input.json --mock
     python agent.py --input examples/demo_input.json
+    python agent.py --input examples/demo_input.json --mock --knowledge-query "潜伏期 传染期"
 """
 
 import argparse
@@ -22,6 +23,7 @@ import sys
 from llm.mock import MockLLM
 from llm.openai_client import call_llm
 from llm.orchestrator import MAX_STEPS, run_agent
+from knowledge import KnowledgeException, search_knowledge
 from prompt.prompt_assembler import PromptException
 from tools.tool_exception import ToolException
 from validation import ValidationException, preprocess_input
@@ -39,7 +41,7 @@ def _mock_llm() -> MockLLM:
 
 
 def main(argv=None) -> int:
-    """命令行入口：--input、--output、--mock、--max-steps。"""
+    """命令行入口：--input、--output、--mock、--max-steps、--knowledge-query。"""
     parser = argparse.ArgumentParser(description="最小流调传播链 Agent demo")
     parser.add_argument(
         "--input",
@@ -50,6 +52,16 @@ def main(argv=None) -> int:
     parser.add_argument("--quality-output", help="可选：保存数据完整度与链路可信度检查结果")
     parser.add_argument("--mock", action="store_true", help="使用离线 mock 模型，不调用真实大模型")
     parser.add_argument("--max-steps", type=int, default=MAX_STEPS, help="最大模型调用步数")
+    parser.add_argument(
+        "--knowledge-query",
+        help="可选：按该检索词从模块8知识库取命中片段并注入上下文；不传则不启用知识库",
+    )
+    parser.add_argument(
+        "--knowledge-top-k",
+        type=int,
+        default=5,
+        help="知识库返回条数上限（默认 5）",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -64,14 +76,30 @@ def main(argv=None) -> int:
         )
 
         quality_report = {"preprocessing": prepared["completenessReport"]}
+        knowledge_hits = None
+        if args.knowledge_query:
+            knowledge_hits = search_knowledge(
+                input_data.get("disease_code", ""),
+                args.knowledge_query,
+                args.knowledge_top_k,
+            )
+            print(f"知识库命中：{len(knowledge_hits)} 条", file=sys.stderr)
+            if knowledge_hits:
+                print(
+                    "知识库命中编号："
+                    + ", ".join(hit["knowledgeId"] for hit in knowledge_hits),
+                    file=sys.stderr,
+                )
         model = _mock_llm() if args.mock else call_llm
         result = run_agent(
             input_data,
             llm_call=model,
             max_steps=args.max_steps,
             quality_out=quality_report,
+            knowledge_hits=knowledge_hits,
         )
-    except (ValueError, RuntimeError, FileNotFoundError, PromptException, ValidationException, ToolException) as exc:
+    except (ValueError, RuntimeError, FileNotFoundError, PromptException, ValidationException,
+            ToolException, KnowledgeException) as exc:
         print(f"运行失败：{exc}", file=sys.stderr)
         if isinstance(exc, ValidationException) and exc.details:
             print(json.dumps(exc.details, ensure_ascii=False, indent=2), file=sys.stderr)
