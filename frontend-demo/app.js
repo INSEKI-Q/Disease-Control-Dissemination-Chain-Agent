@@ -30,6 +30,7 @@
   };
 
   const API_BASE = "http://127.0.0.1:8080";
+  const AGENT_API_BASE = "http://127.0.0.1:8100";
   const AUTH_STORAGE_KEY = "epidemic-chain-demo-session";
   const DEMO_ACCOUNTS = [
     { role: "reviewer", password: "Review@12345" },
@@ -342,6 +343,9 @@
     loginError: "",
     loginPrefill: "",
     pushFeedback: null,
+    aiRerunPending: false,
+    importFeedback: null,
+    reportFeedback: null,
     page: "home",
     taskId: null,
     wsView: "workspace",
@@ -394,6 +398,10 @@
 
   function canReview() {
     return hasAnyPerm("link:initial_review", "link:final_approve");
+  }
+
+  function canEditTaskFiles() {
+    return hasPerm("data:import") || hasPerm("link:initial_review") || hasPerm("link:final_approve");
   }
 
   function canDispatch() {
@@ -532,6 +540,7 @@
     state.page = "home";
     state.taskId = null;
     state.pushFeedback = null;
+    state.aiRerunPending = false;
     state.loginError = "";
     if ($("#workspaceDialog").open) $("#workspaceDialog").close();
     render();
@@ -826,9 +835,17 @@
     return { type: table[0], address: table[1], area: table[2], ventilation: table[3] };
   }
 
+  function taskSourcePerson(task) {
+    return task.sourcePersonCode || task.sourceCase.replace(/^C/, "P");
+  }
+
+  function taskTargetPerson(task) {
+    return task.targetPersonCode || task.targetCase.replace(/^C/, "P");
+  }
+
   function evidenceFrames(task) {
-    const p1 = task.sourceCase.replace(/^C/, "P");
-    const p2 = task.targetCase.replace(/^C/, "P");
+    const p1 = taskSourcePerson(task);
+    const p2 = taskTargetPerson(task);
     const tail = task.id.slice(-3);
     const venue = task.venueCode;
     const venueInfo = venueDetails(task);
@@ -874,7 +891,7 @@
       contacts: {
         title: "密切接触记录", file: "密切接触记录.csv",
         columns: ["contact_no", "case_no", "person_code", "relation", "exposure_start", "exposure_end", "venue_code", "contact_mode", "duration_minutes", "mask_status"],
-        rows: [[contactNo, task.sourceCase, p2, "FRIEND", targetStart, task.exposureEnd, venue, "同处一室", overlap, "NO"]],
+        rows: [[contactNo, task.sourceCase, p2, "FRIEND", targetStart, task.exposureEnd, venue, task.contactMode || "同处一室", task.contactDurationMinutes ?? overlap, "NO"]],
       },
       labs: {
         title: "采样检测结果", file: "实验室检测.pdf · 结构化字段",
@@ -889,7 +906,7 @@
         columns: ["case_no", "record_type", "interview_at", "paragraph_no", "text"],
         rows: [
           [task.sourceCase, "CASE_INVESTIGATION", "2026-12-25T10:00", "1", "问：发病前7天内是否参加过集体活动？"],
-          [task.sourceCase, "CASE_INVESTIGATION", "2026-12-25T10:00", "2", `答：${task.exposureStart.slice(5, 10).replace("-", "月")}日下午到过${task.venueName}，时长约${overlap}分钟，室内人群较密集。`],
+          [task.sourceCase, "CASE_INVESTIGATION", "2026-12-25T10:00", "2", `答：${task.exposureStart.slice(5, 10).replace("-", "月")}日下午到过${task.venueName}，时长约${task.contactDurationMinutes ?? overlap}分钟，室内人群较密集。`],
           [task.sourceCase, "CASE_INVESTIGATION", "2026-12-25T10:00", "3", "问：活动期间是否佩戴口罩？答：没有。"],
         ],
       },
@@ -915,10 +932,79 @@
     return previews[fileId] || { type: "text", title: "文件内容", paragraphs: ["文件内容暂不可预览。"] };
   }
 
+  function withTimezone(value) {
+    if (!value) return null;
+    return value.length === 16 ? `${value}:00+08:00` : value;
+  }
+
+  function buildAgentInput(task) {
+    const frames = evidenceFrames(task);
+    const diseaseCode = {
+      "流行性感冒": "INFLUENZA",
+      "诺如病毒胃肠炎": "NOROVIRUS",
+      "登革热": "DENGUE",
+      "基孔肯雅热": "CHIKUNGUNYA",
+    }[task.diseaseName] || "INFLUENZA";
+    return {
+      schema_version: "agent-input-v0.2",
+      task_no: task.id,
+      batch_id: task.batchNo,
+      disease_code: diseaseCode,
+      analysis_window: {
+        start_at: `${task.date}T00:00:00+08:00`,
+        end_at: `${task.date}T23:59:59+08:00`,
+      },
+      persons: frames.persons.rows.map(([person_code, sex, age, occupation, region_code]) => ({
+        person_code, sex, age: Number(age), occupation, region_code,
+      })),
+      cases: frames.cases.rows.map(([case_no, case_type, clinical_severity, onset_at, diagnosis_at, isolation_start_at, current_status]) => ({
+        case_no, case_type, clinical_severity,
+        onset_at: withTimezone(onset_at),
+        diagnosis_at: withTimezone(diagnosis_at),
+        isolation_start_at: withTimezone(isolation_start_at),
+        current_status,
+      })),
+      venues: frames.venue.rows.map(([venue_code, venue_name, venue_type, address, indoor_outdoor, area_sqm, ventilation]) => ({
+        venue_code, venue_name, venue_type, address, indoor_outdoor, area_sqm: Number(area_sqm), ventilation,
+      })),
+      tracks: frames.tracks.rows.map(([track_no, person_code, person_role, start_at, end_at, time_precision, venue_code, activity, mask_status, companions, evidence_type, certainty]) => ({
+        track_no, person_code, person_role,
+        start_at: withTimezone(start_at),
+        end_at: withTimezone(end_at),
+        time_precision, venue_code, activity, mask_status,
+        companions: companions ? String(companions).split(/[,，、]/).map((item) => item.trim()).filter(Boolean) : [],
+        evidence_type, certainty,
+      })),
+      contacts: frames.contacts.rows.map(([contact_no, case_no, person_code, relation, exposure_start, exposure_end, venue_code, contact_mode, duration_minutes, mask_status]) => ({
+        contact_no, case_no, person_code, relation,
+        exposure_start: withTimezone(exposure_start),
+        exposure_end: withTimezone(exposure_end),
+        venue_code, contact_mode, duration_minutes: Number(duration_minutes), mask_status,
+      })),
+      lab_results: frames.labs.rows.map(([sample_no, person_code, venue_code, sample_type, sample_time, result, ct_value]) => ({
+        sample_no, person_code, venue_code, sample_type,
+        sample_time: withTimezone(sample_time), result, ct_value: Number(ct_value),
+      })),
+      epi_records: frames.epi.rows.map(([case_no, record_type, interview_at, paragraph_no, text]) => ({
+        case_no, record_type,
+        interview_at: withTimezone(interview_at),
+        paragraph_no: Number(paragraph_no), text,
+      })),
+      rule_params: [{
+        disease_code: diseaseCode,
+        param_code: "INCUBATION_DAYS",
+        param_value: "1-7",
+        unit: "day",
+        version_no: "R20261201",
+        effective_from: "2026-12-01T00:00:00+08:00",
+      }],
+    };
+  }
+
   function buildPathSteps(task) {
     const frames = evidenceFrames(task);
-    const sourcePerson = task.sourceCase.replace(/^C/, "P");
-    const targetPerson = task.targetCase.replace(/^C/, "P");
+    const sourcePerson = taskSourcePerson(task);
+    const targetPerson = taskTargetPerson(task);
     const [sourceTrack, targetTrack] = frames.tracks.rows;
     const [contact] = frames.contacts.rows;
     const [lab] = frames.labs.rows;
@@ -933,7 +1019,7 @@
       {
         time: `${targetTrack[3].replace("T", " ")}–${targetTrack[4].slice(11, 16)}`,
         title: `${task.targetCase} / ${targetPerson} 与指示病例处于同一场所`,
-        desc: `轨迹 ${targetTrack[0]} 与 ${sourceTrack[0]} 在同一场所时间重叠 ${contact[8]} 分钟；接触记录 ${contact[0]}：${contact[4]} 至 ${contact[5]}，${contact[7]}。`,
+        desc: `轨迹 ${targetTrack[0]} 与 ${sourceTrack[0]} 在同一场所时间重叠 ${minutesBetween(targetTrack[3], targetTrack[4])} 分钟；接触记录 ${contact[0]}：${contact[4]} 至 ${contact[5]}，${contact[7]}，接触时长 ${contact[8]} 分钟。`,
         refs: `${targetTrack[0]}、${contact[0]}`,
       },
       {
@@ -1035,7 +1121,8 @@
   }
 
   function renderFilePane(task) {
-    const uploads = state.uploads.map((item) => `
+    const editable = canEditTaskFiles();
+    const uploads = editable ? state.uploads.map((item) => `
       <div class="upload-item">
         <div class="file-row upload-row">
           ${fileGlyph(item.kind, item.kind.toUpperCase())}
@@ -1043,21 +1130,21 @@
         </div>
         <div class="upload-progress"><span style="width:${item.progress}%"></span></div>
       </div>
-    `).join("");
+    `).join("") : "";
     return `
-      <aside class="workspace-pane files-pane" data-drop-zone>
-        <div class="pane-bar"><strong>文件</strong><span class="pane-meta">${escapeHtml(task.id)}</span><button class="pane-link" type="button" data-upload-trigger>上传文件</button></div>
+      <aside class="workspace-pane files-pane"${editable ? " data-drop-zone" : ""}>
+        <div class="pane-bar"><strong>文件</strong><span class="pane-meta">${escapeHtml(task.id)}</span>${editable ? '<button class="pane-link" type="button" data-upload-trigger>上传文件</button>' : ""}</div>
         <div class="file-tree">
           <details class="file-group" open>
             <summary>输入文件<span>${state.inputFiles.length}</span></summary>
             ${uploads}
-            ${state.inputFiles.map((file) => renderFileRow(file)).join("")}
+            ${state.inputFiles.map((file) => renderFileRow(file, editable)).join("")}
           </details>
           <details class="file-group" open>
             <summary>结果<span>1</span></summary>
             ${renderFileRow({ id: "result", name: "candidate_link.md", label: `候选传播链 · ${STATUS_META[task.status]?.label || task.status}`, kind: "md" }, false)}
           </details>
-          <p class="file-help">拖入文件到此区域即可上传。支持 xlsx / csv / docx / pdf / txt。鼠标悬停文件可删除。</p>
+          <p class="file-help">${editable ? "数据管理员与初审/终审人员可上传或删除文件：拖入此区域，或点“上传文件”。支持 xlsx / csv / docx / pdf / txt；鼠标悬停可删除。" : "当前角色只读查看任务输入文件。"}</p>
           <button class="pane-link" type="button" data-nav="templates">模板下载</button>
         </div>
       </aside>
@@ -1067,8 +1154,8 @@
   function renderChainResult(task) {
     const confirmed = task.status === "CONFIRMED";
     const scoreLines = Object.entries(task.scoreParts).map(([label, [earned, total]]) => `<span><b>${escapeHtml(label)}</b> ${earned}/${total}</span>`).join("");
-    const sourcePerson = task.sourceCase.replace(/^C/, "P");
-    const targetPerson = task.targetCase.replace(/^C/, "P");
+    const sourcePerson = taskSourcePerson(task);
+    const targetPerson = taskTargetPerson(task);
     const reviewLabel = hasPerm("link:final_approve") && !hasPerm("link:initial_review") ? "终审" : "初审";
     const field = (label, value, full = false) => `<div class="result-field${full ? " full" : ""}"><dt>${escapeHtml(label)}</dt><dd>${value}</dd></div>`;
     const pathSteps = buildPathSteps(task);
@@ -1102,7 +1189,7 @@
             ${field("suggested_generation", escapeHtml(task.generation))}
             ${field("risk_level", escapeHtml(task.riskLevel))}
             ${field("risk_score", `${task.score} / 100`)}
-            ${field("model_confidence", `${task.score} / 100`)}
+            ${field("model_confidence", `${task.modelConfidence ?? task.score} / 100`)}
             ${field("version_no", escapeHtml(task.versionNo))}
             ${field("exposure_start", escapeHtml(task.exposureStart))}
             ${field("exposure_end", escapeHtml(task.exposureEnd))}
@@ -1115,6 +1202,7 @@
           <ol class="path-steps">
             ${pathSteps.map((step) => `<li><time>${escapeHtml(step.time)}</time><div><strong>${escapeHtml(step.title)}</strong><p>${escapeHtml(step.desc)}</p><code>evidence_refs · ${escapeHtml(step.refs)}</code></div></li>`).join("")}
           </ol>
+          ${task.pathSummary ? `<p class="path-summary"><b>人工补充/修正路径</b> ${escapeHtml(task.pathSummary)}</p>` : ""}
         </section>
         <section class="result-section">
           <h3>证据链明细（来自上传文件）</h3>
@@ -1288,7 +1376,7 @@
               </div>
             ` : ""}
           </div>
-          <span class="step-time">${stage.status === "done" ? "完成" : "进行中"}</span>
+          <span class="step-time">${stage.status === "done" ? "完成" : stage.status === "error" ? "错误" : "进行中"}</span>
         </li>
       `;
     }
@@ -1313,9 +1401,13 @@
         </aside>
       `;
     }
+    const failed = run.stages.some((stage) => stage.status === "error");
     const stateText = run.finished
       ? task.status === "CONFIRMED" ? "复核完成，正式链已生成" : "等待人工复核"
-      : "正在处理…";
+      : failed ? "真实模型调用失败" : run.realLlm ? `正在等待真实模型 ${run.realLlm.model} 返回…` : "正在处理…";
+    const modelNote = run.realLlm
+      ? `<small>${escapeHtml(run.realLlm.model)}${run.realLlm.durationMs ? ` · ${(run.realLlm.durationMs / 1000).toFixed(1)} 秒` : ""} · 真实大模型</small>`
+      : "";
     return `
       <aside class="workspace-pane progress-pane" id="progressPane">
         <div class="pane-bar">
@@ -1323,7 +1415,7 @@
           <span class="pane-meta">${run.percent}%</span>
         </div>
         <div class="progress-body">
-          <div class="progress-state">${escapeHtml(stateText)}</div>
+          <div class="progress-state">${escapeHtml(stateText)}${modelNote}</div>
           <div class="progress-bar"><span style="width:${run.percent}%"></span></div>
           <ol class="progress-steps">
             ${run.stages.map((stage) => renderProgressStep(stage, task)).join("")}
@@ -1345,24 +1437,43 @@
 
   function editorValues(task, stage) {
     if (stage === "INITIAL") {
+      const contact = evidenceFrames(task).contacts.rows[0];
       return {
+        source_case_no: task.sourceCase,
+        source_person_code: taskSourcePerson(task),
+        target_case_no: task.targetCase,
+        target_person_code: taskTargetPerson(task),
         relation_type: task.relationType,
         risk_level: task.riskLevel,
         suggested_generation: String(task.generation),
         risk_score: String(task.score),
+        model_confidence: String(task.modelConfidence ?? task.score),
         exposure_start: task.exposureStart,
         exposure_end: task.exposureEnd,
+        venue_code: task.venueCode,
+        venue_name: task.venueName,
+        contact_mode: task.contactMode || contact[7],
+        duration_minutes: String(task.contactDurationMinutes ?? contact[8]),
         evidence_refs: task.evidence.join("\n"),
+        rule_hits: task.ruleHits.join("\n"),
         counter_evidence: task.counterEvidence,
         model_reason: task.modelReason,
+        measures: task.measures.join("\n"),
+        path_summary: task.pathSummary || "",
       };
     }
     return {
+      source_case_no: task.sourceCase,
+      source_person_code: taskSourcePerson(task),
+      target_case_no: task.targetCase,
+      target_person_code: taskTargetPerson(task),
       relation_type: task.relationType,
       final_risk_level: task.riskLevel === "HIGH" ? "HIGH" : "GENERAL",
       generation: String(task.generation),
       exposure_start: task.exposureStart,
       exposure_end: task.exposureEnd,
+      venue_code: task.venueCode,
+      venue_name: task.venueName,
       evidence_summary: task.modelReason,
     };
   }
@@ -1374,22 +1485,38 @@
     if (stage === "INITIAL") {
       return `
         <div class="edit-grid">
+          <label class="field"><span>来源病例 source_case_no</span><input name="source_case_no" value="${escapeHtml(values.source_case_no)}"></label>
+          <label class="field"><span>来源人员 source_person_code</span><input name="source_person_code" value="${escapeHtml(values.source_person_code)}"></label>
+          <label class="field"><span>目标病例 target_case_no</span><input name="target_case_no" value="${escapeHtml(values.target_case_no)}"></label>
+          <label class="field"><span>目标人员 target_person_code</span><input name="target_person_code" value="${escapeHtml(values.target_person_code)}"></label>
           <label class="field"><span>关系类型 relation_type</span>${relationSelect}</label>
           <label class="field"><span>风险等级 risk_level</span><select name="risk_level">
             ${["HIGH", "GENERAL", "SUSPECTED_COINCIDENCE", "UNKNOWN"].map((item) => `<option value="${item}"${values.risk_level === item ? " selected" : ""}>${item}</option>`).join("")}
           </select></label>
           <label class="field"><span>建议代次 suggested_generation</span><input name="suggested_generation" type="number" min="1" value="${escapeHtml(values.suggested_generation)}"></label>
           <label class="field"><span>风险分数 risk_score</span><input name="risk_score" type="number" min="0" max="100" value="${escapeHtml(values.risk_score)}"></label>
+          <label class="field"><span>模型可信度 model_confidence</span><input name="model_confidence" type="number" min="0" max="100" value="${escapeHtml(values.model_confidence)}"></label>
           <label class="field"><span>暴露开始 exposure_start</span><input name="exposure_start" type="datetime-local" value="${escapeHtml(values.exposure_start)}"></label>
           <label class="field"><span>暴露结束 exposure_end</span><input name="exposure_end" type="datetime-local" value="${escapeHtml(values.exposure_end)}"></label>
+          <label class="field"><span>场所编号 venue_code</span><input name="venue_code" value="${escapeHtml(values.venue_code)}"></label>
+          <label class="field"><span>场所名称 venue_name</span><input name="venue_name" value="${escapeHtml(values.venue_name)}"></label>
+          <label class="field"><span>接触方式 contact_mode</span><input name="contact_mode" value="${escapeHtml(values.contact_mode)}"></label>
+          <label class="field"><span>接触时长 duration_minutes</span><input name="duration_minutes" type="number" min="0" value="${escapeHtml(values.duration_minutes)}"></label>
           <label class="field full"><span>证据引用 evidence_refs（每行一项）</span><textarea name="evidence_refs">${escapeHtml(values.evidence_refs)}</textarea></label>
+          <label class="field full"><span>规则命中 rule_hits（每行一项）</span><textarea name="rule_hits">${escapeHtml(values.rule_hits)}</textarea></label>
           <label class="field full"><span>反向证据 counter_evidence</span><textarea name="counter_evidence">${escapeHtml(values.counter_evidence)}</textarea></label>
           <label class="field full"><span>模型理由 model_reason</span><textarea name="model_reason">${escapeHtml(values.model_reason)}</textarea></label>
+          <label class="field full"><span>操作建议 measures（每行一项）</span><textarea name="measures">${escapeHtml(values.measures)}</textarea></label>
+          <label class="field full"><span>人工补充传播路径 path_summary（可选）</span><textarea name="path_summary" placeholder="可选：人工补充或修正路径描述">${escapeHtml(values.path_summary)}</textarea></label>
         </div>
       `;
     }
     return `
       <div class="edit-grid">
+        <label class="field"><span>来源病例 source_case_no</span><input name="source_case_no" value="${escapeHtml(values.source_case_no)}"></label>
+        <label class="field"><span>来源人员 source_person_code</span><input name="source_person_code" value="${escapeHtml(values.source_person_code)}"></label>
+        <label class="field"><span>目标病例 target_case_no</span><input name="target_case_no" value="${escapeHtml(values.target_case_no)}"></label>
+        <label class="field"><span>目标人员 target_person_code</span><input name="target_person_code" value="${escapeHtml(values.target_person_code)}"></label>
         <label class="field"><span>关系类型 relation_type</span>${relationSelect}</label>
         <label class="field"><span>最终风险 final_risk_level</span><select name="final_risk_level">
           <option value="HIGH"${values.final_risk_level === "HIGH" ? " selected" : ""}>HIGH</option>
@@ -1398,6 +1525,8 @@
         <label class="field"><span>代次 generation</span><input name="generation" type="number" min="1" value="${escapeHtml(values.generation)}"></label>
         <label class="field"><span>暴露开始 exposure_start</span><input name="exposure_start" type="datetime-local" value="${escapeHtml(values.exposure_start)}"></label>
         <label class="field"><span>暴露结束 exposure_end</span><input name="exposure_end" type="datetime-local" value="${escapeHtml(values.exposure_end)}"></label>
+        <label class="field"><span>场所编号 venue_code</span><input name="venue_code" value="${escapeHtml(values.venue_code)}"></label>
+        <label class="field"><span>场所名称 venue_name</span><input name="venue_name" value="${escapeHtml(values.venue_name)}"></label>
         <label class="field full"><span>正式链证据摘要 evidence_summary</span><textarea name="evidence_summary">${escapeHtml(values.evidence_summary)}</textarea></label>
       </div>
     `;
@@ -1456,7 +1585,7 @@
         <form id="reviewForm" data-task-id="${escapeHtml(task.id)}" data-stage="${stage}" data-original="${escapeHtml(JSON.stringify(editorValues(task, stage)))}">
           <section class="review-section">
             <h3>传播链结果（可直接修改）</h3>
-            <p class="edit-note"><b>可修改</b>：${stage === "INITIAL" ? "relation_type、risk_level、suggested_generation、risk_score、exposure_start/end、evidence_refs、counter_evidence、model_reason" : "relation_type、final_risk_level、generation、exposure_start/end、evidence_summary"}。<b>只读</b>：candidate_no、source_case_no、target_case_no、status、version_no 和原始证据表。</p>
+            <p class="edit-note"><b>可修改</b>：${stage === "INITIAL" ? "source_case_no、source_person_code、target_case_no、target_person_code、relation_type、risk_level、suggested_generation、risk_score、model_confidence、exposure_start/end、venue_code/name、contact_mode、duration_minutes、evidence_refs、rule_hits、counter_evidence、model_reason、measures、path_summary" : "source_case_no、source_person_code、target_case_no、target_person_code、relation_type、final_risk_level、generation、exposure_start/end、venue_code/name、evidence_summary"}。<b>只读</b>：candidate_no、status、version_no 和原始证据表（原始事实错误请更新文件后重新导入/推理）。</p>
             ${renderReviewFields(task, stage)}
             <label class="field full review-comment"><span>审核意见</span><textarea id="reviewComment" placeholder="填写审核意见、修改说明或退回原因"></textarea></label>
           </section>
@@ -1503,9 +1632,9 @@
       <div class="subpage">
         <div class="subpage-heading">
           <h2>导出报告</h2>
-          <p>按当前任务生成报告。</p>
+          <p>按当前任务生成可下载报告：WORD 为 .doc，EXCEL 为 .xls，PDF 使用浏览器打印为 PDF。</p>
         </div>
-        <form class="report-form" data-form="report-demo">
+        <form class="report-form" data-form="report-demo" data-task-id="${escapeHtml(task.id)}">
           <label class="field">
             <span>报告类型</span>
             <select name="reportType">
@@ -1531,8 +1660,120 @@
             <button class="btn btn-primary" type="submit">导出报告</button>
           </div>
         </form>
+        <p id="reportFeedback" class="report-feedback ${state.reportFeedback ? (state.reportFeedback.ok ? "ok" : "error") : ""}">${state.reportFeedback ? escapeHtml(state.reportFeedback.message) : "报告会真实生成并下载文件；PDF 会打开新窗口的打印对话框，选择“另存为 PDF”。"}</p>
       </div>
     `;
+  }
+
+  function reportHtml(task, reportType, targetNo) {
+    const scoreLine = Object.entries(task.scoreParts).map(([label, [earned, total]]) => `${escapeHtml(label)} ${earned}/${total}`).join("；");
+    const trail = reviewTrail(task).map(([time, title, desc]) => `${escapeHtml(time)} ${escapeHtml(title)} ${escapeHtml(desc)}`).join("<br>");
+    const path = buildPathSteps(task).map((step) => `<li><b>${escapeHtml(step.time)}</b> — ${escapeHtml(step.title)}<br>${escapeHtml(step.desc)}<br><small>证据：${escapeHtml(step.refs)}</small></li>`).join("");
+    const rows = [
+      ["任务名称", task.title],
+      ["任务编号", task.id],
+      ["报告类型", reportType],
+      ["目标编号", targetNo],
+      ["病种", task.diseaseName],
+      ["当前状态", STATUS_META[task.status]?.label || task.status],
+      ["候选链编号", task.candidateNo],
+      ["来源病例 / 人员", `${task.sourceCase} / ${taskSourcePerson(task)}`],
+      ["目标病例 / 人员", `${task.targetCase} / ${taskTargetPerson(task)}`],
+      ["关系类型", `${task.relationType} · ${relationLabel(task.relationType)}`],
+      ["风险等级 / 分数", `${task.riskLabel} · ${task.score} / 100`],
+      ["建议代次", task.generation],
+      ["暴露时间", `${task.exposureStart} 至 ${task.exposureEnd}`],
+      ["场所", `${task.venueName}（${task.venueCode}）`],
+      ["评分明细", scoreLine],
+      ["证据引用", task.evidence.join("、")],
+      ["规则命中", task.ruleHits.join("；")],
+      ["反向证据", task.counterEvidence],
+      ["模型理由", task.modelReason],
+      ["操作建议", task.measures.join("；")],
+      ["人工补充路径", task.pathSummary || "—"],
+    ];
+    const typeLabel = {
+      CHAIN_REPORT: "传播链报告",
+      CASE_REPORT: "病例报告",
+      BATCH_REPORT: "批次报告",
+      OVERVIEW_REPORT: "总览报告",
+    }[reportType] || reportType;
+    return `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>${escapeHtml(typeLabel)} - ${escapeHtml(task.title)}</title>
+<style>
+body { margin: 34px 44px; color: #263a4d; font-family: "Microsoft YaHei", "SimSun", Arial, sans-serif; font-size: 12px; line-height: 1.75; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 14px; margin: 22px 0 8px; border-bottom: 1px solid #a9bac8; padding-bottom: 4px; }
+.meta { color: #61788c; font-size: 11px; margin-bottom: 18px; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+th, td { border: 1px solid #bccbd6; padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: #eaf1f6; width: 170px; white-space: nowrap; }
+ol { padding-left: 22px; }
+li { margin-bottom: 8px; }
+.foot { margin-top: 26px; color: #7a8b99; font-size: 10px; border-top: 1px solid #c9d5df; padding-top: 8px; }
+</style></head><body>
+<h1>${escapeHtml(typeLabel)}</h1>
+<div class="meta">${escapeHtml(task.id)}　·　${escapeHtml(task.diseaseName)}　·　${escapeHtml(new Date().toLocaleString("zh-CN", { hour12: false }))}</div>
+<table>${rows.map(([label, value]) => `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value ?? "")}</td></tr>`).join("")}</table>
+<h2>传播路径</h2><ol>${path}</ol>
+<h2>审核记录</h2><p>${trail || "暂无审核记录"}</p>
+<p class="foot">本报告由前端原型从当前任务的实际字段生成；所有证据均应可回溯至上传的人员、病例、场所、轨迹、密接、检测与流调笔录。</p>
+</body></html>`;
+  }
+
+  function downloadReportBlob(filename, html, mime) {
+    const blob = new Blob(["\ufeff", html], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.style.display = "none";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  function exportReport(form) {
+    const task = currentTask();
+    if (!task) return;
+    const data = new FormData(form);
+    const reportType = String(data.get("reportType") || "CHAIN_REPORT");
+    const format = String(data.get("format") || "WORD");
+    const targetNo = String(data.get("targetNo") || task.candidateNo);
+    const html = reportHtml(task, reportType, targetNo);
+    const baseName = `report-${task.id}-${reportType}`;
+    try {
+      if (format === "PDF") {
+        const win = window.open("about:blank", "_blank");
+        if (!win) {
+          downloadReportBlob(`${baseName}-print.html`, html, "text/html;charset=utf-8");
+          state.reportFeedback = { ok: true, message: "浏览器拦截了打印窗口，已改为下载可打印的 HTML；用浏览器打开后打印为 PDF。" };
+          toast("已下载可打印报告");
+          render();
+          return;
+        }
+        win.document.open();
+        win.document.write(html);
+        win.document.close();
+        win.focus();
+        setTimeout(() => win.print(), 500);
+        state.reportFeedback = { ok: true, message: "已打开 PDF 打印窗口：选择“另存为 PDF”即可保存报告。" };
+        toast("已打开 PDF 打印窗口");
+      } else if (format === "EXCEL") {
+        downloadReportBlob(`${baseName}.xls`, html, "application/vnd.ms-excel;charset=utf-8");
+        state.reportFeedback = { ok: true, message: `已生成并下载 ${baseName}.xls（Excel 可直接打开）` };
+        toast("报告已导出为 Excel");
+      } else {
+        downloadReportBlob(`${baseName}.doc`, html, "application/msword;charset=utf-8");
+        state.reportFeedback = { ok: true, message: `已生成并下载 ${baseName}.doc（Word 可直接打开）` };
+        toast("报告已导出为 Word");
+      }
+      render();
+    } catch (error) {
+      state.reportFeedback = { ok: false, message: `报告生成失败：${error instanceof Error ? error.message : String(error)}` };
+      render();
+    }
   }
 
   function renderWorkspaceContent(task) {
@@ -1555,7 +1796,7 @@
           ${hasGlobalTaskView() ? `<div class="push-chain-line">推送链：${escapeHtml(pushChainText(task))}</div>` : ""}
         </div>
         <div class="workspace-actions">
-          ${canReview() ? '<button class="btn btn-small rerun-ai" type="button" data-rerun-ai title="初审 / 终审可对已推送的任务重新运行 AI 推理">重新 AI 推理</button>' : ""}
+          ${canReview() ? `<button class="btn btn-small rerun-ai" type="button" data-rerun-ai title="初审 / 终审可对已推送的任务重新运行 AI 推理"${state.aiRerunPending ? " disabled" : ""}>${state.aiRerunPending ? "真实模型推理中…" : "重新 AI 推理"}</button>` : ""}
           ${state.progressHidden ? `<button class="pane-split workspace-progress-restore" type="button" data-toggle-progress title="显示推理进度" aria-label="显示推理进度">${splitPaneIcon()}</button>` : ""}
         </div>
       </div>
@@ -1586,6 +1827,7 @@
     state.wsView = options.tab || "workspace";
     state.selectedFile = options.file || "result";
     state.progressHidden = false;
+    state.aiRerunPending = false;
     state.pushFeedback = null;
     state.inputFiles = (Array.isArray(task.files) && task.files.length ? task.files : DEFAULT_INPUT_FILES).map((file) => ({ ...file }));
     state.uploads = [];
@@ -1602,6 +1844,7 @@
     progressToken += 1;
     uploadToken += 1;
     progressRun = null;
+    state.aiRerunPending = false;
     state.taskId = null;
     const dialog = $("#workspaceDialog");
     if (dialog.open) dialog.close();
@@ -1683,14 +1926,18 @@
         <section class="manage-block">
           <h2>数据导入</h2>
           <p>上传数据文件，解析后生成导入批次。</p>
-          <div class="upload-box"><strong>选择或拖入数据文件</strong><span>支持 xlsx、csv、docx、pdf、txt</span></div>
+          <div class="upload-box" data-pick-import-file><strong>选择数据文件</strong><span>支持 xlsx、csv、docx、pdf、txt；点击此区域选择文件，表格文件需使用“模板下载”中的固定模板</span></div>
           <form class="manage-form" data-form="import-demo">
-            <label class="field"><span>来源机构</span><input value="CDC3301"></label>
-            <label class="field"><span>病种代码</span><select><option>INFLUENZA</option><option>NOROVIRUS</option><option>DENGUE</option><option>CHIKUNGUNYA</option></select></label>
-            <label class="field"><span>数据日期</span><input type="date" value="2026-12-28"></label>
-            <label class="field"><span>请求号</span><input value="REQ-20261228-004"></label>
+            <label class="field"><span>输入文件 file</span><input id="importFile" name="file" type="file" required accept=".xlsx,.csv,.docx,.pdf,.txt"></label>
+            <label class="field"><span>来源机构 sourceOrg</span><input name="sourceOrg" value="CDC3301"></label>
+            <label class="field"><span>病种代码 diseaseCode</span><select name="diseaseCode"><option value="INFLUENZA">INFLUENZA</option><option value="NOROVIRUS">NOROVIRUS</option><option value="DENGUE">DENGUE</option><option value="CHIKUNGUNYA">CHIKUNGUNYA</option></select></label>
+            <label class="field"><span>数据日期 dataDate</span><input name="dataDate" type="date" value="2026-12-28"></label>
+            <label class="field"><span>请求号 requestId</span><input name="requestId" value="REQ-20261228-004"></label>
             <div class="report-actions"><button class="btn btn-primary" type="submit">上传并解析</button></div>
           </form>
+          <div id="importFeedback" class="import-feedback ${state.importFeedback ? (state.importFeedback.ok ? "ok" : "error") : ""}">
+            ${state.importFeedback ? escapeHtml(state.importFeedback.message) : "选择文件后点击“上传并解析”，将真实提交到 Spring Boot /api/import/upload。"}
+          </div>
         </section>
       `);
     }
@@ -1830,20 +2077,106 @@
     toast(`推送成功：已推送给 ${leader.name}`);
   }
 
-  function handleRerunAI() {
+  function applyRealInference(task, candidate, payload) {
+    const oldSource = task.sourceCase;
+    const oldTarget = task.targetCase;
+    if (candidate.candidate_no) task.candidateNo = candidate.candidate_no;
+    if (candidate.source_case_no) task.sourceCase = candidate.source_case_no;
+    if (candidate.target_case_no) task.targetCase = candidate.target_case_no;
+    if (oldSource !== task.sourceCase) delete task.sourcePersonCode;
+    if (oldTarget !== task.targetCase) delete task.targetPersonCode;
+    if (candidate.relation_type) task.relationType = candidate.relation_type;
+    if (candidate.risk_level) {
+      task.riskLevel = candidate.risk_level;
+      task.riskLabel = { HIGH: "高风险", GENERAL: "一般风险", LOW: "低风险" }[candidate.risk_level] || candidate.risk_level;
+    }
+    if (candidate.exposure_start) task.exposureStart = String(candidate.exposure_start).slice(0, 16);
+    if (candidate.exposure_end) task.exposureEnd = String(candidate.exposure_end).slice(0, 16);
+    if (candidate.venue_code) task.venueCode = candidate.venue_code;
+    if (Array.isArray(candidate.evidence_refs)) task.evidence = candidate.evidence_refs;
+    if (Array.isArray(candidate.rule_hits)) task.ruleHits = candidate.rule_hits;
+    if (Array.isArray(candidate.counter_evidence)) task.counterEvidence = candidate.counter_evidence.join("\n");
+    else if (typeof candidate.counter_evidence === "string") task.counterEvidence = candidate.counter_evidence;
+    if (candidate.model_reason) task.modelReason = candidate.model_reason;
+    task.lastInference = {
+      model: payload.model || "deepseek-chat",
+      durationMs: payload.durationMs || 0,
+      at: nowLabel(),
+      mode: "real-llm",
+      status: "success",
+      candidateNo: task.candidateNo,
+    };
+  }
+
+  async function handleRerunAI() {
     const task = currentTask();
     if (!task || !canReview()) return;
+    if (state.aiRerunPending) {
+      toast("真实大模型正在返回，请稍候");
+      return;
+    }
+    state.aiRerunPending = true;
     state.progressHidden = false;
     state.wsView = "workspace";
+    progressToken += 1;
+    const token = progressToken;
+    progressRun = {
+      taskId: task.id,
+      stages: [
+        { ...PROGRESS_PHASES[0], status: "done" },
+        { ...PROGRESS_PHASES[1], status: "done" },
+        { ...PROGRESS_PHASES[2], status: "done" },
+        { ...PROGRESS_PHASES[3], status: "running" },
+      ],
+      llmEvents: [
+        { kind: "round", text: "已生成 agent-input-v0.2，提交真实 Agent 推理（非离线 mock）…" },
+        { kind: "tool", text: "调用工具 tool · agent.py → DeepSeek 大模型" },
+      ],
+      llmExpanded: true,
+      finished: false,
+      percent: 76,
+      realLlm: { model: "deepseek-chat" },
+    };
     renderWorkspaceDialog();
-    startProgress(task, false, () => {
-      if (state.taskId === task.id) {
-        task.versionNo = Number(task.versionNo || 1) + 1;
-        renderWorkspaceDialog();
-        toast(`AI 重新推理完成，候选链已更新为 version ${task.versionNo}，可继续人工复核`);
+    toast("已提交真实 Agent：正在等待大模型返回，可能需要几十秒");
+    try {
+      const response = await fetch(`${AGENT_API_BASE}/api/agent/rerun`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input: buildAgentInput(task) }),
+      });
+      const payload = await response.json().catch(() => ({ ok: false, error: "Agent 桥返回的不是 JSON" }));
+      if (token !== progressToken || state.taskId !== task.id) return;
+      if (!response.ok || !payload.ok) {
+        const detail = payload.detail ? `：${String(payload.detail).split(/\r?\n/).filter(Boolean).slice(-2).join(" ")}` : "";
+        throw new Error(`${payload.error || "真实 Agent 运行失败"}${detail}`);
       }
-    });
-    toast("已重新开始 AI 推理");
+      const candidate = payload.result?.candidate_links?.[0];
+      if (!candidate) throw new Error("Agent 运行成功，但没有返回 candidate_links");
+      applyRealInference(task, candidate, payload);
+      task.versionNo = Number(task.versionNo || 1) + 1;
+      progressRun.stages[3].status = "done";
+      progressRun.llmEvents.push({ kind: "result", text: `真实模型返回：${task.candidateNo} · ${task.riskLevel} · ${task.relationType}` });
+      progressRun.llmExpanded = false;
+      progressRun.percent = 94;
+      progressRun.stages.push({ ...PROGRESS_PHASES[4], status: task.status === "CONFIRMED" ? "done" : "running" });
+      progressRun.percent = task.status === "CONFIRMED" ? 100 : 97;
+      progressRun.finished = true;
+      progressRun.realLlm = { model: payload.model || "deepseek-chat", durationMs: payload.durationMs || 0 };
+      state.aiRerunPending = false;
+      renderWorkspaceDialog();
+      const seconds = ((payload.durationMs || 0) / 1000).toFixed(1);
+      toast(`真实大模型推理完成（${seconds} 秒），候选链已更新为 version ${task.versionNo}`);
+    } catch (error) {
+      if (token !== progressToken || state.taskId !== task.id) return;
+      state.aiRerunPending = false;
+      const message = error instanceof Error ? error.message : String(error);
+      progressRun.stages[3].status = "error";
+      progressRun.llmEvents.push({ kind: "result", text: `真实模型调用失败：${message}` });
+      task.lastInference = { at: nowLabel(), mode: "real-llm", status: "error", error: message };
+      renderWorkspaceDialog();
+      toast(`真实大模型推理失败：${message}`);
+    }
   }
 
   function createNewTask(title, diseaseCode, uploadedFiles = []) {
@@ -1921,7 +2254,7 @@
     });
   }
 
-  function showReviewDialog(task, stage, action, changedFields = []) {
+  function showReviewDialog(task, stage, action, changedFields = [], form = null) {
     const labels = {
       CONFIRM: "通过",
       MODIFY: "修改后通过",
@@ -1951,10 +2284,54 @@
       "确认",
       null,
       () => {
+        if (form) applyReviewFields(form, task, stage);
         applyReviewAction(task, stage, action, changedFields);
         return true;
       }
     );
+  }
+
+  function applyReviewFields(form, task, stage) {
+    const data = new FormData(form);
+    const text = (name) => String(data.get(name) ?? "").trim();
+    const lines = (name) => text(name).split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+    const setText = (field, source, target) => {
+      const value = text(source);
+      if (value) task[target] = value;
+    };
+    const setNumber = (field, source, target, min = 0, max = 100) => {
+      const value = Number(text(source));
+      if (Number.isFinite(value) && value >= min && value <= max) task[target] = value;
+    };
+
+    setText("source_case_no", "source_case_no", "sourceCase");
+    setText("source_person_code", "source_person_code", "sourcePersonCode");
+    setText("target_case_no", "target_case_no", "targetCase");
+    setText("target_person_code", "target_person_code", "targetPersonCode");
+    setText("relation_type", "relation_type", "relationType");
+    setText("venue_code", "venue_code", "venueCode");
+    setText("venue_name", "venue_name", "venueName");
+    setText("exposure_start", "exposure_start", "exposureStart");
+    setText("exposure_end", "exposure_end", "exposureEnd");
+
+    if (stage === "INITIAL") {
+      setText("risk_level", "risk_level", "riskLevel");
+      setNumber("risk_score", "risk_score", "score");
+      setNumber("model_confidence", "model_confidence", "modelConfidence");
+      setNumber("suggested_generation", "suggested_generation", "generation", 1, 99);
+      setText("contact_mode", "contact_mode", "contactMode");
+      setNumber("duration_minutes", "duration_minutes", "contactDurationMinutes", 0, 1440);
+      task.evidence = lines("evidence_refs");
+      task.ruleHits = lines("rule_hits");
+      task.measures = lines("measures");
+      task.counterEvidence = text("counter_evidence");
+      task.modelReason = text("model_reason");
+      task.pathSummary = text("path_summary");
+    } else {
+      setText("final_risk_level", "final_risk_level", "riskLevel");
+      setNumber("generation", "generation", "generation", 1, 99);
+      task.modelReason = text("evidence_summary");
+    }
   }
 
   function applyReviewAction(task, stage, action, changedFields = []) {
@@ -2031,6 +2408,7 @@
           "确认推送",
           null,
           () => {
+            applyReviewFields(form, task, stage);
             applyPush(task, leader);
             return true;
           }
@@ -2042,12 +2420,15 @@
     } else {
       return;
     }
-    showReviewDialog(task, stage, action, changed);
+    showReviewDialog(task, stage, action, changed, form);
   }
 
   function handlePushNext() {
     const task = currentTask();
     if (!task) return;
+    const form = $("#reviewForm");
+    const reviewStage = form?.dataset.stage || "INITIAL";
+    const changed = form ? changedReviewFields(form, reviewStage) : [];
     const selected = $('input[name="nextLeader"]:checked');
     if (!selected) {
       toast("请选择负责本任务的下一阶段负责人。");
@@ -2063,6 +2444,7 @@
       "确认推送",
       null,
       () => {
+        if (form) applyReviewFields(form, task, reviewStage);
         applyPush(task, leader);
         return true;
       }
@@ -2158,10 +2540,53 @@
     }
   }
 
+  async function submitImport(form) {
+    const fileInput = form.querySelector('input[type="file"]');
+    const file = fileInput?.files?.[0];
+    if (!file) {
+      state.importFeedback = { ok: false, message: "请先选择要导入的 xlsx / csv / docx / pdf / txt 文件" };
+      render();
+      return;
+    }
+    if (!state.token) {
+      state.importFeedback = { ok: false, message: "当前是静态预览未登录状态，请先通过登录页使用数据管理员账号登录后再上传" };
+      render();
+      return;
+    }
+    const payload = new FormData(form);
+    toast(`正在上传并解析 ${file.name}…`);
+    try {
+      const response = await fetch(`${API_BASE}/api/import/upload`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${state.token}` },
+        body: payload,
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || body.code !== 200 || !body.data) {
+        throw new Error(body.message || `上传失败（HTTP ${response.status}）`);
+      }
+      const data = body.data;
+      state.importFeedback = {
+        ok: Number(data.errorRows || 0) === 0,
+        message: `上传成功：${file.name} → 批次 ${data.batchNo}；总行数 ${data.totalRows}，成功 ${data.successRows}，错误 ${data.errorRows}`,
+      };
+      toast("导入文件上传成功");
+    } catch (error) {
+      state.importFeedback = { ok: false, message: `上传失败：${error instanceof Error ? error.message : String(error)}` };
+      toast("导入文件上传失败");
+    }
+    render();
+  }
+
   function bindEvents() {
     document.addEventListener("click", (event) => {
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
+      const pickImportFile = target.closest("[data-pick-import-file]");
+      if (pickImportFile) {
+        $("#importFile")?.click();
+        return;
+      }
       const loginAccount = target.closest("[data-login-account]");
       if (loginAccount) {
         const account = DEMO_ACCOUNTS.find((item) => item.role === loginAccount.dataset.loginAccount);
@@ -2246,7 +2671,11 @@
       const reviewAction = target.closest("[data-review-action]");
       if (reviewAction) {
         const task = currentTask();
-        if (task) showReviewDialog(task, reviewAction.dataset.stage, reviewAction.dataset.reviewAction);
+        if (task) {
+          const form = $("#reviewForm");
+          const stage = reviewAction.dataset.stage;
+          showReviewDialog(task, stage, reviewAction.dataset.reviewAction, form ? changedReviewFields(form, stage) : [], form);
+        }
         return;
       }
       const demo = target.closest("[data-demo-action]");
@@ -2271,6 +2700,14 @@
         void loginWithBackend(String(data.get("username") || "").trim(), String(data.get("password") || ""));
         return;
       }
+      if (type === "import-demo") {
+        void submitImport(form);
+        return;
+      }
+      if (type === "report-demo") {
+        exportReport(form);
+        return;
+      }
       if (type === "task-filter") {
         state.taskQuery = String(data.get("query") || "");
         state.taskStatus = String(data.get("status") || "all");
@@ -2289,6 +2726,10 @@
     });
 
     $("#filePicker").addEventListener("change", (event) => {
+      if (!canEditTaskFiles()) {
+        event.target.value = "";
+        return;
+      }
       const files = event.target.files;
       if (files && files.length) simulateUploads(files);
       event.target.value = "";

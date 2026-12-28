@@ -1,4 +1,4 @@
-# 前端样例 v4：任务弹窗 + 严格三栏工作区 + 完整传播链字段
+# 前端样例 v6：任务弹窗 + 完整传播链字段 + 真实重推理/导入导出
 
 这一版按 v3 反馈继续修正：退出按钮去边框、推理收起改图标、传播链预览改成完整内部字段与路径/建议，不再用简化关系图代替结果。
 
@@ -29,9 +29,24 @@
 - `?preview=reviewer&...` 是给静态截图用的**预览旁路**，不是正常入口。旧 `?role=` 不再自动登录，只会预填用户名。
 - **可以新建任务**：首页“新建分析任务”打开弹窗，填写任务名称、病种、选择输入文件；创建后任务进入任务列表，状态为待初审，并带自己的输入文件（样例数据在内存中，刷新恢复初始样例；真实持久化需要后端任务创建接口）。
 - **推送成功有反馈**：确认推送后，候选链状态变为待终审、接收人更新、pushChain 增加推送记录，页面出现绿色横幅“推送成功：已推送给 陈主任（专家/科室负责人）”并伴有 toast；同时给接收人生成站内消息。退出后用 `expert` 登录，顶部铃铛出现未读数字，消息中能看到“新任务待终审：…”及任务编号。
-- **初审/终审可重新 AI 推理**：任务弹窗顶部对可审核角色显示“重新 AI 推理”按钮；点击后清空旧进度，重新按 输入文件 → 解析文件 → 文件预处理 → 大模型推理 → 人工复核 流式走一遍，结束后候选链 `versionNo` 自增并提示“AI 重新推理完成，候选链已更新为 version N”。
+- **初审/终审可重新 AI 推理**：任务弹窗顶部对可审核角色显示“重新 AI 推理”按钮；现在它调用 `agent/reinfer_server.py`（8100）→ 子进程真实运行 `agent/agent.py` → DeepSeek 兼容接口，不再使用固定 5 秒的假动画。验证时代理调用耗时约 11.9 / 17.7 秒；返回后写回候选字段、`versionNo` 自增并提示真实模型和耗时。
 - **交互结果有反馈**：其他审核动作也有状态变化和成功提示（终审通过写正式链、打回退回、待补充等）；此前“请求未发送”的样例 toast 已从推送路径移除。
-- 这块是前端样例的状态模拟；真实环境仍需后端的推送、通知已读、任务创建、重新推理 API，详见第 5 节。
+- 登录、文件导入、重新推理和报告导出已接到真实本地服务；任务列表、推送、通知、任务创建仍主要是前端样例状态，真实环境仍需后端的推送、任务创建等 API，详见第 5 节。
+
+## 0.3 v6：全字段编辑、真实模型、导入导出
+
+- **初审不再只改打分等“无关紧要”的字段**：`source_case_no`、`source_person_code`、`target_case_no`、`target_person_code` 也都可以改，人可以改对，病例/人员编号也可以改对；同时可改 `relation_type`、`risk_level`、`suggested_generation`、`risk_score`、`model_confidence`、`exposure_start/end`、`venue_code/name`、`contact_mode`、`duration_minutes`、`evidence_refs`、`rule_hits`、`counter_evidence`、`model_reason`、`measures`、`path_summary`。
+- 只读只剩真正的系统标识/审计字段：`candidate_no`、`status`、`version_no`。七类原始证据表是原始输入证据，不在审核页直接改写；要通过补充/重新导入或重新推理修正。
+- **重新 AI 推理是真的**：新增 `agent/reinfer_server.py`，`POST /api/agent/rerun` 接收前端从当前字段生成的 `agent-input-v0.2`，真正启动 `agent.py`（不传 `--mock`），调用 DeepSeek。健康检查 `GET http://127.0.0.1:8100/api/health`。本机实测两次，耗时 17.7 秒和 11.9 秒，返回 `candidate_links=1`。
+  启动方式（在 `agent` 目录，先设置 `LLM_API_KEY`）：`python -X utf8 reinfer_server.py 8100`。
+- **修改字段真的生效**：提交前读取表单，写回任务字段；再次渲染候选预览、人员编号、场所、路径、评分和操作建议都会用修改后的值。已验证把 source/target case+person、venue、contact、path_summary、measures 改掉后，打回待补充并切回工作区，预览显示新值。
+- **数据导入有文件输入了**：数据管理页的“数据导入”表单增加 `input type=file name=file`，字段带 name，提交到真实 Spring Boot `POST /api/import/upload`，带登录 token；成功显示批次号、总行数、成功/错误行数。已用 `data_admin / Data@12345` 实际上传四类数据（13 行 13 成功 0 错误）；空模板或重复导入会显示后端错误信息。
+- **数据管理员和初审/终审人员可改左侧文件**：`canEditTaskFiles()` = `data:import` 或 `link:initial_review/link:final_approve`；这两个角色能看到上传按钮、拖拽区、hover 删除和进度条。没有权限的角色只读查看。注意这是前端样例文件；后端真实任务级文件接口仍缺（见第 5 节）。
+- **导出报告真的产出文件**：报告页提交后用当前任务字段生成 HTML 报告并实际下载：
+  - WORD：`report-<taskId>-<TYPE>.doc`，可用 Word 打开；
+  - EXCEL：`.xls`，可用 Excel 打开；
+  - PDF：打开可打印报告窗口，使用浏览器“另存为 PDF”；弹窗被阻止时下载可打印 HTML。
+  报告包含人员传播链、评分、路径、证据/规则/反证/模型理由、操作建议、人工补充路径和审核记录。
 
 ## 0.2 对传播链的理解 / 可修改边界
 
@@ -54,9 +69,9 @@
 
 **可修改 vs 只读（初审）**：
 
-- 可修改：`relation_type`、`risk_level`、`suggested_generation`、`risk_score`、`exposure_start`、`exposure_end`、`evidence_refs`、`counter_evidence`、`model_reason`；
-- 只读：`candidate_no`、`source_case_no`、`target_case_no`、`source_person_code`、`target_person_code`、`status`、`version_no`，以及七类原始证据表；
-- **终审**可修改：`relation_type`、`final_risk_level`、`generation`、`exposure_start`、`exposure_end`、`evidence_summary`。
+- 可修改：`source_case_no`、`source_person_code`、`target_case_no`、`target_person_code`、`relation_type`、`risk_level`、`suggested_generation`、`risk_score`、`model_confidence`、`exposure_start`、`exposure_end`、`venue_code`、`venue_name`、`contact_mode`、`duration_minutes`、`evidence_refs`、`rule_hits`、`counter_evidence`、`model_reason`、`measures`、`path_summary`；
+- 只读：`candidate_no`、`status`、`version_no`，以及七类原始证据表；
+- **终审**可修改：`source_case_no`、`source_person_code`、`target_case_no`、`target_person_code`、`relation_type`、`final_risk_level`、`generation`、`exposure_start`、`exposure_end`、`venue_code`、`venue_name`、`evidence_summary`。
 
 原始证据事实不由审核页直接改：如果原始文件有错，应补充/重新上传或重新导入；重新 AI 推理会按当前输入产生新的候选版本，不能绕过审核直接写正式链。审核页的所有输入框就是“可修改信息设定”的可视化，审核记录会保留字段修改、通过、打回、推送等结果。
 
@@ -81,7 +96,7 @@
    - 在传播路径下面增加**证据链明细（来自上传文件）**：直接列出与候选链关联的**人员信息、病例个案、场所台账、活动轨迹、密切接触记录、采样检测结果、流调笔录**七类原始字段表；`evidence_refs` 被引用行浅绿色高亮，证据引用按钮可点跳到对应文件；
    - 上方“初审/终审”页也显示同一份完整证据链明细，审核不是黑盒：审核人能看到传播路径和七类关联原始字段后，再修改候选字段、通过或打回；
    - 预览标题右侧有“进入初审修改审核 →”，可直接转到上方审核选项卡；上方审核页的字段同样可以修改后通过/打回。
-9. **初审人员也能在任务工作区工作**：所有被推送到任务的初审/终审人员都可打开三栏工作区、查看文件；样例中文件上传/删除对任务参与人开放。**注意：后端当前的上传接口要求 `data:import`，这个工作区上传行为需要后端补“任务级上传/删除”接口并允许任务参与人，否则会 403。**
+9. **初审人员也能在任务工作区工作**：所有被推送到任务的初审/终审人员都可打开三栏工作区、查看文件；**数据管理员和初审/终审角色**可直接在左侧上传、拖入和删除任务文件（其他角色只读）。**注意：后端当前的上传接口要求 `data:import`，这个工作区上传行为需要后端补“任务级上传/删除”接口并允许任务参与人，否则会 403。**
 10. **推送下一阶段人员**：初审页显示 `陈主任（呼吸道传染病/学校聚集性疫情）`、`李副主任（学校卫生/呼吸道传染病）` 等负责本任务领域的负责人；不负责本任务的其他领导不显示。点通过时会要求先选择负责人；也可以直接点“推送下一阶段”。
 11. **任务可见性**：普通研判/专家只看到 `assignedTo` 是当前角色的任务，没有推送给他的任务不显示；系统管理员、数据管理员看全部任务，可按日期起止筛选，并在任务表和任务工作区里看到每个任务的推送链。审计人员当前样例没有任务（只做审计日志）。
 12. **任务打开为弹窗**：点击任务打开一个占满页面的“任务工作区”窗口，不把顶部导航切到工作区页签。弹窗顶栏是**无边框的“← 退出”文字**（不是方框按钮，也不是“首页”）。退出后回到原来的首页或任务列表。
@@ -141,7 +156,7 @@
 - 初审的动作状态机仍保留后端的 `CONFIRM / MODIFY / REJECT / MERGE / NEED_MORE_INFO`：页面主按钮是“通过”和“打回”，“通过”会根据是否修改字段自动提交 `CONFIRM` 或 `MODIFY`，“打回”提交 `NEED_MORE_INFO`；驳回/合并在“其他处理”折叠中。
 - 终审主按钮是“通过”和“打回”：`APPROVE / RETURN`；驳回为 `REJECT`；初审通过时高风险链的初审人与终审人必须不同。
 - 任务数据范围：首页/任务列表只显示“推送给当前用户”的任务。系统管理员、数据管理员可见全部任务（可按 `dateFrom/dateTo` 筛选），并能看到每个任务的推送链。
-- 上传/删除文件：样例对所有任务参与人开放；**后端需要任务级上传/删除 API**（当前只有 `data:import` 全局上传），见第 5 节。
+- 上传/删除文件：`data:import`（数据管理员）和 `link:initial_review` / `link:final_approve`（初审/终审）可操作；系统管理员和审计人员只读。**后端需要任务级上传/删除 API**（当前只有 `data:import` 全局上传），见第 5 节。
 
 ### 3.2 明确没有出现的按钮
 
@@ -188,7 +203,7 @@
 | 任务级输入文件查询 | 左侧原始文件列表（当前用样例）：需要返回任务的文件清单、类型、大小、解析状态 |
 | 任务级文件上传 / 删除（初审、终审等任务参与人） | 工作区 upload/delete；当前只有 `data:import` 上传接口 |
 | 新建任务 API（任务名、病种、输入文件、批次，创建后分配初审） | 首页“新建分析任务”；当前只在浏览器内存样例任务中生效，刷新丢失 |
-| 初审/终审重新 AI 推理 API（生成新候选版本并保留审核记录） | 工作区“重新 AI 推理”按钮；当前样例只重播流程并递增 versionNo |
+| 初审/终审重新 AI 推理的 Spring Boot 权限/任务持久化 | 已新增独立本地桥 `agent/reinfer_server.py`（8100）真实调用 Agent/DeepSeek；但尚未收口到 Spring Boot 的用户授权、候选版本落库和审计，刷新会回退内存版本 |
 | 推送成功后的站内通知查询/已读 API | 页面上已模拟成功横幅、站内消息、未读数；刷新或真实多账号仍需后端持久化 |
 | 疑点列表 / 可派发用户列表 | 派发核查任务时选择 suspicionNo、assigneeId |
 | 用户列表 | 角色授权（userId 手输）、推送负责人选择需要用户/角色/负责领域数据 |
@@ -222,7 +237,7 @@ index.html?preview=reviewer&view=help
 - 默认落地页含登录表单；真实调用 8080 用 reviewer 登录后进入最近任务，点击退出后回到登录页；
 - 新建任务弹窗可创建任务并出现在任务列表（任务数增加，新任务行可见）；
 - 初审 push 后出现绿色成功横幅“已推送给 陈主任”，状态变为待终审；退出并用 expert 登录后通知铃铛未读数变为 2，首条为“新任务待终审…”；
-- 点击“重新 AI 推理”后进度重新流式：约 450ms 只有输入、解析阶段，约 6.5s 后五阶段齐全并提示 version 更新；
+- 点击“重新 AI 推理”会真实经过 8100 桥启动 `agent.py` 调 DeepSeek；两次本机实测分别 17.7 秒、11.9 秒，返回真实 `candidate_links` 并提示 version 更新；不是固定 5 秒动画；
 - `candidate_link.md` 预览包含 20 个结果字段标签，以及人员传播链、路径步骤、操作建议和“进入初审修改审核 →”入口；不再是关系图摘要；
 - 候选预览与初审页都渲染 7 个证据表（人员信息、病例个案、场所台账、活动轨迹、密切接触记录、采样检测结果、流调笔录）；task004 有 4 条 evidence_refs 引用行高亮；
 - AI 推理进度标题旁是方框竖线图标，不再出现 `×` 或“隐藏推理进度”文字按钮；点击图标后 `.workspace-grid.progress-hidden` 生效；
@@ -234,7 +249,7 @@ index.html?preview=reviewer&view=help
 - 主页面正文无 `link:initial_review`、`query:read`、`权限`、`数据范围` 等开发文案；没有角色切换条；
 - 模板下载中的链接指向 `templates/` 的真实文件，帮助页和模板页都可从顶栏访问。
 
-这是纯静态样例，没有调用真实 API、没有写数据库。
+前端任务列表/推送/通知仍是内存样例；但登录/退出、数据导入上传、Agent 重新推理、报告导出已真实调用本地服务或生成真实文件，局部写入了测试数据库。
 
 ## 7. 截图
 
@@ -253,3 +268,5 @@ index.html?preview=reviewer&view=help
 ![模板下载中心](screenshots/templates.png)
 
 ![使用帮助](screenshots/help.png)
+
+![数据管理员：数据导入带真实文件输入，支持上传并解析](screenshots/manage-data-admin.png)

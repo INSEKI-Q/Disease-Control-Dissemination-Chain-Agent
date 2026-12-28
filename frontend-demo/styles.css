@@ -1419,6 +1419,7 @@ svg {
   background: #fbfcfe;
   font-size: 11px;
   text-align: center;
+  cursor: pointer;
 }
 
 .upload-box strong {
@@ -2297,6 +2298,30 @@ body.logged-out .app-header {
   white-space: nowrap;
 }
 
+.progress-state small {
+  display: block;
+  margin-top: 2px;
+  color: #8b9aaa;
+  font-size: 9px;
+  font-weight: 400;
+}
+
+.path-summary {
+  margin: 8px 0 0;
+  padding: 7px 9px;
+  color: #4f6478;
+  background: #f4f8fb;
+  border-left: 2px solid #91b1c8;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.path-summary b {
+  margin-right: 4px;
+  color: #40586e;
+  font-weight: 600;
+}
+
 .new-task-form {
   display: flex;
   flex-direction: column;
@@ -2314,6 +2339,44 @@ body.logged-out .app-header {
   color: #82909e;
   font-size: 10px;
   line-height: 1.65;
+}
+
+.import-feedback,
+.report-feedback {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  color: #7a8999;
+  background: #f8fafc;
+  border: 1px solid #e0e8ef;
+  border-radius: 2px;
+  font-size: 10px;
+  line-height: 1.65;
+}
+
+.import-feedback.ok,
+.report-feedback.ok {
+  color: #24543c;
+  background: #edf7f0;
+  border-color: #b9dac6;
+}
+
+.import-feedback.error,
+.report-feedback.error {
+  color: #9d3939;
+  background: #fbeeee;
+  border-color: #e8c7c7;
+}
+
+.upload-box input[type="file"] {
+  max-width: 100%;
+  margin-top: 4px;
+  font-size: 10px;
+}
+
+.manage-form .field input[type="file"] {
+  max-width: 100%;
+  padding: 3px;
+  font-size: 10px;
 }
 
 .push-chain {
