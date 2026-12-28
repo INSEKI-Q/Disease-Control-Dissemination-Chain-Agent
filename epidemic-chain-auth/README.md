@@ -1,6 +1,6 @@
-# 流调传播链智能研判系统——模块1、2、3、12、16：认证权限、数据接入、人工复核与综合查询
+# 流调传播链智能研判系统——模块1、2、3、12—16：认证权限、数据接入、业务闭环与综合查询
 
-本工程已实现需求分析文档中的 **3.7.1 模块接口设定（1）用户认证与权限模块（2）用户与权限管理模块（3）数据接入与解析模块（12）人工复核与审批模块（16）综合查询模块**，不包含数据校验与预处理、Agent 等其他模块，前端未实现。报告已同步把 `query_case_data` 从模块5移到独立模块16，模块5只保留业务数据维护边界；模块5的维护接口本次未在代码中实现。
+本工程已实现需求分析文档中的 **3.7.1 模块接口设定（1）用户认证与权限模块（2）用户与权限管理模块（3）数据接入与解析模块（12）人工复核与审批模块（13）传播链图谱与报告模块（14）任务派发与通知模块（15）数据持久化与审计模块（16）综合查询模块**，不包含数据校验与预处理、Agent 等其他模块，前端未实现。报告已同步把 `query_case_data` 从模块5移到独立模块16，模块5只保留业务数据维护边界；模块5的维护接口本次未在代码中实现。
 
 ## 1. 对照文档实现范围
 
@@ -55,6 +55,16 @@
 | 权限、数据范围 | 现有 `PermissionChecker`（`link:initial_review` / `link:final_approve`）、`DataScopeService`；不信任前端权限 JSON |
 | 对应表 | `candidate_link`、`review_record`、`confirmed_link`；`audit_log` 追加审计 |
 | 自定义异常 | `ReviewException`（REVIEW-4001/4041/4091/5001）；未登录/无权限沿用 AuthException |
+
+模块13—15对照：
+
+| 文档模块 | 接口/实现 | 对应表 |
+|---|---|---|
+| 13 图谱与报告 | `POST /api/graph/chains/query`（alias `/api/graph/query`）；`POST /api/reports/export` | candidate_link、confirmed_link、report_record、review_record、venue、exposure_event |
+| 14 任务派发与通知 | `POST /api/tasks/dispatch`；`GET /api/notifications?page=&size=` | suspicion_item、verification_task、task_notification（实现补表） |
+| 15 持久化与审计 | `POST /api/audit/logs/query`；`POST /api/audit/logs` | audit_log、audit_event（幂等索引补表）、report_record、source_file |
+
+模块13—15的详细字段、权限、异常码、序列化约定见 [docs/模块13-15实现说明.md](docs/模块13-15实现说明.md)，本轮 curl 实测摘要见 [docs/模块13-15_curl验证记录.md](docs/模块13-15_curl验证记录.md)。
 
 ## 2. 技术栈
 
@@ -120,7 +130,7 @@ src/main/java/com/zhanghanwen/epidemicchain/
     ├── dto/CaseSearchRecord.java                 病例摘要 + sourceFiles + 两类链路
     ├── entity/                                   Person、CaseReport、CandidateLink、ConfirmedLink
     └── mapper/*.java                             MyBatis-Plus Mapper（只读使用）
-└── review/
+├── review/
     ├── controller/ReviewController.java          submit_review（POST JSON）
     ├── service/ReviewService.java                @Transactional 审核编排、权限/状态/字段/并发
     ├── service/InitialReviewHandler.java         初审处理器状态机
@@ -132,6 +142,32 @@ src/main/java/com/zhanghanwen/epidemicchain/
     ├── entity/ReviewRecord、Venue、ExposureEvent
     ├── mapper/*.java                             MyBatis-Plus Mapper
     └── dto/ReviewRequest.java、ReviewResponse.java
+├── graph/
+    ├── controller/ChainGraphController.java      query_chain_graph
+    ├── service/ChainGraphService.java            图谱节点/边、筛选、证据与审核记录联动
+    └── dto/ChainGraphQueryRequest.java、ChainGraphResponse.java
+├── report/
+    ├── controller/ReportController.java           export_report
+    ├── service/ReportService.java                 病例/批次/链/总览报告、数据范围、report_record
+    ├── service/ReportFileRenderer.java            WORD/PDF/EXCEL 真实文件生成（POI/PDFBox）
+    ├── service/ReportGenerationLock.java          REPORT-4091 生成中互斥
+    ├── entity/ReportRecord.java
+    ├── mapper/ReportRecordMapper.java
+    └── dto/ReportExportRequest.java、ReportExportResponse.java
+├── task/
+    ├── controller/TaskController.java             dispatch_verification_task
+    ├── controller/NotificationController.java     list_notifications
+    ├── service/TaskDispatchService.java           任务分配器
+    ├── service/NotificationService.java           通知处理器、超时提醒
+    ├── entity/SuspicionItem、VerificationTask、TaskNotification
+    ├── mapper/*.java
+    └── dto/*.java
+└── audit/
+    ├── controller/AuditController.java            query_audit_logs、append_audit_log
+    ├── service/AuditLogService.java               审计查询、追加、事件幂等
+    ├── entity/AuditEvent.java
+    ├── mapper/AuditEventMapper.java
+    └── dto/AuditLogQueryRequest、AuditLogRecord、AuditAppendRequest 等
 ```
 
 ## 4. 数据库
@@ -143,6 +179,8 @@ src/main/java/com/zhanghanwen/epidemicchain/
 - 模块3新增文档表4-3 `import_batch` 和表4-13 中 `source_file`，字段按文档表格；`source_file.sha256` 唯一索引用于重复导入判断。
 - 为实现模块16的只读查询，按文档表4-4、4-5、4-9、4-11 新增 `person`、`case_report`、`candidate_link`、`confirmed_link` 表；查询模块只读这些表，不修改任何业务数据或链路状态。
 - 模块12新增文档表4-10 `review_record`，并新增引用校验用的 `venue`、`exposure_event` 表；`review_record.result` 是扩展字段（SUCCESS/FAIL），用于记录失败审核尝试。`review_record.reviewer_id` 指向 `sys_user`。
+- 模块13新增 `report_record`（文档字段 + `target_no`、`format`）；模块14新增 `suspicion_item`、`verification_task`，并为 `list_notifications` 增加实现补表 `task_notification`；模块15新增 `audit_event` 幂等索引表（event_id/event_type/audit_id），不改已有 `audit_log` 字段。
+- 报告导出文件放在 `app.report.storage-root`（默认 `./data/reports`；测试为 `./target/test-reports`）。
 - `audit_log` 只追加，不提供更新或删除接口。
 - MySQL 连接默认值见 [application.yml](src/main/resources/application.yml)：`root / hanwen20060212`，可用 `MYSQL_USERNAME`、`MYSQL_PASSWORD` 环境变量覆盖。
 
@@ -494,6 +532,42 @@ Authorization: Bearer <登录返回的 token>
 
 失败码：参数/动作/字段 `400 REVIEW-4001`；候选不存在 `404 REVIEW-4041`；状态/版本冲突 `409 REVIEW-4091`；保存失败 `500 REVIEW-5001`；未登录 `401 AUTH-4012`；无阶段权限或数据范围外 `403 AUTH-4031`。失败审核尝试保留 `audit_log(result=FAIL)`，已读到候选时也保留 `review_record(result=FAIL)`。
 
+### 7.10 传播链图谱 query_chain_graph
+
+`POST /api/graph/chains/query`（别名 `/api/graph/query`），需要 `query:read`。请求字段全可空：`caseNo`、`generation`、`startTime`、`endTime`、`venueCode`、`riskLevel`。返回 `nodes[]`、`edges[]`：
+
+- 节点 id 为 `CASE:<caseNo>`；候选边 `edgeType=CANDIDATE,lineStyle=DASHED`，正式边 `edgeType=CONFIRMED,lineStyle=SOLID`（只取 confirmed_link ACTIVE）。
+- 候选边排除 `CONFIRMED/REJECTED/MERGED` 的候选链和两端不可见的边；候选边带 evidenceRefs、ruleHits、counterEvidence、modelReason、reviewRecords；正式边带 evidenceSummary。
+- `caseNo` 找该病例及其直接相连边；`generation` 候选用 suggestedGeneration、正式用 generation；时间按暴露窗口重叠；venueCode 走 venue 表；riskLevel 限定 HIGH/GENERAL/SUSPECTED_COINCIDENCE/UNKNOWN。
+- 数据范围与模块16一致；无结果、caseNo 不在范围 -> 200 空 nodes/edges 并记告警。参数错误 `GRAPH-4001`；查询失败 `GRAPH-5001`；无权限 AUTH-4031。
+
+### 7.11 报告导出 export_report
+
+`POST /api/reports/export`，需要 `query:read`。请求 `{"reportType":"CASE_REPORT","targetNo":"C2026001","format":"WORD"}`。
+
+- reportType：`CASE/CASE_REPORT`、`BATCH/BATCH_REPORT`、`CHAIN/CHAIN_REPORT`、`OVERVIEW/OVERVIEW_REPORT/SUMMARY/SUMMARY_REPORT`；format：WORD/PDF/EXCEL。
+- 返回 `Result{reportNo,filePath,status:"GENERATED"}`，真实写 docx/pdf/xlsx 到 `app.report.storage-root`；写 report_record、写 module=REPORT action=EXPORT_REPORT 审计。
+- 同一 reportType+targetNo+format 正在生成 -> 409 `REPORT-4091`；参数错误 `REPORT-4001`；目标不存在 `REPORT-4041`；数据范围不覆盖 `AUTH-4031`；失败 `REPORT-5001` 并清理半成品文件。
+- 报告内容分表展示病例、候选链、ACTIVE 正式链、复核记录、来源文件；正式报告的 `approved_by` 留空等待后续审批流程，本接口不伪造正式报告审批。
+
+### 7.12 任务派发与通知
+
+`POST /api/tasks/dispatch` 需要 `link:initial_review` 或 `link:final_approve`：
+
+```json
+{"suspicionNo":"SUS-001","content":"请核实...","assigneeId":4,"dueDate":"2099-01-01T12:00:00"}
+```
+
+成功返回 `{taskNo,status:"PENDING"}`；同 suspicion 重复派发 `TASK-4091`；疑点不存在 `TASK-4041`；参数/负责人无效 `TASK-4001`；失败 `TASK-5001`；数据范围外 `AUTH-4031`。派发同一事务写 verification_task、task_notification、audit_log，并把 suspicion_item.status 置 VERIFICATION_PENDING。
+
+`GET /api/notifications?page=1&size=20` 只要求已登录，固定查当前用户；返回 `items[]{id,title,content,read,createdAt}`、`total`。查询前会把当前用户到期未完成任务置 OVERDUE 并生成一次 `TASK_OVERDUE` 通知；非法 page/size `TASK-4001`，查询失败 `TASK-5002`。通知表 `task_notification` 是实现补表，当前无标记已读接口，read 初始 false。
+
+### 7.13 审计日志
+
+`POST /api/audit/logs/query`，需要 `audit:read`：请求 `userId/module/startTime/endTime/page/size`；返回 `records[]{id,userId,username,eventId,eventType,module,action,objectType,objectId,beforeJson,afterJson,result,createdAt}` 与 `total`。
+
+`POST /api/audit/logs`：追加当前登录用户的审计（`operatorId` 必须等于当前用户 id）；字段 `eventId(可空)/eventType/module/action/objectType/objectId/beforeJson/afterJson/operatorId/result`；返回 `{auditId}`。`eventId` 非空按 `audit_event.event_id` 幂等，重复提交返回已有 auditId。字段不完整/非法 `AUDIT-4002`，写入失败 `AUDIT-5002`；查询参数错误 `AUDIT-4001`，查询失败 `AUDIT-5001`；无权限 `AUTH-4031`。
+
 ## 8. 认证与权限处理
 
 1. `login` 先在 `AuthService` 校验密码格式，再交给 `AuthenticationManager`。
@@ -523,7 +597,7 @@ Authorization: Bearer <登录返回的 token>
 mvn test
 ```
 
-本机已执行通过 **39 个测试**，覆盖：
+本机已执行通过 **48 个测试**，覆盖：
 
 - 正确登录、登录响应字段
 - 密码格式错误、错误密码、未知用户
@@ -550,6 +624,10 @@ mvn test
 - 模块12：REVIEW-4001/4041/4091、服务端权限和数据范围、高风险初审/终审分离
 - 模块12：字段白名单、枚举/时间/引用校验、失败审核记录、乐观版本冲突
 - 模块12：终审通过后同事务写 confirmed_link、review_record、audit_log，重复确认被拒绝
+- 模块13：图谱节点/候选虚线与正式实线、caseNo/generation/时间/场所/风险筛选、数据范围、GRAPH-4001
+- 模块13：WORD/PDF/EXCEL 真实文件、report_record、导出审计、REPORT-4001/4041/4091
+- 模块14：疑点派发任务、重复任务、权限与数据范围、通知查询、超时提醒、TASK-4001/4041/4091
+- 模块15：审计追加幂等、eventId/eventType、module/userId/时间过滤、AUDIT-4001/4002、audit:read
 
 测试使用 `epidemic_chain_test` 数据库，不影响开发库 `epidemic_chain`。
 
@@ -574,6 +652,12 @@ mvn test
 17. 模块12为终审字段 `venue_code`/`exposure_event_no` 的引用校验新增只读 `venue`、`exposure_event` 表；`confirmed_link`/`candidate_link` 表结构未改。`review_record.result` 是实现补充字段，用于保留失败审核。`MODIFY` 视为初审修改后通过，进入 `INITIAL_APPROVED`；`MERGE` 需要 `modifiedFields.merge_target_candidate_no` 指向存在的其他候选。
 18. 审核失败记录使用 `REQUIRES_NEW` 保存；成功审核、候选状态、正式链和成功审计在同一 `@Transactional` 事务中。已登录但未读到候选的失败（如无阶段权限）只有 audit_log；读到候选后的失败还会写 review_record(result=FAIL)。
 19. 本轮只做模块12后端和 MockMvc 接口验证，没有新增前端页面；按“先静态线框图、后接口验证、再接前端”的顺序保留后续工作。
+20. 模块13的图谱节点采用病例节点（CASE:<caseNo>）；候选边只展示仍处于待审/初审通过/待补充/终审通过的候选链，候选链 CONFIRMED/REJECTED/MERGED 不重复显示；正式边只读取 confirmed_link 的 ACTIVE。
+21. `export_report` 支持 CASE/BATCH/CHAIN/OVERVIEW 四类；`report_record.approved_by` 留 null（没有文档定义的正式报告审批接口）；文件写入和 DB 记录失败时删除半成品并抛 REPORT-5001。生成中锁是单实例内存锁（课程单机范围），不是分布式锁。
+22. 模块14的通知落库表 `task_notification` 是实现补表，文档对应表只列了 suspicion_item、verification_task；超时提醒由 `list_notifications` 查询前惰性刷新（无独立调度器），read 初始 false 且本轮没有自增标记已读接口。
+23. 模块15新增 `audit_event` 幂等索引表（event_id/event_type/audit_id），未改已有 audit_log 字段；`append_audit_log` 只允许为当前登录用户追加（operatorId 必须等于 token 用户），按 eventId 幂等。
+24. 模块13—15的后端权限沿用现有权限码：图谱/报告 `query:read`，派发任务 `link:initial_review` 或 `link:final_approve`，审计查询 `audit:read`；通知仅要求登录且只查当前用户。未新增角色默认权限，避免破坏既有角色权限映射。
+25. 本轮没有改模块16的接口和实现；新增的 `CaseAccessService` 抽取/复用了模块16的数据范围规则供图谱、报告、任务共享，全量回归覆盖模块16的4个既有测试。
 
 ## 12. 验证样式
 

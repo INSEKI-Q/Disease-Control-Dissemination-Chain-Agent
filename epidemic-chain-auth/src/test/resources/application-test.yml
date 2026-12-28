@@ -13,6 +13,8 @@ spring:
 app:
   import:
     storage-root: ./target/test-imports
+  report:
+    storage-root: ./target/test-reports
 
 logging:
   level:

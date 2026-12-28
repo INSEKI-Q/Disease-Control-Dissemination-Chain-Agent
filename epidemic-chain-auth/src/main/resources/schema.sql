@@ -271,3 +271,101 @@ CREATE TABLE IF NOT EXISTS confirmed_link (
     CONSTRAINT fk_confirmed_link_expert_approved_by
         FOREIGN KEY (expert_approved_by) REFERENCES sys_user (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS suspicion_item (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    suspicion_no VARCHAR(64) NOT NULL,
+    task_id BIGINT NULL,
+    candidate_link_id BIGINT NOT NULL,
+    suspicion_type VARCHAR(32) NOT NULL,
+    severity VARCHAR(16) NOT NULL,
+    status VARCHAR(24) NOT NULL,
+    description VARCHAR(1000) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_suspicion_item_no (suspicion_no),
+    KEY idx_suspicion_item_candidate (candidate_link_id),
+    KEY idx_suspicion_item_status (status),
+    CONSTRAINT fk_suspicion_item_candidate
+        FOREIGN KEY (candidate_link_id) REFERENCES candidate_link (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS verification_task (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    task_no VARCHAR(64) NOT NULL,
+    suspicion_id BIGINT NOT NULL,
+    content VARCHAR(1000) NOT NULL,
+    priority VARCHAR(16) NOT NULL,
+    assignee_id BIGINT NOT NULL,
+    due_date DATETIME NOT NULL,
+    status VARCHAR(24) NOT NULL,
+    feedback VARCHAR(1000) NULL,
+    created_by BIGINT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_verification_task_no (task_no),
+    UNIQUE KEY uk_verification_task_suspicion (suspicion_id),
+    KEY idx_verification_task_assignee_status (assignee_id, status),
+    KEY idx_verification_task_due_date (due_date),
+    CONSTRAINT fk_verification_task_suspicion
+        FOREIGN KEY (suspicion_id) REFERENCES suspicion_item (id),
+    CONSTRAINT fk_verification_task_assignee
+        FOREIGN KEY (assignee_id) REFERENCES sys_user (id),
+    CONSTRAINT fk_verification_task_created_by
+        FOREIGN KEY (created_by) REFERENCES sys_user (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS task_notification (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    task_id BIGINT NULL,
+    notification_type VARCHAR(24) NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    content VARCHAR(1000) NOT NULL,
+    is_read TINYINT(1) NOT NULL DEFAULT 0,
+    dedupe_key VARCHAR(128) NULL,
+    read_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_task_notification_dedupe (dedupe_key),
+    KEY idx_task_notification_user_read (user_id, is_read, created_at),
+    CONSTRAINT fk_task_notification_user
+        FOREIGN KEY (user_id) REFERENCES sys_user (id),
+    CONSTRAINT fk_task_notification_task
+        FOREIGN KEY (task_id) REFERENCES verification_task (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS report_record (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    report_no VARCHAR(64) NOT NULL,
+    report_type VARCHAR(32) NOT NULL,
+    target_no VARCHAR(64) NULL,
+    format VARCHAR(16) NOT NULL,
+    file_path VARCHAR(500) NOT NULL,
+    generated_by BIGINT NOT NULL,
+    approved_by BIGINT NULL,
+    status VARCHAR(24) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_report_record_no (report_no),
+    KEY idx_report_record_target (report_type, target_no, format),
+    KEY idx_report_record_generated_by (generated_by),
+    CONSTRAINT fk_report_record_generated_by
+        FOREIGN KEY (generated_by) REFERENCES sys_user (id),
+    CONSTRAINT fk_report_record_approved_by
+        FOREIGN KEY (approved_by) REFERENCES sys_user (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS audit_event (
+    event_id VARCHAR(64) NOT NULL,
+    event_type VARCHAR(64) NOT NULL,
+    audit_id BIGINT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (event_id),
+    UNIQUE KEY uk_audit_event_audit_id (audit_id),
+    CONSTRAINT fk_audit_event_audit
+        FOREIGN KEY (audit_id) REFERENCES audit_log (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

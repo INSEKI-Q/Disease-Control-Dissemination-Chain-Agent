@@ -33,6 +33,8 @@ app:
     expiration-seconds: ${JWT_EXPIRATION_SECONDS:7200}
   import:
     storage-root: ${IMPORT_STORAGE_ROOT:./data/imports}
+  report:
+    storage-root: ${REPORT_STORAGE_ROOT:./data/reports}
 
 logging:
   level:

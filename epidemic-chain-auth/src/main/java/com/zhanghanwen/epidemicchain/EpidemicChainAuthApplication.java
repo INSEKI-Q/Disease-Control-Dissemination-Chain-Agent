@@ -2,6 +2,7 @@ package com.zhanghanwen.epidemicchain;
 
 import com.zhanghanwen.epidemicchain.config.JwtProperties;
 import com.zhanghanwen.epidemicchain.importing.config.ImportStorageProperties;
+import com.zhanghanwen.epidemicchain.report.config.ReportStorageProperties;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -16,9 +17,12 @@ import java.nio.file.Path;
         "com.zhanghanwen.epidemicchain.auth.mapper",
         "com.zhanghanwen.epidemicchain.importing.mapper",
         "com.zhanghanwen.epidemicchain.query.mapper",
-        "com.zhanghanwen.epidemicchain.review.mapper"
+        "com.zhanghanwen.epidemicchain.review.mapper",
+        "com.zhanghanwen.epidemicchain.report.mapper",
+        "com.zhanghanwen.epidemicchain.task.mapper",
+        "com.zhanghanwen.epidemicchain.audit.mapper"
 })
-@EnableConfigurationProperties({JwtProperties.class, ImportStorageProperties.class})
+@EnableConfigurationProperties({JwtProperties.class, ImportStorageProperties.class, ReportStorageProperties.class})
 public class EpidemicChainAuthApplication {
 
     public static void main(String[] args) {
