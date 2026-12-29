@@ -3679,6 +3679,21 @@ body.logged-out .app-header {
   .collaboration-composer { grid-template-columns: 1fr; }
 }
 
+/* Workspace tab: let the whole dialog body scroll instead of trapping the
+   three panes in a fixed-height viewport. */
+.workspace-viewport { overflow-x: auto; }
+.workspace-grid {
+  height: auto;
+  min-height: calc(100vh - 214px);
+  align-items: stretch;
+}
+.workspace-pane { min-height: 0; }
+.file-tree,
+.preview-body,
+.progress-body { overflow: visible; }
+
+.home-task-filter { margin-bottom: 14px; }
+
 .push-chain {
   color: #63758a;
   font-size: 10px;

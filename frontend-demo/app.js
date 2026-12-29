@@ -730,12 +730,18 @@
     low: { label: "提示", order: 1 },
   };
 
+  function alertVisibleTasks() {
+    const tasks = visibleTasks();
+    if (hasGlobalTaskView()) return tasks;
+    return tasks.filter((task) => task.assignedTo === state.role);
+  }
+
   function buildAlerts() {
     const alerts = [];
     const closed = new Set(["CONFIRMED", "REJECTED", "MERGED"]);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    visibleTasks().forEach((task) => {
+    alertVisibleTasks().forEach((task) => {
       if (task.taskCompleted) return;
       const status = STATUS_META[task.status]?.label || task.status;
       const evidence = Array.isArray(task.evidence) ? task.evidence : [];
@@ -791,10 +797,10 @@
         <strong>${counts[code]}</strong><span>${label}</span>
       </button>`;
     return `
-      <div class="page-heading">
+      <div class="page-heading" data-alert-scope="${hasGlobalTaskView() ? "global" : "mine"}">
         <div>
           <h1>预警中心</h1>
-          <p>根据当前可见任务的风险等级、审核状态、证据完整度和办理时长自动派生预警。</p>
+          <p>根据当前可见任务的风险等级、审核状态、证据完整度和办理时长自动派生预警。数据范围：<b>${hasGlobalTaskView() ? "全部任务（系统管理员 / 数据管理员）" : `仅推送给 ${escapeHtml(currentRole().name)} 的任务`}</b></p>
         </div>
         <div class="page-heading-actions"><button class="btn" type="button" data-nav="tasks">查看全部任务</button></div>
       </div>
@@ -1167,7 +1173,7 @@
     return [
       { id: "home", label: "首页", visible: true },
       { id: "tasks", label: "任务", visible: hasPerm("query:read") },
-      { id: "alerts", label: "预警", visible: hasPerm("query:read") },
+      { id: "alerts", label: "预警", visible: hasPerm("query:read") && (hasGlobalTaskView() || visibleTasks().some((task) => task.assignedTo === state.role)) },
       { id: "query", label: "综合查询", visible: hasPerm("query:read") },
       { id: "templates", label: "模板下载", visible: true },
       { id: "manage", label: manageLabel(), visible: canManage() },
@@ -1178,7 +1184,7 @@
   function navigate(page) {
     if (!topNavItems().some((item) => item.id === page && item.visible)) return;
     state.page = page;
-    if (page !== "tasks") {
+    if (!["tasks", "home"].includes(page)) {
       state.taskQuery = "";
       state.taskStatus = "all";
     }
@@ -1252,6 +1258,9 @@
 
   function renderHome() {
     const tasks = visibleTasks();
+    const filtered = filteredTasks();
+    const activeFilters = Boolean(state.taskQuery.trim() || state.taskStatus !== "all"
+      || (hasGlobalTaskView() && (state.taskDateFrom || state.taskDateTo)));
     const todos = todoTasks();
     const shortcuts = [{ nav: "tasks", label: "全部任务", meta: String(tasks.length) }];
     if (hasPerm("query:read")) shortcuts.push({ nav: "query", label: "综合查询", meta: "" });
@@ -1272,10 +1281,29 @@
           <button class="btn btn-primary" type="button" data-demo-action="new-task">新建分析任务</button>
         </div>
       </div>
+      <form class="filter-bar home-task-filter" data-form="task-filter">
+        <label class="field grow">
+          <span>搜索任务</span>
+          <input name="query" type="search" placeholder="任务编号、标题、病种或候选链" value="${escapeHtml(state.taskQuery)}">
+        </label>
+        <label class="field">
+          <span>状态</span>
+          <select name="status">
+            <option value="all"${state.taskStatus === "all" ? " selected" : ""}>全部</option>
+            ${Object.entries(STATUS_META).map(([code, meta]) => `<option value="${code}"${state.taskStatus === code ? " selected" : ""}>${escapeHtml(meta.label)}</option>`).join("")}
+          </select>
+        </label>
+        ${hasGlobalTaskView() ? `
+          <label class="field"><span>开始日期</span><input name="dateFrom" type="date" value="${escapeHtml(state.taskDateFrom)}"></label>
+          <label class="field"><span>结束日期</span><input name="dateTo" type="date" value="${escapeHtml(state.taskDateTo)}"></label>
+        ` : ""}
+        <button class="btn btn-primary" type="submit">筛选</button>
+        <button class="btn" type="button" data-reset-task-filter>重置</button>
+      </form>
       <div class="home-layout">
         <section class="section">
-          <div class="section-header"><h2>最近任务</h2><span>按更新时间排序</span></div>
-          ${taskTable(tasks.slice(0, 4))}
+          <div class="section-header"><h2>${activeFilters ? "筛选结果" : "最近任务"}</h2><span>${activeFilters ? `命中 ${filtered.length} 条，显示前 ${Math.min(4, filtered.length)} 条` : "按更新时间排序"}</span></div>
+          ${taskTable(filtered.slice(0, 4))}
         </section>
         <aside class="home-side">
           <section class="side-block">
@@ -1336,6 +1364,7 @@
           <label class="field"><span>结束日期</span><input name="dateTo" type="date" value="${escapeHtml(state.taskDateTo)}"></label>
         ` : ""}
         <button class="btn btn-primary" type="submit">筛选</button>
+        <button class="btn" type="button" data-reset-task-filter>重置</button>
       </form>
       <section class="section">
         <div class="section-header"><h2>${tasks.length} 个任务</h2><span>点击任务标题打开工作区弹窗</span></div>
@@ -3726,6 +3755,15 @@ li { margin-bottom: 8px; }
       const alertFilterButton = target.closest("[data-alert-filter]");
       if (alertFilterButton) {
         state.alertFilter = alertFilterButton.dataset.alertFilter;
+        withViewTransition(render);
+        return;
+      }
+      const resetTaskFilter = target.closest("[data-reset-task-filter]");
+      if (resetTaskFilter) {
+        state.taskQuery = "";
+        state.taskStatus = "all";
+        state.taskDateFrom = "";
+        state.taskDateTo = "";
         withViewTransition(render);
         return;
       }
