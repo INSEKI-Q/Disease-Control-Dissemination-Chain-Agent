@@ -1054,6 +1054,115 @@
       </div>`;
   }
 
+  const CONTACT_FOLLOW_UP_STATUSES = ["待判定", "待采样", "采样中", "健康监测", "已解除", "失访"];
+  const SAMPLE_FLOW_STATUSES = ["已采样", "已送检", "实验室接收", "检测中", "已出结果", "已复核"];
+
+  function ensureContactFollowUps(task) {
+    const saved = new Map((Array.isArray(task.contactFollowUps) ? task.contactFollowUps : []).map((item) => [item.contactNo, item]));
+    return evidenceFrames(task).contacts.rows.map(([contactNo, caseNo, personCode, relation, exposureStart, exposureEnd, venueCode, contactMode, durationMinutes, maskStatus]) => {
+      const old = saved.get(contactNo) || {};
+      return {
+        contactNo, caseNo, personCode, relation, exposureStart, exposureEnd, venueCode,
+        contactMode, durationMinutes, maskStatus,
+        status: old.status || "待判定",
+        nextFollowUpAt: old.nextFollowUpAt || "",
+        notes: old.notes || "",
+        lastFollowUpAt: old.lastFollowUpAt || "",
+        updatedBy: old.updatedBy || "",
+      };
+    });
+  }
+
+  function ensureSampleTracking(task) {
+    const saved = new Map((Array.isArray(task.sampleTracking) ? task.sampleTracking : []).map((item) => [item.sampleNo, item]));
+    return evidenceFrames(task).labs.rows.map(([sampleNo, personCode, venueCode, sampleType, sampleTime, result, ctValue]) => {
+      const old = saved.get(sampleNo) || {};
+      return {
+        sampleNo, personCode, venueCode, sampleType, sampleTime, result, ctValue,
+        status: old.status || (result ? "已出结果" : "检测中"),
+        updatedAt: old.updatedAt || "",
+        updatedBy: old.updatedBy || "",
+      };
+    });
+  }
+
+  function canUpdateDisposition() {
+    return canReview() || hasPerm("data:import") || hasGlobalTaskView();
+  }
+
+  function dispositionOptionList(options, selected) {
+    return options.map((option) => `<option value="${escapeHtml(option)}"${option === selected ? " selected" : ""}>${escapeHtml(option)}</option>`).join("");
+  }
+
+  function renderDispositionPanel(task) {
+    const contacts = ensureContactFollowUps(task);
+    const samples = ensureSampleTracking(task);
+    const logs = Array.isArray(task.collaborationLogs) ? task.collaborationLogs : [];
+    const editable = canUpdateDisposition();
+    const activeContacts = contacts.filter((item) => !["已解除", "失访"].includes(item.status)).length;
+    const monitoring = contacts.filter((item) => item.status === "健康监测").length;
+    const released = contacts.filter((item) => item.status === "已解除").length;
+    const resultReady = samples.filter((item) => ["已出结果", "已复核"].includes(item.status)).length;
+    const sampleReviewed = samples.filter((item) => item.status === "已复核").length;
+    return `
+      <div class="subpage disposition-page">
+        <div class="subpage-heading disposition-heading">
+          <div>
+            <h2>流调处置闭环</h2>
+            <p>密接随访、采样检测流转和跨机构协同记录；更新会写入当前任务 JSON，其他登录账号刷新后可见。</p>
+          </div>
+          <span class="disposition-kind">${editable ? "可更新处置" : "只读"}</span>
+        </div>
+        <div class="disposition-kpis">
+          <div><span>密接总数</span><strong>${contacts.length}</strong></div>
+          <div><span>未解除</span><strong>${activeContacts}</strong></div>
+          <div><span>健康监测中</span><strong>${monitoring}</strong></div>
+          <div><span>已解除</span><strong>${released}</strong></div>
+          <div><span>样本总数</span><strong>${samples.length}</strong></div>
+          <div><span>已出结果 / 已复核</span><strong>${resultReady} / ${sampleReviewed}</strong></div>
+        </div>
+        <section class="disposition-section">
+          <div class="disposition-section-head"><h3>密接人员随访</h3><span>状态流转：待判定 → 待采样 → 采样中 → 健康监测 → 已解除</span></div>
+          ${contacts.length ? `<div class="contact-follow-list">${contacts.map((item) => `
+            <article class="contact-follow-row" data-contact-row="${escapeHtml(item.contactNo)}">
+              <div class="disposition-person">
+                <strong>${escapeHtml(item.personCode)}</strong>
+                <code>${escapeHtml(item.contactNo)}</code>
+                <small>${escapeHtml(item.relation)} · ${escapeHtml(item.contactMode)} · ${escapeHtml(item.durationMinutes)} 分钟 · 口罩 ${escapeHtml(item.maskStatus)}</small>
+                <small>${escapeHtml(item.exposureStart)} → ${escapeHtml(item.exposureEnd)} · 场所 ${escapeHtml(item.venueCode)}</small>
+              </div>
+              <label class="disposition-field"><span>随访状态</span><select data-contact-status ${editable ? "" : "disabled"}>${dispositionOptionList(CONTACT_FOLLOW_UP_STATUSES, item.status)}</select></label>
+              <label class="disposition-field"><span>下次随访</span><input type="date" data-contact-next value="${escapeHtml(item.nextFollowUpAt)}" ${editable ? "" : "disabled"}></label>
+              <label class="disposition-field disposition-notes"><span>随访备注</span><input type="text" data-contact-notes placeholder="采样结果、健康状况、失访原因等" value="${escapeHtml(item.notes)}" ${editable ? "" : "disabled"}></label>
+              ${editable ? `<button class="btn btn-small" type="button" data-save-contact>保存随访</button>` : ""}
+              <small class="disposition-updated">${item.lastFollowUpAt ? `上次更新：${escapeHtml(item.lastFollowUpAt)} · ${escapeHtml(item.updatedBy)}` : "尚未更新随访状态"}</small>
+            </article>`).join("")}</div>` : '<div class="empty-line" style="padding:14px 0;">当前任务没有密接人员记录。</div>'}
+        </section>
+        <section class="disposition-section">
+          <div class="disposition-section-head"><h3>实验室样本流程</h3><span>已采样 → 已送检 → 实验室接收 → 检测中 → 已出结果 → 已复核</span></div>
+          ${samples.length ? `<div class="sample-tracking-list">${samples.map((item) => `
+            <article class="sample-tracking-row" data-sample-row="${escapeHtml(item.sampleNo)}">
+              <div class="disposition-person">
+                <strong>${escapeHtml(item.sampleNo)}</strong>
+                <code>${escapeHtml(item.personCode)}</code>
+                <small>${escapeHtml(item.sampleType)} · 采样 ${escapeHtml(item.sampleTime)}</small>
+                <small>${escapeHtml(item.result)} · Ct ${escapeHtml(String(item.ctValue ?? "—"))} · ${escapeHtml(item.venueCode)}</small>
+              </div>
+              <label class="disposition-field"><span>检测流转</span><select data-sample-status ${editable ? "" : "disabled"}>${dispositionOptionList(SAMPLE_FLOW_STATUSES, item.status)}</select></label>
+              ${editable ? `<button class="btn btn-small" type="button" data-save-sample>保存样本状态</button>` : ""}
+              <small class="disposition-updated">${item.updatedAt ? `上次更新：${escapeHtml(item.updatedAt)} · ${escapeHtml(item.updatedBy)}` : "尚未更新样本流转状态"}</small>
+            </article>`).join("")}</div>` : '<div class="empty-line" style="padding:14px 0;">当前任务没有采样检测记录。</div>'}
+        </section>
+        <section class="disposition-section collaboration-section">
+          <div class="disposition-section-head"><h3>多机构协作记录</h3><span>${logs.length} 条 · 任务内留痕</span></div>
+          ${editable ? `<div class="collaboration-composer"><input type="text" data-collab-org placeholder="机构 / 部门，例如：区疾控中心、社区随访组" aria-label="协作机构"><textarea data-collab-text placeholder="协作请求、核查结果或反馈意见" aria-label="协作内容"></textarea><button class="btn btn-small" type="button" data-add-collaboration>添加协作记录</button></div>` : ""}
+          <div class="collaboration-log-list">${logs.length ? logs.slice().reverse().map((item) => `
+            <article class="collaboration-log"><div><strong>${escapeHtml(item.org)}</strong><span>${escapeHtml(item.author || item.role || "")}</span><time>${escapeHtml(item.at || "")}</time></div><p>${escapeHtml(item.text || "")}</p></article>`).join("") : '<div class="empty-line" style="padding:12px 0;">还没有跨机构协作记录。添加后会随任务 JSON 保存。</div>'}</div>
+        </section>
+        <p class="disposition-note">处置记录是业务协同留痕。预警和评分仍为规则/AI 辅助结果，进入正式结论前必须由有权限的人员审核。</p>
+      </div>`;
+  }
+
   function topNavItems() {
     return [
       { id: "home", label: "首页", visible: true },
@@ -2652,6 +2761,7 @@ li { margin-bottom: 8px; }
         <button class="workspace-tab ${state.wsView === "graph" ? "active" : ""}" type="button" data-ws-view="graph">传播链全图</button>
         <button class="workspace-tab ${state.wsView === "map" ? "active" : ""}" type="button" data-ws-view="map">行动路径</button>
         <button class="workspace-tab ${state.wsView === "dashboard" ? "active" : ""}" type="button" data-ws-view="dashboard">疫情大屏</button>
+        <button class="workspace-tab ${state.wsView === "disposition" ? "active" : ""}" type="button" data-ws-view="disposition">流调处置</button>
         <button class="workspace-tab ${state.wsView === "report" ? "active" : ""}" type="button" data-ws-view="report">报告</button>
       </nav>
       <div class="workspace-body">
@@ -2660,6 +2770,7 @@ li { margin-bottom: 8px; }
         ${state.wsView === "graph" ? renderChainGraphPanel(task) : ""}
         ${state.wsView === "map" ? renderRouteMapPanel(task) : ""}
         ${state.wsView === "dashboard" ? renderEpidemicDashboard(task) : ""}
+        ${state.wsView === "disposition" ? renderDispositionPanel(task) : ""}
         ${state.wsView === "report" ? renderReportPanel(task) : ""}
       </div>
     `;
@@ -3624,6 +3735,70 @@ li { margin-bottom: 8px; }
         withViewTransition(renderWorkspaceDialog);
         return;
       }
+      const saveContactButton = target.closest("[data-save-contact]");
+      if (saveContactButton) {
+        const task = currentTask();
+        const row = saveContactButton.closest("[data-contact-row]");
+        if (!task || !row || !canUpdateDisposition()) {
+          toast("当前角色不能更新密接随访状态");
+          return;
+        }
+        const contacts = ensureContactFollowUps(task);
+        const contact = contacts.find((item) => item.contactNo === row.dataset.contactRow);
+        if (!contact) return;
+        contact.status = row.querySelector("[data-contact-status]")?.value || contact.status;
+        contact.nextFollowUpAt = row.querySelector("[data-contact-next]")?.value || "";
+        contact.notes = row.querySelector("[data-contact-notes]")?.value.trim() || "";
+        contact.lastFollowUpAt = nowLabel();
+        contact.updatedBy = currentRole().name;
+        task.contactFollowUps = contacts;
+        void persistTask(task);
+        renderWorkspaceDialog();
+        toast("密接随访状态已保存");
+        return;
+      }
+      const saveSampleButton = target.closest("[data-save-sample]");
+      if (saveSampleButton) {
+        const task = currentTask();
+        const row = saveSampleButton.closest("[data-sample-row]");
+        if (!task || !row || !canUpdateDisposition()) {
+          toast("当前角色不能更新样本检测状态");
+          return;
+        }
+        const samples = ensureSampleTracking(task);
+        const sample = samples.find((item) => item.sampleNo === row.dataset.sampleRow);
+        if (!sample) return;
+        sample.status = row.querySelector("[data-sample-status]")?.value || sample.status;
+        sample.updatedAt = nowLabel();
+        sample.updatedBy = currentRole().name;
+        task.sampleTracking = samples;
+        void persistTask(task);
+        renderWorkspaceDialog();
+        toast("样本检测状态已保存");
+        return;
+      }
+      const addCollaborationButton = target.closest("[data-add-collaboration]");
+      if (addCollaborationButton) {
+        const task = currentTask();
+        const composer = addCollaborationButton.closest(".collaboration-composer");
+        const org = composer?.querySelector("[data-collab-org]")?.value.trim() || "";
+        const text = composer?.querySelector("[data-collab-text]")?.value.trim() || "";
+        if (!task || !canUpdateDisposition()) {
+          toast("当前角色不能添加协作记录");
+          return;
+        }
+        if (!org || !text) {
+          toast("请填写协作机构和协作内容");
+          return;
+        }
+        task.collaborationLogs = [...(Array.isArray(task.collaborationLogs) ? task.collaborationLogs : []), {
+          at: nowLabel(), org, author: currentRole().name, role: state.role, text,
+        }];
+        void persistTask(task);
+        renderWorkspaceDialog();
+        toast("协作记录已保存");
+        return;
+      }
       const completeTaskButton = target.closest("[data-toggle-task-complete]");
       if (completeTaskButton) {
         toggleTaskCompletion(completeTaskButton.dataset.toggleTaskComplete || state.taskId);
@@ -3843,7 +4018,7 @@ li { margin-bottom: 8px; }
         const file = params.get("file");
         const instant = params.get("progress") === "done";
         openTask(requestedTask, {
-          tab: ["workspace", "review", "graph", "map", "dashboard", "report"].includes(tab) ? tab : "workspace",
+          tab: ["workspace", "review", "graph", "map", "dashboard", "disposition", "report"].includes(tab) ? tab : "workspace",
           file: file || "result",
           instant,
         });
