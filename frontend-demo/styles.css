@@ -3679,19 +3679,6 @@ body.logged-out .app-header {
   .collaboration-composer { grid-template-columns: 1fr; }
 }
 
-/* Workspace tab: let the whole dialog body scroll instead of trapping the
-   three panes in a fixed-height viewport. */
-.workspace-viewport { overflow-x: auto; }
-.workspace-grid {
-  height: auto;
-  min-height: calc(100vh - 214px);
-  align-items: stretch;
-}
-.workspace-pane { min-height: 0; }
-.file-tree,
-.preview-body,
-.progress-body { overflow: visible; }
-
 .home-task-filter { margin-bottom: 14px; }
 
 .route-view-toolbar {
@@ -3760,6 +3747,60 @@ body.logged-out .app-header {
 
 .route-heat-caption b { font-weight: 600; }
 .route-heat-caption em { color: #9b6a20; font-style: normal; font-weight: 600; }
+
+.route-mode-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 10px;
+  margin: 0 0 10px;
+  padding: 6px 8px;
+  background: #f8fbfd;
+  border: 1px solid #e0e8ef;
+  border-radius: 2px;
+}
+
+.route-mode-label { color: #708497; font-size: 10px; }
+.route-mode-buttons { display: flex; flex-wrap: wrap; gap: 5px; }
+
+.route-mode-button {
+  padding: 4px 10px;
+  color: #566f83;
+  background: #fff;
+  border: 1px solid #cedde8;
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.route-mode-button:hover { border-color: #8eafc5; background: #f3f9fc; }
+.route-mode-button.active { color: #244f6b; border-color: #5f91ae; background: #e9f5fc; font-weight: 600; }
+
+.route-plan-summary {
+  flex: 1 1 220px;
+  min-width: 160px;
+  color: #5f7a8f;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.route-plan-summary[data-route-status="ok"] { color: #2f6d50; }
+.route-plan-summary[data-route-status="partial"] { color: #99641e; }
+.route-plan-summary[data-route-status="line"] { color: #6e8192; }
+
+.route-playback-button {
+  padding: 4px 10px;
+  color: #2a607d;
+  background: #eef8fc;
+  border: 1px solid #9ec3d6;
+  border-radius: 2px;
+  cursor: pointer;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.route-playback-button:hover { background: #e2f3fa; border-color: #6da2bd; }
+.route-playback-button:disabled { color: #9aabb8; background: #f4f7f9; border-color: #dbe4eb; cursor: not-allowed; }
 
 .push-chain {
   color: #63758a;

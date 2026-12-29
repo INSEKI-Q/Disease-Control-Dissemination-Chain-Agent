@@ -372,6 +372,7 @@
     mapPerson: "source",
     map3D: false,
     mapHeat: false,
+    mapRouteMode: "walking",
     mapTimeFrom: "",
     mapTimeTo: "",
     alertFilter: "all",
@@ -386,6 +387,8 @@
   const taskSaveQueue = new Map();
   let routeMapInstance = null;
   let routeMapHeatmap = null;
+  let routePlaybackTimer = null;
+  const routePlanCache = new Map();
   let routeMapGeneration = 0;
   let routeMapMarkers = [];
   let routeMapInfoWindow = null;
@@ -2570,6 +2573,140 @@ li { margin-bottom: 8px; }
     return [...buckets.values()].map((bucket) => ({ ...bucket, people: [...bucket.people], names: [...bucket.names] }));
   }
 
+  const ROUTE_PLAN_MODES = {
+    walking: { label: "步行", service: "Walking" },
+    driving: { label: "驾车", service: "Driving" },
+    line: { label: "直线示意", service: "" },
+  };
+
+  function buildRouteLegs(shown) {
+    const legs = [];
+    ["source", "target"].forEach((personKey) => {
+      const stops = shown
+        .filter((stop) => stop.person === personKey)
+        .sort((a, b) => `${a.date}T${a.start}`.localeCompare(`${b.date}T${b.start}`));
+      for (let index = 0; index < stops.length - 1; index += 1) {
+        legs.push({ person: personKey, from: stops[index], to: stops[index + 1] });
+      }
+    });
+    return legs;
+  }
+
+  function formatRouteDistance(meters) {
+    return meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${Math.round(meters)} m`;
+  }
+
+  function formatRouteMinutes(seconds) {
+    const minutes = Math.max(1, Math.round(seconds / 60));
+    return `${minutes} 分钟`;
+  }
+
+  function clearRoutePlayback() {
+    if (routePlaybackTimer) {
+      clearInterval(routePlaybackTimer);
+      routePlaybackTimer = null;
+    }
+  }
+
+  function toggleRoutePlayback(button) {
+    if (routePlaybackTimer) {
+      clearRoutePlayback();
+      if (button) button.textContent = "▶ 播放路线";
+      toast("已停止路线回放");
+      return;
+    }
+    const task = currentTask();
+    const map = routeMapInstance;
+    if (!task || !map || !routeMapInfoWindow) {
+      toast("地图尚未加载，暂时不能播放路线");
+      return;
+    }
+    const data = movementRouteData(task);
+    const selected = data.days.some((day) => day.date === state.mapDay) ? state.mapDay : "all";
+    const selectedPerson = state.mapPerson === "source" || state.mapPerson === "target" ? state.mapPerson : "all";
+    const stops = data.stops
+      .filter((stop) => (selected === "all" || stop.date === selected) && (selectedPerson === "all" || stop.person === selectedPerson))
+      .sort((a, b) => `${a.date}T${a.start}`.localeCompare(`${b.date}T${b.start}`));
+    if (stops.length < 2) {
+      toast("当前筛选下不足两个站点，无法播放路线");
+      return;
+    }
+    let index = 0;
+    if (button) button.textContent = "■ 停止回放";
+    const showStop = () => {
+      if (!routeMapInstance) {
+        clearRoutePlayback();
+        return;
+      }
+      const stop = stops[index];
+      routeMapInfoWindow.setContent(`<div class="route-info-shell">${routeInfoHtml(stop, data)}</div>`);
+      routeMapInfoWindow.open(map, [stop.lng, stop.lat]);
+      map.setZoomAndCenter(16, [stop.lng, stop.lat]);
+      index += 1;
+      if (index >= stops.length) {
+        clearRoutePlayback();
+        const currentButton = document.querySelector("[data-toggle-route-playback]");
+        if (currentButton) currentButton.textContent = "▶ 播放路线";
+        toast("路线回放完成");
+      }
+    };
+    showStop();
+    routePlaybackTimer = setInterval(showStop, 1500);
+  }
+
+  function setRoutePlanSummary(text, stateValue) {
+    const element = document.querySelector("#routePlanSummary");
+    if (!element) return;
+    element.textContent = text;
+    if (stateValue) element.dataset.routeStatus = stateValue;
+  }
+
+  function planRouteLeg(AMap, leg, mode) {
+    const serviceName = ROUTE_PLAN_MODES[mode]?.service;
+    const startedAt = Date.now();
+    const cacheKey = `${mode}|${leg.from.lng.toFixed(6)},${leg.from.lat.toFixed(6)}|${leg.to.lng.toFixed(6)},${leg.to.lat.toFixed(6)}`;
+    if (routePlanCache.has(cacheKey)) {
+      return Promise.resolve(routePlanCache.get(cacheKey));
+    }
+    return new Promise((resolve) => {
+      const Service = serviceName ? AMap[serviceName] : null;
+      if (typeof Service !== "function") {
+        resolve({ ok: false, error: `高德${ROUTE_PLAN_MODES[mode]?.label || mode}路线插件未加载` });
+        return;
+      }
+      let settled = false;
+      const finish = (value) => {
+        if (settled) return;
+        settled = true;
+        if (value.ok) routePlanCache.set(cacheKey, value);
+        resolve(value);
+      };
+      const guard = setTimeout(() => finish({ ok: false, error: "路线规划请求超时" }), 12000);
+      const callback = (status, result) => {
+        clearTimeout(guard);
+        const route = result?.routes?.[0];
+        if (status !== "complete" || !route) {
+          finish({ ok: false, error: String(status || "no route") });
+          return;
+        }
+        const path = (route.steps || []).flatMap((step) => (Array.isArray(step.path) ? step.path : [])).map((point) =>
+          point && point.lng !== undefined ? [Number(point.lng), Number(point.lat)] : [Number(point[0]), Number(point[1])]);
+        if (!path.length) {
+          finish({ ok: false, error: "路线规划没有返回折线" });
+          return;
+        }
+        finish({ ok: true, path, distance: Number(route.distance) || 0, time: Number(route.time) || 0, elapsedMs: Date.now() - startedAt });
+      };
+      try {
+        const service = new Service({ hideMarkers: true });
+        service.search(new AMap.LngLat(leg.from.lng, leg.from.lat), new AMap.LngLat(leg.to.lng, leg.to.lat), callback);
+      } catch (error) {
+        clearTimeout(guard);
+        finish({ ok: false, error: error instanceof Error ? error.message : String(error) });
+      }
+    });
+  }
+
   function routeDisplayType(stop) {
     if (stop.mall) return "人多重点场所";
     if (stop.critical) return "重点暴露节点";
@@ -2602,6 +2739,12 @@ li { margin-bottom: 8px; }
     const timeTo = state.mapTimeTo || "";
     const heatStops = baseStops.filter((stop) => stopOverlapsTime(stop, timeFrom, timeTo));
     const heatPoints = buildHeatPoints(heatStops);
+    const routeMode = ROUTE_PLAN_MODES[state.mapRouteMode] ? state.mapRouteMode : "walking";
+    state.mapRouteMode = routeMode;
+    const routeLegs = routeMode === "line" ? [] : buildRouteLegs(baseStops);
+    const routeSummaryText = routeMode === "line"
+      ? "直线示意（未调用高德路径规划）"
+      : routeLegs.length ? `正在调用高德${ROUTE_PLAN_MODES[routeMode].label}路径规划…` : "当前筛选下不足两个站点，无需规划";
     return `
       <div class="subpage route-map-page">
         <div class="subpage-heading route-map-heading">
@@ -2635,6 +2778,14 @@ li { margin-bottom: 8px; }
           <button class="route-person-button ${selectedPerson === "all" ? "active" : ""}" type="button" data-map-person="all">全部人员</button>
           ${Object.values(data.persons).map((person) => `<button class="route-person-button ${selectedPerson === person.key ? "active" : ""}" type="button" data-map-person="${person.key}"><i style="background:${person.color}"></i>${escapeHtml(person.label)}</button>`).join("")}
         </div>
+        <div class="route-mode-row">
+          <span class="route-mode-label">路线规划</span>
+          <div class="route-mode-buttons" role="tablist" aria-label="选择路线规划方式">
+            ${Object.entries(ROUTE_PLAN_MODES).map(([value, meta]) => `<button class="route-mode-button ${routeMode === value ? "active" : ""}" type="button" data-map-route-mode="${value}">${escapeHtml(meta.label)}</button>`).join("")}
+          </div>
+          <span id="routePlanSummary" class="route-plan-summary" data-route-status="${routeMode === "line" ? "line" : routeLegs.length ? "loading" : "empty"}">${escapeHtml(routeSummaryText)}</span>
+          <button class="route-playback-button" type="button" data-toggle-route-playback ${stopList.length < 2 ? "disabled" : ""}>▶ 播放路线</button>
+        </div>
         <div class="route-map-layout">
           <aside class="route-map-side">
             <div class="route-legend">
@@ -2658,6 +2809,7 @@ li { margin-bottom: 8px; }
   }
 
   function disposeRouteMap() {
+    clearRoutePlayback();
     if (routeMapHeatmap) {
       try { routeMapHeatmap.setMap(null); } catch (error) { /* heat layer already detached */ }
       routeMapHeatmap = null;
@@ -2681,7 +2833,7 @@ li { margin-bottom: 8px; }
       window._AMapSecurityConfig = { ...(window._AMapSecurityConfig || {}), securityJsCode: config.securityJsCode || "" };
       const script = document.createElement("script");
       script.async = true;
-      script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(config.key)}&plugin=AMap.HeatMap`;
+      script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(config.key)}&plugin=AMap.HeatMap,AMap.Walking,AMap.Driving`;
       script.onload = () => {
         if (window.AMap) resolve(window.AMap);
         else { amapLoadPromise = null; reject(new Error("高德地图脚本已加载，但 AMap 对象不可用")); }
@@ -2780,26 +2932,6 @@ li { margin-bottom: 8px; }
         routeMapMarkers.push(marker);
         markerByIndex.set(index, marker);
       });
-      const groups = new Map();
-      shown.forEach((stop) => {
-        if (!groups.has(stop.person)) groups.set(stop.person, []);
-        groups.get(stop.person).push(stop);
-      });
-      groups.forEach((group) => {
-        const sorted = group.slice().sort((a, b) => `${a.date}T${a.start}`.localeCompare(`${b.date}T${b.start}`));
-        if (sorted.length < 2) return;
-        const person = data.persons[sorted[0].person];
-        const line = new AMap.Polyline({
-          path: sorted.map((stop) => [stop.lng, stop.lat]),
-          strokeColor: person.color,
-          strokeWeight: 4,
-          strokeOpacity: 0.9,
-          strokeStyle: "solid",
-          showDir: true,
-          zIndex: 80,
-        });
-        map.add(line);
-      });
       if (state.mapHeat === true) {
         if (typeof AMap.HeatMap !== "function") {
           throw new Error("高德热力图插件未加载，不能显示到访热度");
@@ -2819,7 +2951,6 @@ li { margin-bottom: 8px; }
           });
         }
       }
-      map.setFitView(routeMapMarkers, false, [70, 70, 70, 70], 16);
       document.querySelectorAll("[data-route-stop]").forEach((button) => {
         button.addEventListener("click", () => {
           const index = Number(button.dataset.routeStop);
@@ -2832,6 +2963,75 @@ li { margin-bottom: 8px; }
           }
         });
       });
+      let routePolylines = [];
+      const routeMode = ROUTE_PLAN_MODES[state.mapRouteMode] ? state.mapRouteMode : "walking";
+      if (routeMode === "line") {
+        const groups = new Map();
+        shown.forEach((stop) => {
+          if (!groups.has(stop.person)) groups.set(stop.person, []);
+          groups.get(stop.person).push(stop);
+        });
+        groups.forEach((group) => {
+          const sorted = group.slice().sort((a, b) => `${a.date}T${a.start}`.localeCompare(`${b.date}T${b.start}`));
+          if (sorted.length < 2) return;
+          const person = data.persons[sorted[0].person];
+          const line = new AMap.Polyline({
+            path: sorted.map((stop) => [stop.lng, stop.lat]),
+            strokeColor: person.color,
+            strokeWeight: 4,
+            strokeOpacity: 0.9,
+            strokeStyle: "solid",
+            showDir: true,
+            zIndex: 80,
+          });
+          map.add(line);
+          routePolylines.push(line);
+        });
+      } else {
+        const legs = buildRouteLegs(shown);
+        if (legs.length) {
+          const results = [];
+          for (const leg of legs) {
+            let result = await planRouteLeg(AMap, leg, routeMode);
+            if (!result.ok) {
+              await new Promise((resolve) => setTimeout(resolve, 600));
+              result = await planRouteLeg(AMap, leg, routeMode);
+            }
+            if (token !== routeMapGeneration) return;
+            results.push(result);
+          }
+          let planned = 0;
+          let totalDistance = 0;
+          let totalTime = 0;
+          legs.forEach((leg, index) => {
+            const result = results[index];
+            const person = data.persons[leg.person];
+            const path = result.ok ? result.path : [[leg.from.lng, leg.from.lat], [leg.to.lng, leg.to.lat]];
+            const line = new AMap.Polyline({
+              path,
+              strokeColor: person.color,
+              strokeWeight: result.ok ? 4 : 2.5,
+              strokeOpacity: result.ok ? 0.9 : 0.6,
+              strokeStyle: result.ok ? "solid" : "dashed",
+              showDir: true,
+              zIndex: 80,
+            });
+            map.add(line);
+            routePolylines.push(line);
+            if (result.ok) {
+              planned += 1;
+              totalDistance += result.distance;
+              totalTime += result.time;
+            }
+          });
+          const detail = planned ? ` · ${formatRouteDistance(totalDistance)} · 约${formatRouteMinutes(totalTime)}` : "";
+          setRoutePlanSummary(
+            `${ROUTE_PLAN_MODES[routeMode].label}路径 · ${planned}/${legs.length} 段规划成功${detail}${planned < legs.length ? " · 失败段用直线兜底" : ""}`,
+            planned === legs.length ? "ok" : "partial",
+          );
+        }
+      }
+      map.setFitView([...routeMapMarkers, ...routePolylines], false, [70, 70, 70, 70], 16);
     } catch (error) {
       if (token !== routeMapGeneration) return;
       const message = error instanceof Error ? error.message : String(error);
@@ -2916,6 +3116,7 @@ li { margin-bottom: 8px; }
     state.mapPerson = "source";
     state.map3D = false;
     state.mapHeat = false;
+    state.mapRouteMode = "walking";
     state.mapTimeFrom = "";
     state.mapTimeTo = "";
     state.graphScope = "all";
@@ -3862,6 +4063,17 @@ li { margin-bottom: 8px; }
         state.mapTimeFrom = "";
         state.mapTimeTo = "";
         withViewTransition(renderWorkspaceDialog);
+        return;
+      }
+      const mapRouteModeButton = target.closest("[data-map-route-mode]");
+      if (mapRouteModeButton) {
+        state.mapRouteMode = mapRouteModeButton.dataset.mapRouteMode;
+        withViewTransition(renderWorkspaceDialog);
+        return;
+      }
+      const routePlaybackButton = target.closest("[data-toggle-route-playback]");
+      if (routePlaybackButton) {
+        toggleRoutePlayback(routePlaybackButton);
         return;
       }
       const alertFilterButton = target.closest("[data-alert-filter]");
