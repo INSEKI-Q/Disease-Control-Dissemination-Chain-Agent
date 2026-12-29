@@ -169,6 +169,10 @@ python agent.py --input examples/demo_input.json --mock --knowledge-query "潜�
 可选 `--knowledge-top-k`（默认5）。不传 `--knowledge-query` 时完全保持原来的无知识上下文
 行为，兼容既有调用。
 
+前端“重新 AI 推理”通过 `reinfer_server.py` 自动按 `disease_code` 选择检索词并传入
+`--knowledge-query` / `--knowledge-top-k 5`。命中条目写入 `quality.knowledge` 并返回
+前端，在候选结果页以“知识库引用（最近重推理）”展示标题、编号、来源、版本和定位。
+
 ## 被测内容
 
 `tests/test_knowledge.py` 覆盖：96条条目索引与唯一性、21个来源覆盖、代表性检索的

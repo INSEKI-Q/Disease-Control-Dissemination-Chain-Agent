@@ -370,6 +370,8 @@
     caseType: "all",
     mapDay: "all",
     mapPerson: "source",
+    alertFilter: "all",
+    graphScope: "all",
   };
 
   let toastTimer = null;
@@ -722,10 +724,341 @@
     return task.pushChain.map((item) => `${item.stage} ${item.name}`).join(" → ");
   }
 
+  const ALERT_LEVEL_META = {
+    high: { label: "高风险", order: 3 },
+    medium: { label: "中风险", order: 2 },
+    low: { label: "提示", order: 1 },
+  };
+
+  function buildAlerts() {
+    const alerts = [];
+    const closed = new Set(["CONFIRMED", "REJECTED", "MERGED"]);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    visibleTasks().forEach((task) => {
+      if (task.taskCompleted) return;
+      const status = STATUS_META[task.status]?.label || task.status;
+      const evidence = Array.isArray(task.evidence) ? task.evidence : [];
+      const add = (code, severity, category, title, detail, recommendation) => {
+        alerts.push({
+          id: `${task.id}-${code}`, taskId: task.id, taskTitle: task.title,
+          severity, category, title, detail, recommendation, status,
+        });
+      };
+      if (task.riskLevel === "HIGH" && !closed.has(task.status)) {
+        add("high-risk", "high", "高风险传播链", `${task.diseaseName}高风险传播链尚未确认`,
+          `${task.title} · 当前状态：${status}`,
+          "优先进入初审/终审，核实暴露场所、接触方式和证据完整性。");
+      }
+      if (task.status === "NEED_MORE_INFO") {
+        add("need-more-info", "medium", "证据待补", "任务处于待补充状态",
+          `${task.title} · 等待补充轨迹或访谈佐证`,
+          "提示负责人补充轨迹时段、现场访谈或实验室证据后重新推理。");
+      }
+      if (task.status === "INITIAL_APPROVED") {
+        add("initial-approved", "medium", "终审待办", "初审已通过，等待终审",
+          `${task.title} · 等待负责本领域的专家终审`,
+          "确认负责人是否收到推送，并提醒在时限内完成终审。");
+      }
+      if (!evidence.some((item) => /^LAB/i.test(String(item)))) {
+        add("missing-lab", "medium", "实验室证据", "缺少实验室检测证据",
+          `${task.title} · 当前 evidence_refs 没有 LAB 检测记录`,
+          "补充核酸检测/采样结果，或在审核意见中说明缺失原因。");
+      }
+      const dateValue = Date.parse(`${task.date}T00:00:00`);
+      const overdueDays = Number.isFinite(dateValue) ? Math.floor((today.getTime() - dateValue) / 86400000) : 0;
+      if (overdueDays > 1 && !closed.has(task.status)) {
+        add("overdue", "low", "超时未闭环", `任务超过 ${overdueDays} 天未闭环`,
+          `${task.title} · 当前状态：${status}`,
+          "检查是否卡在初审、终审或补充证据环节，必要时联系当前负责人。");
+      }
+    });
+    return alerts.sort((a, b) =>
+      (ALERT_LEVEL_META[b.severity]?.order || 0) - (ALERT_LEVEL_META[a.severity]?.order || 0)
+      || a.taskId.localeCompare(b.taskId) || a.id.localeCompare(b.id));
+  }
+
+  function renderAlertsPage() {
+    const all = buildAlerts();
+    const allowed = ["all", "high", "medium", "low"];
+    const filter = allowed.includes(state.alertFilter) ? state.alertFilter : "all";
+    state.alertFilter = filter;
+    const shown = filter === "all" ? all : all.filter((item) => item.severity === filter);
+    const counts = { all: all.length, high: 0, medium: 0, low: 0 };
+    all.forEach((item) => { counts[item.severity] += 1; });
+    const filterButton = (code, label) => `
+      <button class="alert-summary-card ${filter === code ? "active" : ""}" type="button" data-alert-filter="${code}">
+        <strong>${counts[code]}</strong><span>${label}</span>
+      </button>`;
+    return `
+      <div class="page-heading">
+        <div>
+          <h1>预警中心</h1>
+          <p>根据当前可见任务的风险等级、审核状态、证据完整度和办理时长自动派生预警。</p>
+        </div>
+        <div class="page-heading-actions"><button class="btn" type="button" data-nav="tasks">查看全部任务</button></div>
+      </div>
+      <div class="alert-summary">
+        ${filterButton("all", "全部预警")}
+        ${filterButton("high", "高风险")}
+        ${filterButton("medium", "中风险")}
+        ${filterButton("low", "提示")}
+      </div>
+      <section class="section alert-list-section">
+        <div class="section-header"><h2>${filter === "all" ? "全部活跃预警" : ALERT_LEVEL_META[filter].label}</h2><span>${shown.length} 条</span></div>
+        <div class="alert-list">
+          ${shown.length ? shown.map((item) => `
+            <article class="alert-item ${item.severity}">
+              <span class="alert-severity">${ALERT_LEVEL_META[item.severity]?.label || item.severity}</span>
+              <div class="alert-copy">
+                <div class="alert-title-line"><strong>${escapeHtml(item.title)}</strong><code>${escapeHtml(item.taskId)}</code><span>${escapeHtml(item.category)}</span></div>
+                <p>${escapeHtml(item.detail)}</p>
+                <small><b>处置建议：</b>${escapeHtml(item.recommendation)}</small>
+              </div>
+              <button class="btn btn-small" type="button" data-open-task="${escapeHtml(item.taskId)}">打开任务</button>
+            </article>`).join("") : '<div class="empty-line" style="padding:18px 14px;">当前筛选条件下没有活跃预警。</div>'}
+        </div>
+      </section>
+      <p class="muted-note">预警为规则派生结果，用于提示办理优先级，不替代人工风险评估和正式结论。</p>
+    `;
+  }
+
+  function graphScopedTasks(scope = "all") {
+    return visibleTasks().filter((task) => {
+      if (scope === "high") return task.riskLevel === "HIGH";
+      if (scope === "pending") return !["CONFIRMED", "REJECTED", "MERGED"].includes(task.status) && !task.taskCompleted;
+      if (scope === "confirmed") return task.status === "CONFIRMED";
+      return true;
+    });
+  }
+
+  function buildChainGraph(scope = "all") {
+    const tasks = graphScopedTasks(scope);
+    const nodeMap = new Map();
+    const edges = [];
+    const ensureNode = (caseNo, personCode, task) => {
+      let node = nodeMap.get(caseNo);
+      if (!node) {
+        node = { id: caseNo, caseNo, personCodes: new Set(), taskIds: new Set(), riskLevel: "GENERAL", confirmed: false };
+        nodeMap.set(caseNo, node);
+      }
+      if (personCode) node.personCodes.add(personCode);
+      node.taskIds.add(task.id);
+      if (task.riskLevel === "HIGH") node.riskLevel = "HIGH";
+      if (task.status === "CONFIRMED") node.confirmed = true;
+      return node;
+    };
+    tasks.forEach((task) => {
+      ensureNode(task.sourceCase, taskSourcePerson(task), task);
+      ensureNode(task.targetCase, taskTargetPerson(task), task);
+      edges.push({ taskId: task.id, from: task.sourceCase, to: task.targetCase, task });
+    });
+    const levels = new Map([...nodeMap.keys()].map((key) => [key, 0]));
+    const indegree = new Map([...nodeMap.keys()].map((key) => [key, 0]));
+    const adjacency = new Map([...nodeMap.keys()].map((key) => [key, []]));
+    edges.forEach((edge) => {
+      if (!nodeMap.has(edge.from) || !nodeMap.has(edge.to)) return;
+      adjacency.get(edge.from).push(edge.to);
+      indegree.set(edge.to, indegree.get(edge.to) + 1);
+    });
+    const queue = [...nodeMap.keys()].filter((key) => indegree.get(key) === 0);
+    while (queue.length) {
+      const key = queue.shift();
+      for (const next of adjacency.get(key)) {
+        levels.set(next, Math.max(levels.get(next) || 0, (levels.get(key) || 0) + 1));
+        indegree.set(next, indegree.get(next) - 1);
+        if (indegree.get(next) === 0) queue.push(next);
+      }
+    }
+    const nodes = [...nodeMap.values()].map((node) => ({
+      ...node, personCodes: [...node.personCodes], taskIds: [...node.taskIds], level: levels.get(node.id) || 0,
+    }));
+    const byLevel = new Map();
+    nodes.forEach((node) => {
+      if (!byLevel.has(node.level)) byLevel.set(node.level, []);
+      byLevel.get(node.level).push(node);
+    });
+    const gapX = 270;
+    const gapY = 112;
+    const nodeWidth = 216;
+    const nodeHeight = 66;
+    const pad = 42;
+    const maxLevel = Math.max(0, ...nodes.map((node) => node.level));
+    const maxPerLevel = Math.max(1, ...[...byLevel.values()].map((group) => group.length));
+    const width = Math.max(920, pad * 2 + (maxLevel + 1) * gapX + nodeWidth);
+    const height = Math.max(450, 64 + maxPerLevel * gapY);
+    const positions = new Map();
+    byLevel.forEach((group, level) => {
+      group.sort((a, b) => a.id.localeCompare(b.id)).forEach((node, index) => {
+        positions.set(node.id, { x: pad + level * gapX, y: 48 + index * gapY });
+      });
+    });
+    const edgeGeometry = edges.map((edge) => {
+      const from = positions.get(edge.from);
+      const to = positions.get(edge.to);
+      const y1 = from ? from.y + nodeHeight / 2 : 0;
+      const y2 = to ? to.y + nodeHeight / 2 : 0;
+      return {
+        ...edge,
+        path: from && to ? `M ${from.x + nodeWidth} ${y1} C ${from.x + nodeWidth + 68} ${y1}, ${to.x - 68} ${y2}, ${to.x} ${y2}` : "",
+      };
+    });
+    return { tasks, nodes, edges: edgeGeometry, positions, width, height, nodeWidth, nodeHeight };
+  }
+
+  function chainEdgeColor(task) {
+    if (task.status === "CONFIRMED") return "#55c6a5";
+    if (task.riskLevel === "HIGH") return "#ff997d";
+    return "#68c4e8";
+  }
+
+  function renderChainGraphPanel(currentTask) {
+    const allowed = ["all", "pending", "high", "confirmed"];
+    const scope = allowed.includes(state.graphScope) ? state.graphScope : "all";
+    state.graphScope = scope;
+    const graph = buildChainGraph(scope);
+    const scopeButtons = [["all", "全部任务"], ["pending", "未闭环"], ["high", "高风险"], ["confirmed", "已确认"]]
+      .map(([value, label]) => `<button class="graph-scope-button ${scope === value ? "active" : ""}" type="button" data-graph-scope="${value}">${label}</button>`).join("");
+    if (graph.nodes.length === 0) {
+      return `<div class="subpage chain-graph-page"><div class="subpage-heading"><h2>传播链全图</h2><p>当前筛选条件下没有传播链节点。</p></div><div class="graph-scope-row">${scopeButtons}</div><div class="empty-line" style="padding:28px 0;">暂无传播链关系。</div></div>`;
+    }
+    const nodeHtml = graph.nodes.map((node) => {
+      const point = graph.positions.get(node.id);
+      const classes = ["chain-graph-node", node.riskLevel === "HIGH" ? "high" : "", node.confirmed ? "confirmed" : "",
+        node.taskIds.includes(currentTask.id) ? "current" : ""].filter(Boolean).join(" ");
+      const taskId = node.taskIds.includes(currentTask.id) ? currentTask.id : node.taskIds[0];
+      return `<button class="${classes}" type="button" data-open-task="${escapeHtml(taskId)}" style="left:${point.x}px;top:${point.y}px;width:${graph.nodeWidth}px;height:${graph.nodeHeight}px" title="点击打开相关任务">
+        <span class="graph-node-case">${escapeHtml(node.caseNo)}</span>
+        <span class="graph-node-person">${escapeHtml(node.personCodes.join(" / "))}</span>
+        <span class="graph-node-meta">第 ${node.level + 1} 层 · ${node.taskIds.length} 条链路${node.confirmed ? " · 已确认" : ""}</span>
+      </button>`;
+    }).join("");
+    const edgeHtml = graph.edges.map((edge) => `<path d="${edge.path}" fill="none" stroke="${chainEdgeColor(edge.task)}" stroke-width="2.5" marker-end="url(#chainGraphArrow)"><title>${escapeHtml(edge.task.id)} · ${escapeHtml(edge.task.riskLabel)} · ${escapeHtml(STATUS_META[edge.task.status]?.label || edge.task.status)}</title></path>`).join("");
+    const edgeList = graph.edges.map((edge) => `
+      <button class="chain-edge-item ${edge.task.status === "CONFIRMED" ? "confirmed" : edge.task.riskLevel === "HIGH" ? "high" : ""}" type="button" data-open-task="${escapeHtml(edge.task.id)}">
+        <span class="chain-edge-cases">${escapeHtml(edge.from)} <b>→</b> ${escapeHtml(edge.to)}</span>
+        <span class="chain-edge-meta">${escapeHtml(edge.task.diseaseName)} · ${escapeHtml(edge.task.riskLabel)} · ${escapeHtml(STATUS_META[edge.task.status]?.label || edge.task.status)}</span>
+      </button>`).join("");
+    const highCount = graph.edges.filter((edge) => edge.task.riskLevel === "HIGH").length;
+    const confirmedCount = graph.edges.filter((edge) => edge.task.status === "CONFIRMED").length;
+    return `
+      <div class="subpage chain-graph-page">
+        <div class="subpage-heading chain-graph-heading">
+          <div><h2>传播链全图</h2><p>汇总当前角色可见任务中的病例节点和有向传播关系；点击节点或关系行可以打开对应任务。</p></div>
+          <span class="chain-graph-kind">可见任务范围</span>
+        </div>
+        <div class="graph-scope-row" role="tablist" aria-label="传播链全图筛选">${scopeButtons}</div>
+        <div class="chain-graph-metrics">
+          <span><b>${graph.nodes.length}</b> 个病例节点</span>
+          <span><b>${graph.edges.length}</b> 条传播关系</span>
+          <span><b>${highCount}</b> 条高风险</span>
+          <span><b>${confirmedCount}</b> 条已确认</span>
+        </div>
+        <div class="chain-graph-scroll">
+          <div class="chain-graph-canvas" style="width:${graph.width}px;height:${graph.height}px">
+            <svg class="chain-graph-lines" width="${graph.width}" height="${graph.height}" viewBox="0 0 ${graph.width} ${graph.height}" aria-hidden="true">
+              <defs><marker id="chainGraphArrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#9eb7c8"></path></marker></defs>
+              ${edgeHtml}
+            </svg>
+            ${nodeHtml}
+          </div>
+        </div>
+        <div class="chain-graph-legend">
+          <span><i class="graph-dot high"></i>高风险 / 未确认</span>
+          <span><i class="graph-dot confirmed"></i>已确认</span>
+          <span><i class="graph-dot normal"></i>普通候选链</span>
+          <span><i class="graph-dot current"></i>当前任务相关节点</span>
+        </div>
+        <div class="chain-edge-list">${edgeList}</div>
+      </div>`;
+  }
+
+  function dashboardBarRows(items, total) {
+    const max = Math.max(1, ...items.map((item) => item.value));
+    return items.map((item) => `<div class="dash-bar-row"><span>${escapeHtml(item.label)}</span><div class="dash-bar-track"><i style="width:${Math.max(4, Math.round(item.value / max * 100))}%"></i></div><b>${item.value}</b></div>`).join("");
+  }
+
+  function renderEpidemicDashboard(currentTask) {
+    const tasks = visibleTasks();
+    const alerts = buildAlerts();
+    if (tasks.length === 0) {
+      return `<div class="subpage dashboard-page"><div class="dashboard-empty"><span>EPIDEMIC SITUATION</span><h2>疫情大屏</h2><p>当前角色没有可见任务。</p></div></div>`;
+    }
+    const totalCases = tasks.reduce((sum, task) => sum + (Number(task.caseCount) || 0), 0);
+    const confirmed = tasks.filter((task) => task.status === "CONFIRMED").length;
+    const pending = tasks.filter((task) => ["PENDING_REVIEW", "NEED_MORE_INFO", "INITIAL_APPROVED"].includes(task.status)).length;
+    const highRisk = tasks.filter((task) => task.riskLevel === "HIGH").length;
+    const completed = tasks.filter((task) => task.taskCompleted).length;
+    const avgScore = Math.round(tasks.reduce((sum, task) => sum + (Number(task.score) || 0), 0) / tasks.length);
+    const diseaseMap = new Map();
+    const venueMap = new Map();
+    const dateMap = new Map();
+    tasks.forEach((task) => {
+      diseaseMap.set(task.diseaseName, (diseaseMap.get(task.diseaseName) || 0) + 1);
+      const venue = venueMap.get(task.venueName) || { value: 0, cases: 0, type: venueDetails(task).type };
+      venue.value += 1;
+      venue.cases += Number(task.caseCount) || 0;
+      venueMap.set(task.venueName, venue);
+      dateMap.set(task.date, (dateMap.get(task.date) || 0) + 1);
+    });
+    const diseaseItems = [...diseaseMap.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
+    const venueItems = [...venueMap.entries()].map(([label, info]) => ({ label, ...info })).sort((a, b) => b.cases - a.cases).slice(0, 6);
+    const dateItems = [...dateMap.entries()].sort(([a], [b]) => a.localeCompare(b));
+    const maxDate = Math.max(1, ...dateItems.map(([, value]) => value));
+    const statusOrder = ["PENDING_REVIEW", "NEED_MORE_INFO", "INITIAL_APPROVED", "CONFIRMED", "REJECTED", "MERGED"];
+    const statusItems = statusOrder.map((code) => ({ code, label: STATUS_META[code]?.label || code, value: tasks.filter((task) => task.status === code).length })).filter((item) => item.value > 0);
+    const statusMax = Math.max(1, ...statusItems.map((item) => item.value));
+    const alertList = alerts.slice(0, 5);
+    const kpi = (label, value, hint, tone = "") => `<div class="dash-kpi ${tone}"><span>${label}</span><strong>${value}</strong><small>${hint}</small></div>`;
+    return `
+      <div class="subpage dashboard-page">
+        <div class="dashboard-hero">
+          <div><span class="dashboard-kicker">EPIDEMIC SITUATION · COMMAND VIEW</span><h2>疫情态势大屏</h2><p>当前角色可见任务 · 传播链研判全链路态势</p></div>
+          <span class="dashboard-live"><i></i>实时快照 · 任务 ${tasks.length} 条</span>
+        </div>
+        <div class="dashboard-kpis">
+          ${kpi("任务总数", tasks.length, "当前可见")}
+          ${kpi("报告病例", totalCases, "任务病例数合计")}
+          ${kpi("待审核任务", pending, "待初审 / 待补充 / 待终审", "amber")}
+          ${kpi("已确认传播链", confirmed, "终审通过并确认", "green")}
+          ${kpi("高风险任务", highRisk, "风险等级 HIGH", "red")}
+          ${kpi("活跃预警", alerts.length, "规则派生，可进入预警中心", "amber")}
+          ${kpi("平均风险分", avgScore, "当前任务平均分")}
+          ${kpi("工作台完成率", `${Math.round(completed / tasks.length * 100)}%`, `${completed} / ${tasks.length} 已完成`, "green")}
+        </div>
+        <div class="dashboard-main">
+          <section class="dash-card dash-wide">
+            <div class="dash-card-head"><h3>任务日期分布</h3><span>${dateItems.length} 个日期</span></div>
+            <div class="dash-date-chart">
+              ${dateItems.map(([date, value]) => `<div class="dash-date-col"><span>${value}</span><i style="height:${Math.max(8, Math.round(value / maxDate * 105))}px"></i><small>${escapeHtml(date.slice(5))}</small></div>`).join("")}
+            </div>
+          </section>
+          <section class="dash-card">
+            <div class="dash-card-head"><h3>病种分布</h3><span>任务数</span></div>
+            <div class="dash-bars">${dashboardBarRows(diseaseItems, tasks.length)}</div>
+          </section>
+          <section class="dash-card">
+            <div class="dash-card-head"><h3>审核状态</h3><span>任务数</span></div>
+            <div class="dash-bars">${statusItems.map((item) => `<div class="dash-bar-row"><span>${escapeHtml(item.label)}</span><div class="dash-bar-track"><i style="width:${Math.max(4, Math.round(item.value / statusMax * 100))}%"></i></div><b>${item.value}</b></div>`).join("")}</div>
+          </section>
+          <section class="dash-card dash-wide">
+            <div class="dash-card-head"><h3>重点场所</h3><span>病例数</span></div>
+            <div class="dash-venue-list">${venueItems.map((item) => `<div><span><b>${escapeHtml(item.label)}</b><small>${escapeHtml(item.type)} · ${item.value} 个任务</small></span><strong>${item.cases}</strong></div>`).join("")}</div>
+          </section>
+          <section class="dash-card dash-wide">
+            <div class="dash-card-head"><h3>活跃预警</h3><span>最多显示 5 条</span></div>
+            <div class="dash-alert-list">${alertList.length ? alertList.map((item) => `<button type="button" data-open-task="${escapeHtml(item.taskId)}"><span class="dash-alert-level ${item.severity}">${escapeHtml(ALERT_LEVEL_META[item.severity]?.label || item.severity)}</span><span><b>${escapeHtml(item.title)}</b><small>${escapeHtml(item.taskId)} · ${escapeHtml(item.category)}</small></span></button>`).join("") : '<div class="dashboard-empty-line">暂无活跃预警</div>'}</div>
+          </section>
+        </div>
+        <p class="dashboard-note">数据仅统计当前登录角色可见任务；疫情大屏为分析展示，不替代正式传染病报告、网络直报或人工审核结论。</p>
+      </div>`;
+  }
+
   function topNavItems() {
     return [
       { id: "home", label: "首页", visible: true },
       { id: "tasks", label: "任务", visible: hasPerm("query:read") },
+      { id: "alerts", label: "预警", visible: hasPerm("query:read") },
       { id: "query", label: "综合查询", visible: hasPerm("query:read") },
       { id: "templates", label: "模板下载", visible: true },
       { id: "manage", label: manageLabel(), visible: canManage() },
@@ -1107,6 +1440,13 @@
       "诺如病毒胃肠炎": "NOROVIRUS",
       "登革热": "DENGUE",
       "基孔肯雅热": "CHIKUNGUNYA",
+      "新型冠状病毒感染": "COVID19",
+      "肺结核": "TUBERCULOSIS",
+      "手足口病": "HFMD",
+      "百日咳": "PERTUSSIS",
+      "布鲁氏菌病": "BRUCELLOSIS",
+      "发热伴血小板减少综合征": "SFTS",
+      "猴痘": "MPOX",
     }[task.diseaseName] || "INFLUENZA";
     return {
       schema_version: "agent-input-v0.2",
@@ -1317,6 +1657,8 @@
   function renderChainResult(task) {
     const confirmed = task.status === "CONFIRMED";
     const scoreLines = Object.entries(task.scoreParts).map(([label, [earned, total]]) => `<span><b>${escapeHtml(label)}</b> ${earned}/${total}</span>`).join("");
+    const knowledgeInfo = task.lastInference?.knowledge || null;
+    const knowledgeHits = Array.isArray(knowledgeInfo?.hits) ? knowledgeInfo.hits : [];
     const sourcePerson = taskSourcePerson(task);
     const targetPerson = taskTargetPerson(task);
     const reviewLabel = hasPerm("link:final_approve") && !hasPerm("link:initial_review") ? "终审" : "初审";
@@ -1334,6 +1676,7 @@
           <div><strong>${confirmed ? "正式传播链结果" : "候选传播链结果"}</strong><span class="mono">${escapeHtml(confirmed ? task.confirmedLinkNo : task.candidateNo)}</span></div>
           <div class="candidate-preview-actions">
             ${canReview() ? `<button class="text-button" type="button" data-ws-view="review">进入${reviewLabel}修改审核 →</button>` : ""}
+            <button class="text-button graph-entry" type="button" data-ws-view="graph">查看传播链全图 →</button>
             <button class="text-button map-entry" type="button" data-ws-view="map">${confirmed ? "查看正式链行动路径 →" : "查看候选链行动路径 →"}</button>
           </div>
         </div>
@@ -1357,6 +1700,7 @@
             ${field("risk_score", `${task.score} / 100`)}
             ${field("model_confidence", `${task.modelConfidence ?? task.score} / 100`)}
             ${task.lastInference?.quality?.candidate_score != null ? field("可信度评分（最近重推理）", `${task.lastInference.quality.candidate_score} / 100 · 阈值 ${task.lastInference.quality.candidate_threshold ?? "—"} · ${task.lastInference.quality.candidate_passed ? "通过" : "未通过"} · 第 ${task.lastInference.quality.score_attempts ?? 0} 次评分`) : ""}
+            ${task.lastInference?.privacy ? field("隐私保护（最近推理）", `移除敏感字段 ${task.lastInference.privacy.removedSensitiveFields ?? 0} 项 · 文本掩码 ${task.lastInference.privacy.maskedMatches ?? 0} 处`) : ""}
             ${field("version_no", escapeHtml(task.versionNo))}
             ${field("exposure_start", escapeHtml(task.exposureStart))}
             ${field("exposure_end", escapeHtml(task.exposureEnd))}
@@ -1389,6 +1733,11 @@
           <h3>评分明细</h3>
           <div class="score-grid">${scoreLines}</div>
         </section>
+        ${knowledgeInfo ? `<section class="result-section knowledge-reference-section">
+          <h3>知识库引用（最近重推理）</h3>
+          <p class="knowledge-lede">检索查询：<code>${escapeHtml(knowledgeInfo.query || "—")}</code> · 命中 ${knowledgeHits.length} 条</p>
+          ${knowledgeHits.length ? `<div class="knowledge-hit-list">${knowledgeHits.map((hit) => `<article class="knowledge-hit"><div><strong>${escapeHtml(hit.title || hit.knowledgeId)}</strong><code>${escapeHtml(hit.knowledgeId)}</code></div><span>${escapeHtml(hit.source || "")} · ${escapeHtml(hit.version || "")} · ${escapeHtml(hit.sourceLocation || "")}</span><p>${escapeHtml(hit.snippet || "")}</p></article>`).join("")}</div>` : '<p class="muted-note">本次知识库检索没有命中条目，推理结果未引用知识库内容。</p>'}
+        </section>` : ""}
         <section class="result-section">
           <h3>操作建议</h3>
           <ol class="advice-list">${task.measures.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ol>
@@ -2286,6 +2635,7 @@ li { margin-bottom: 8px; }
             <span>${escapeHtml(task.diseaseName)}</span>
             <span>${escapeHtml(task.riskLabel)}</span>
             <span>version ${task.versionNo}</span>
+            <span class="privacy-badge" title="真实推理仅发送代号、时间、地点和证据；姓名、证件号、联系电话不进入模型，误入文本中的号码会被掩码。">PII 已最小化</span>
             ${task.taskCompleted ? `<span>完成于 ${escapeHtml(task.completedAt || "")} · ${escapeHtml(task.completedBy || "数据管理员")}</span>` : ""}
           </div>
           ${hasGlobalTaskView() ? `<div class="push-chain-line">推送链：${escapeHtml(pushChainText(task))}</div>` : ""}
@@ -2299,13 +2649,17 @@ li { margin-bottom: 8px; }
       <nav class="workspace-tabs" aria-label="工作区页签">
         <button class="workspace-tab ${state.wsView === "workspace" ? "active" : ""}" type="button" data-ws-view="workspace">工作区</button>
         ${canReview() ? `<button class="workspace-tab ${state.wsView === "review" ? "active" : ""}" type="button" data-ws-view="review">${reviewTabLabel}</button>` : ""}
+        <button class="workspace-tab ${state.wsView === "graph" ? "active" : ""}" type="button" data-ws-view="graph">传播链全图</button>
         <button class="workspace-tab ${state.wsView === "map" ? "active" : ""}" type="button" data-ws-view="map">行动路径</button>
+        <button class="workspace-tab ${state.wsView === "dashboard" ? "active" : ""}" type="button" data-ws-view="dashboard">疫情大屏</button>
         <button class="workspace-tab ${state.wsView === "report" ? "active" : ""}" type="button" data-ws-view="report">报告</button>
       </nav>
       <div class="workspace-body">
         ${state.wsView === "workspace" ? `<div class="workspace-viewport"><div class="workspace-grid ${state.progressHidden ? "progress-hidden" : ""}">${renderFilePane(task)}${renderPreviewPane(task)}${renderProgressPane(task)}</div></div>` : ""}
         ${state.wsView === "review" ? renderReviewPanel(task) : ""}
+        ${state.wsView === "graph" ? renderChainGraphPanel(task) : ""}
         ${state.wsView === "map" ? renderRouteMapPanel(task) : ""}
+        ${state.wsView === "dashboard" ? renderEpidemicDashboard(task) : ""}
         ${state.wsView === "report" ? renderReportPanel(task) : ""}
       </div>
     `;
@@ -2331,6 +2685,7 @@ li { margin-bottom: 8px; }
     state.aiRerunPending = false;
     state.mapDay = "all";
     state.mapPerson = "source";
+    state.graphScope = "all";
     state.pushFeedback = null;
     state.inputFiles = (Array.isArray(task.files) && task.files.length ? task.files : DEFAULT_INPUT_FILES).map((file) => ({ ...file }));
     state.uploads = [];
@@ -2509,6 +2864,7 @@ li { margin-bottom: 8px; }
     const pages = {
       home: renderHome,
       tasks: renderTasksPage,
+      alerts: renderAlertsPage,
       query: renderQueryPage,
       templates: renderTemplatesPage,
       help: renderHelpPage,
@@ -2672,6 +3028,8 @@ li { margin-bottom: 8px; }
       candidateNo: task.candidateNo,
       modelSteps: payload.modelSteps || 0,
       toolCalls: payload.toolCalls || [],
+      knowledge: payload.knowledge || payload.quality?.knowledge || null,
+      privacy: payload.privacy || null,
       quality: quality.candidate_score === undefined ? null : {
         traceId: quality.traceId || null,
         candidate_score: quality.candidate_score,
@@ -2734,19 +3092,26 @@ li { margin-bottom: 8px; }
       applyRealInference(task, candidate, payload);
       const actualTools = Array.isArray(payload.toolCalls) ? payload.toolCalls : [];
       const modelSteps = Number(payload.modelSteps) || 0;
+      const knowledgeInfo = payload.knowledge || payload.quality?.knowledge || { query: "", hits: [] };
+      const knowledgeHits = Array.isArray(knowledgeInfo.hits) ? knowledgeInfo.hits : [];
+      const privacyReport = payload.privacy || { removedSensitiveFields: 0, maskedMatches: 0 };
       progressRun.stages[3].status = "done";
       progressRun.llmEvents = [
         { kind: "round", text: `真实 Agent：${modelSteps || "多"} 轮模型输出` },
+        { kind: "round", text: `知识库检索：${knowledgeInfo.query || "—"}（命中 ${knowledgeHits.length} 条）` },
+        ...knowledgeHits.slice(0, 3).map((hit) => ({ kind: "tool", text: `知识库命中 · ${hit.knowledgeId} · ${hit.title}` })),
         ...actualTools.map((tool, index) => ({ kind: "tool", text: `调用工具 tool · ${tool}（第 ${index + 1} 次）` })),
         ...(payload.quality && payload.quality.candidate_score != null ? [{
           kind: "result",
           text: `可信度评分：${payload.quality.candidate_score} / 100 · 阈值 ${payload.quality.candidate_threshold ?? "—"} · ${payload.quality.candidate_passed ? "通过" : "未通过"} · 第 ${payload.quality.score_attempts ?? 0} 次评分`,
         }] : []),
+        { kind: "result", text: `隐私保护：移除敏感字段 ${privacyReport.removedSensitiveFields || 0} 项 · 文本掩码 ${privacyReport.maskedMatches || 0} 处` },
         { kind: "result", text: `真实模型返回：${task.candidateNo} · ${task.riskLevel} · ${task.relationType}` },
       ];
-      progressRun.stages[3].desc = actualTools.length
+      const toolSummary = actualTools.length
         ? `真实工具调用 ${actualTools.length} 次：${actualTools.join(" → ")}`
         : "真实模型已返回；本次未捕获到工具调用日志";
+      progressRun.stages[3].desc = `${toolSummary} · 知识库命中 ${knowledgeHits.length} 条`;
       progressRun.llmExpanded = false;
       progressRun.percent = 94;
       progressRun.stages.push({ ...PROGRESS_PHASES[4], status: task.status === "CONFIRMED" ? "done" : "running" });
@@ -3247,6 +3612,18 @@ li { margin-bottom: 8px; }
         withViewTransition(renderWorkspaceDialog);
         return;
       }
+      const alertFilterButton = target.closest("[data-alert-filter]");
+      if (alertFilterButton) {
+        state.alertFilter = alertFilterButton.dataset.alertFilter;
+        withViewTransition(render);
+        return;
+      }
+      const graphScopeButton = target.closest("[data-graph-scope]");
+      if (graphScopeButton) {
+        state.graphScope = graphScopeButton.dataset.graphScope;
+        withViewTransition(renderWorkspaceDialog);
+        return;
+      }
       const completeTaskButton = target.closest("[data-toggle-task-complete]");
       if (completeTaskButton) {
         toggleTaskCompletion(completeTaskButton.dataset.toggleTaskComplete || state.taskId);
@@ -3466,7 +3843,7 @@ li { margin-bottom: 8px; }
         const file = params.get("file");
         const instant = params.get("progress") === "done";
         openTask(requestedTask, {
-          tab: ["workspace", "review", "map", "report"].includes(tab) ? tab : "workspace",
+          tab: ["workspace", "review", "graph", "map", "dashboard", "report"].includes(tab) ? tab : "workspace",
           file: file || "result",
           instant,
         });

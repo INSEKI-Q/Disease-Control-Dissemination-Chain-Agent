@@ -22,11 +22,40 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from tempfile import TemporaryDirectory
 
+from knowledge import search_knowledge
+from privacy import sanitize_agent_input
+
 
 AGENT_DIR = Path(__file__).resolve().parent
 PORT = 8100
 MAX_BODY_BYTES = 20 * 1024 * 1024
 MAX_AGENT_SECONDS = 240
+
+
+KNOWLEDGE_QUERIES = {
+    "INFLUENZA": "流感 潜伏期 传染期 临床表现 诊断 报告 预防",
+    "NOROVIRUS": "诺如 潜伏期 传染期 临床表现 暴发 报告 消毒",
+    "DENGUE": "登革热 潜伏期 传染期 临床表现 重症 预警 报告",
+    "CHIKUNGUNYA": "基孔肯雅热 潜伏期 传染期 关节痛 报告",
+    "COVID19": "新冠 潜伏期 传播 临床表现 诊断 分型 预防",
+    "TUBERCULOSIS": "肺结核 传播 潜伏期 症状 就诊 防控",
+    "HFMD": "手足口病 传播 潜伏期 重症 预防 隔离",
+    "PERTUSSIS": "百日咳 潜伏期 传染期 报告 隔离 疫苗",
+    "BRUCELLOSIS": "布鲁氏菌病 传播 潜伏期 临床表现 治疗",
+    "SFTS": "发热伴血小板减少综合征 蜱 传播 潜伏期 临床表现",
+    "MPOX": "猴痘 潜伏期 传播 临床表现 预防",
+}
+
+
+def knowledge_query_for(agent_input: dict) -> str:
+    """Build a concise, disease-specific knowledge query on the server side."""
+    code = str(agent_input.get("disease_code") or "").strip().upper()
+    normalized = re.sub(r"[\s_-]+", "", code)
+    if normalized == "COVID":  # tolerant aliases
+        normalized = "COVID19"
+    if normalized in KNOWLEDGE_QUERIES:
+        return KNOWLEDGE_QUERIES[normalized]
+    return "潜伏期 传染期 传播途径 临床表现 诊断 报告 预防"
 
 
 class ReinferHandler(BaseHTTPRequestHandler):
@@ -86,17 +115,21 @@ class ReinferHandler(BaseHTTPRequestHandler):
 
     def _run_agent(self, agent_input: dict) -> None:
         started = time.monotonic()
+        sanitized_input, privacy_report = sanitize_agent_input(agent_input)
+        knowledge_query = knowledge_query_for(sanitized_input)
         with TemporaryDirectory(prefix="ec-reinfer-") as temporary:
             work = Path(temporary)
             input_path = work / "agent-input.json"
             output_path = work / "agent-output.json"
             quality_path = work / "quality.json"
-            input_path.write_text(json.dumps(agent_input, ensure_ascii=False), encoding="utf-8")
+            input_path.write_text(json.dumps(sanitized_input, ensure_ascii=False), encoding="utf-8")
             command = [
                 sys.executable, "-X", "utf8", str(AGENT_DIR / "agent.py"),
                 "--input", str(input_path),
                 "--output", str(output_path),
                 "--quality-output", str(quality_path),
+                "--knowledge-query", knowledge_query,
+                "--knowledge-top-k", "5",
             ]
             try:
                 completed = subprocess.run(
@@ -132,6 +165,11 @@ class ReinferHandler(BaseHTTPRequestHandler):
             stdout = completed.stdout or ""
             tool_calls = re.findall(r"\[工具 (.+?) 返回\]", stdout)
             model_steps = len(re.findall(r"\[第\d+步模型输出\]", stdout))
+            knowledge = (quality or {}).get("knowledge") or {
+                "query": knowledge_query,
+                "topK": 5,
+                "hits": [],
+            }
             self._send_json(200, {
                 "ok": True,
                 "model": os.getenv("LLM_MODEL", "deepseek-chat"),
@@ -142,6 +180,8 @@ class ReinferHandler(BaseHTTPRequestHandler):
                 "quality": quality,
                 "toolCalls": tool_calls,
                 "modelSteps": model_steps,
+                "knowledge": knowledge,
+                "privacy": privacy_report,
                 "log": (completed.stderr or "")[-2000:],
             })
             print(f"rerun ok model={os.getenv('LLM_MODEL', 'deepseek-chat')} durationMs={elapsed_ms}", flush=True)

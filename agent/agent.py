@@ -84,6 +84,11 @@ def main(argv=None) -> int:
                 args.knowledge_top_k,
             )
             print(f"知识库命中：{len(knowledge_hits)} 条", file=sys.stderr)
+            quality_report["knowledge"] = {
+                "query": args.knowledge_query,
+                "topK": args.knowledge_top_k,
+                "hits": knowledge_hits or [],
+            }
             if knowledge_hits:
                 print(
                     "知识库命中编号："

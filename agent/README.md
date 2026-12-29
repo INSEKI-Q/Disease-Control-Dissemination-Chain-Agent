@@ -153,6 +153,8 @@ hits = search_knowledge("INFLUENZA", "流感 潜伏期", topK=5)
 
 当前共有 **96条**条目、**21个来源**：原有60条（流感14、动物源性流感9、诺如15、登革/基孔肯雅14、流调表6、基础概念2）+ 2026-12-29网络补充36条（新冠5、肺结核3、手足口病4、百日咳4、布鲁氏菌病4、SFTS4、猴痘3、2026报告卡4、信息报告管理5）；`knowledge/entries/` 下按病种/资料分8个JSON文件。每条有 `knowledgeId/title/diseaseCodes/category/source/version/sourceLocation/tags/snippet` 等字段，返回 hits 至少含报告要求的 `knowledgeId/title/source/version/snippet/score`。检索支持病种别名（流感/INFLUENZA、诺如/NOROVIRUS等）、中文二元词匹配、同分按来源权重；无命中/资料不可用按报告兜底返回 `[]`，参数为空抛 `KB-4001`。每次search重新加载条目，增补新JSON文件无需改代码。默认仍可传入空知识片段，不影响旧调用。
 
+前端“重新 AI 推理”现在会自动按 `disease_code` 生成知识库查询，调用桥接时传 `--knowledge-query`/`--knowledge-top-k 5`；`quality.knowledge` 保存命中条目，结果页展示知识库引用。进入 Agent 前另有 `privacy/pii_guard.py` 做敏感字段移除与手机号/证件号/邮箱/姓名掩码，桥接返回脱敏统计。
+
 `prompt_assembler.py` 的 `knowledge_hits` 仍直接接受上述 hits。CLI 可选启用：
 
 ```powershell
