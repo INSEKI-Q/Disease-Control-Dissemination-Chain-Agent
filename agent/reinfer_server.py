@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -128,6 +129,9 @@ class ReinferHandler(BaseHTTPRequestHandler):
             except (ValueError, OSError) as exc:
                 self._send_json(502, {"ok": False, "error": f"Agent 输出解析失败：{exc}", "durationMs": elapsed_ms})
                 return
+            stdout = completed.stdout or ""
+            tool_calls = re.findall(r"\[工具 (.+?) 返回\]", stdout)
+            model_steps = len(re.findall(r"\[第\d+步模型输出\]", stdout))
             self._send_json(200, {
                 "ok": True,
                 "model": os.getenv("LLM_MODEL", "deepseek-chat"),
@@ -136,6 +140,8 @@ class ReinferHandler(BaseHTTPRequestHandler):
                 "mode": "real-llm",
                 "result": result,
                 "quality": quality,
+                "toolCalls": tool_calls,
+                "modelSteps": model_steps,
                 "log": (completed.stderr or "")[-2000:],
             })
             print(f"rerun ok model={os.getenv('LLM_MODEL', 'deepseek-chat')} durationMs={elapsed_ms}", flush=True)

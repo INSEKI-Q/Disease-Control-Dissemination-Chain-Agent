@@ -2915,6 +2915,37 @@ body.logged-out .app-header {
   }
 }
 
+.task-complete-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 5px;
+  color: #788796;
+  background: #f4f7fa;
+  border: 1px solid #d8e1e9;
+  border-radius: 2px;
+  font-size: 9px;
+  line-height: 1.5;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.task-complete-badge.done {
+  color: #286345;
+  background: #edf8f1;
+  border-color: #a9d5ba;
+  font-weight: 600;
+}
+
+.complete-task-button {
+  color: #285d48;
+  border-color: #9ac8ad;
+  background: #f1faf5;
+}
+
+.complete-task-button:hover {
+  background: #e4f5eb;
+}
+
 .push-chain {
   color: #63758a;
   font-size: 10px;

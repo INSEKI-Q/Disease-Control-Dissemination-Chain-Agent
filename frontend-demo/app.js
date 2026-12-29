@@ -360,6 +360,7 @@
     caseQuery: "",
     caseType: "all",
     mapDay: "all",
+    mapPerson: "source",
   };
 
   let toastTimer = null;
@@ -699,6 +700,14 @@
     return `<span class="status-label" data-tone="${meta.tone}">${escapeHtml(meta.label)}</span>`;
   }
 
+  function taskCompletionBadge(task, compact = false) {
+    const completed = task.taskCompleted === true;
+    const label = completed
+      ? compact ? "已完成" : "✓ 工作台任务已完成"
+      : compact ? "未完成" : "工作台任务未完成";
+    return `<span class="task-complete-badge ${completed ? "done" : ""}">${label}</span>`;
+  }
+
   function pushChainText(task) {
     if (!task.pushChain || task.pushChain.length === 0) return "—";
     return task.pushChain.map((item) => `${item.stage} ${item.name}`).join(" → ");
@@ -763,7 +772,7 @@
           ${tasks.map((task) => `
             <tr>
               <td><button class="task-title-button" type="button" data-open-task="${escapeHtml(task.id)}">${escapeHtml(task.title)}<span class="task-subline">${escapeHtml(task.id)}</span></button></td>
-              <td>${statusLabel(task.status)}</td>
+              <td>${statusLabel(task.status)} ${taskCompletionBadge(task, true)}</td>
               <td>${escapeHtml(task.diseaseName)}</td>
               <td class="task-subline" style="margin-top:0;font-family:inherit;">${escapeHtml(task.updated)}</td>
               ${showPushChain ? `<td><span class="push-chain">${escapeHtml(pushChainText(task))}</span></td>` : ""}
@@ -1976,14 +1985,8 @@ li { margin-bottom: 8px; }
       make("source", day3, "08:00", "18:00", homeSource, "居家健康监测", "流调笔录（演示）"),
       make("target", day3, "08:00", "18:00", homeTarget, "居家健康监测", "流调笔录（演示）"),
     ];
-    // Two people can share the same venue coordinates. Offset only the map
-    // drawing position by about 20 metres so both markers remain clickable.
-    stops.forEach((stop) => {
-      if (stop.person === "target") {
-        stop.lng = Number((stop.lng + 0.00028).toFixed(6));
-        stop.lat = Number((stop.lat - 0.00020).toFixed(6));
-      }
-    });
+    // Keep the verified coordinates untouched. Marker collisions are handled
+    // by AMap.Pixel offsets in mountRouteMap, not by moving POI coordinates.
     ["source", "target"].forEach((personKey) => {
       stops
         .filter((stop) => stop.person === personKey)
@@ -1994,6 +1997,17 @@ li { margin-bottom: 8px; }
       stop.precision = stop.type === "RESIDENCE"
         ? "社区居委会参考点（仅社区级，不定位到户）"
         : "高德 PlaceSearch 公开 POI";
+    });
+    ["source", "target"].forEach((personKey) => {
+      const seen = new Map();
+      stops
+        .filter((stop) => stop.person === personKey)
+        .sort((a, b) => a.order - b.order)
+        .forEach((stop) => {
+          const key = `${stop.lng.toFixed(6)},${stop.lat.toFixed(6)}`;
+          stop.samePlaceOrder = seen.get(key) || 0;
+          seen.set(key, stop.samePlaceOrder + 1);
+        });
     });
     const dayLabels = {
       [day1]: "暴露日 · 重点场所 + 商场停留",
@@ -2172,7 +2186,7 @@ li { margin-bottom: 8px; }
         const marker = new AMap.Marker({
           position: [stop.lng, stop.lat],
           anchor: "bottom-center",
-          offset: new AMap.Pixel(stop.person === "source" ? -45 : 45, 0),
+          offset: new AMap.Pixel(stop.person === "source" ? -45 : 45, -46 * (stop.samePlaceOrder || 0)),
           content: routeMarkerHtml(stop, index),
           zIndex: stop.critical ? 130 : stop.crowded || stop.mall ? 120 : 110,
         });
@@ -2186,12 +2200,11 @@ li { margin-bottom: 8px; }
       });
       const groups = new Map();
       shown.forEach((stop) => {
-        const key = `${stop.person}|${stop.date}`;
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(stop);
+        if (!groups.has(stop.person)) groups.set(stop.person, []);
+        groups.get(stop.person).push(stop);
       });
       groups.forEach((group) => {
-        const sorted = group.slice().sort((a, b) => a.start.localeCompare(b.start));
+        const sorted = group.slice().sort((a, b) => `${a.date}T${a.start}`.localeCompare(`${b.date}T${b.start}`));
         if (sorted.length < 2) return;
         const person = data.persons[sorted[0].person];
         const line = new AMap.Polyline({
@@ -2240,6 +2253,7 @@ li { margin-bottom: 8px; }
           <div class="workspace-title">
             <h1>${escapeHtml(task.title)}</h1>
             ${statusLabel(task.status)}
+            ${taskCompletionBadge(task)}
           </div>
           <div class="workspace-meta">
             <span class="mono">${escapeHtml(task.id)}</span>
@@ -2247,10 +2261,12 @@ li { margin-bottom: 8px; }
             <span>${escapeHtml(task.diseaseName)}</span>
             <span>${escapeHtml(task.riskLabel)}</span>
             <span>version ${task.versionNo}</span>
+            ${task.taskCompleted ? `<span>完成于 ${escapeHtml(task.completedAt || "")} · ${escapeHtml(task.completedBy || "数据管理员")}</span>` : ""}
           </div>
           ${hasGlobalTaskView() ? `<div class="push-chain-line">推送链：${escapeHtml(pushChainText(task))}</div>` : ""}
         </div>
         <div class="workspace-actions">
+          ${hasPerm("data:import") ? `<button class="btn btn-small complete-task-button" type="button" data-toggle-task-complete>${task.taskCompleted ? "取消已完成" : "标记为已完成"}</button>` : ""}
           ${canReview() ? `<button class="btn btn-small rerun-ai" type="button" data-rerun-ai title="初审 / 终审可对已推送的任务重新运行 AI 推理"${state.aiRerunPending ? " disabled" : ""}>${state.aiRerunPending ? "真实模型推理中…" : "重新 AI 推理"}</button>` : ""}
           ${state.progressHidden ? `<button class="pane-split workspace-progress-restore" type="button" data-toggle-progress title="显示推理进度" aria-label="显示推理进度">${splitPaneIcon()}</button>` : ""}
         </div>
@@ -2289,6 +2305,7 @@ li { margin-bottom: 8px; }
     state.progressHidden = false;
     state.aiRerunPending = false;
     state.mapDay = "all";
+    state.mapPerson = "source";
     state.pushFeedback = null;
     state.inputFiles = (Array.isArray(task.files) && task.files.length ? task.files : DEFAULT_INPUT_FILES).map((file) => ({ ...file }));
     state.uploads = [];
@@ -2542,6 +2559,26 @@ li { margin-bottom: 8px; }
     toast(`推送成功：已推送给 ${leader.name}`);
   }
 
+  function toggleTaskCompletion(taskId = state.taskId) {
+    const task = taskId ? taskById(taskId) : currentTask();
+    if (!task || !hasPerm("data:import")) {
+      toast("只有数据管理员可以设置任务完成状态");
+      return;
+    }
+    task.taskCompleted = !task.taskCompleted;
+    task.completedAt = task.taskCompleted ? nowLabel() : null;
+    task.completedBy = task.taskCompleted ? currentRole().name : null;
+    state.pushFeedback = {
+      taskId: task.id,
+      time: nowLabel(),
+      message: task.taskCompleted ? "工作台任务已完成：数据管理员已确认完成" : "工作台任务已恢复为未完成",
+    };
+    if (state.taskId === task.id) renderWorkspaceDialog();
+    else render();
+    void persistTask(task);
+    toast(task.taskCompleted ? "任务已标记为已完成" : "已取消任务完成状态");
+  }
+
   function applyRealInference(task, candidate, payload) {
     const oldSource = task.sourceCase;
     const oldTarget = task.targetCase;
@@ -2570,6 +2607,8 @@ li { margin-bottom: 8px; }
       mode: "real-llm",
       status: "success",
       candidateNo: task.candidateNo,
+      modelSteps: payload.modelSteps || 0,
+      toolCalls: payload.toolCalls || [],
     };
   }
 
@@ -2595,7 +2634,7 @@ li { margin-bottom: 8px; }
       ],
       llmEvents: [
         { kind: "round", text: "已生成 agent-input-v0.2，提交真实 Agent 推理（非离线 mock）…" },
-        { kind: "tool", text: "调用工具 tool · agent.py → DeepSeek 大模型" },
+        { kind: "tool", text: "等待 DeepSeek 多轮推理及实际工具调用返回…" },
       ],
       llmExpanded: true,
       finished: false,
@@ -2619,8 +2658,17 @@ li { margin-bottom: 8px; }
       const candidate = payload.result?.candidate_links?.[0];
       if (!candidate) throw new Error("Agent 运行成功，但没有返回 candidate_links");
       applyRealInference(task, candidate, payload);
+      const actualTools = Array.isArray(payload.toolCalls) ? payload.toolCalls : [];
+      const modelSteps = Number(payload.modelSteps) || 0;
       progressRun.stages[3].status = "done";
-      progressRun.llmEvents.push({ kind: "result", text: `真实模型返回：${task.candidateNo} · ${task.riskLevel} · ${task.relationType}` });
+      progressRun.llmEvents = [
+        { kind: "round", text: `真实 Agent：${modelSteps || "多"} 轮模型输出` },
+        ...actualTools.map((tool, index) => ({ kind: "tool", text: `调用工具 tool · ${tool}（第 ${index + 1} 次）` })),
+        { kind: "result", text: `真实模型返回：${task.candidateNo} · ${task.riskLevel} · ${task.relationType}` },
+      ];
+      progressRun.stages[3].desc = actualTools.length
+        ? `真实工具调用 ${actualTools.length} 次：${actualTools.join(" → ")}`
+        : "真实模型已返回；本次未捕获到工具调用日志";
       progressRun.llmExpanded = false;
       progressRun.percent = 94;
       progressRun.stages.push({ ...PROGRESS_PHASES[4], status: task.status === "CONFIRMED" ? "done" : "running" });
@@ -2672,6 +2720,9 @@ li { margin-bottom: 8px; }
       confirmedCount: 0,
       candidateCount: 1,
       versionNo: 1,
+      taskCompleted: false,
+      completedAt: null,
+      completedBy: null,
       responsibleLeaderIds: disease.leaders,
       pushChain: [
         { stage: "上传", name: state.role === "data_admin" ? "数据管理员" : state.role === "admin" ? "系统管理员" : "当前用户", time: "刚刚" },
@@ -3116,6 +3167,11 @@ li { margin-bottom: 8px; }
       if (mapPersonButton) {
         state.mapPerson = mapPersonButton.dataset.mapPerson;
         renderWorkspaceDialog();
+        return;
+      }
+      const completeTaskButton = target.closest("[data-toggle-task-complete]");
+      if (completeTaskButton) {
+        toggleTaskCompletion(completeTaskButton.dataset.toggleTaskComplete || state.taskId);
         return;
       }
       const removeFile = target.closest("[data-remove-file]");
