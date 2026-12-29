@@ -359,6 +359,7 @@
     taskDateTo: "",
     caseQuery: "",
     caseType: "all",
+    mapDay: "all",
   };
 
   let toastTimer = null;
@@ -367,6 +368,11 @@
   let progressToken = 0;
   let uploadToken = 0;
   const taskSaveQueue = new Map();
+  let routeMapInstance = null;
+  let routeMapGeneration = 0;
+  let routeMapMarkers = [];
+  let routeMapInfoWindow = null;
+  let amapLoadPromise = null;
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -660,6 +666,8 @@
     state.token = null;
     state.role = "reviewer";
     state.page = "home";
+    routeMapGeneration += 1;
+    disposeRouteMap();
     state.taskId = null;
     state.pushFeedback = null;
     state.aiRerunPending = false;
@@ -1291,7 +1299,10 @@
       <div class="candidate-preview">
         <div class="candidate-preview-head">
           <div><strong>${confirmed ? "正式传播链结果" : "候选传播链结果"}</strong><span class="mono">${escapeHtml(confirmed ? task.confirmedLinkNo : task.candidateNo)}</span></div>
-          ${canReview() ? `<button class="text-button" type="button" data-ws-view="review">进入${reviewLabel}修改审核 →</button>` : ""}
+          <div class="candidate-preview-actions">
+            ${canReview() ? `<button class="text-button" type="button" data-ws-view="review">进入${reviewLabel}修改审核 →</button>` : ""}
+            <button class="text-button map-entry" type="button" data-ws-view="map">${confirmed ? "查看正式链行动路径 →" : "查看候选链行动路径 →"}</button>
+          </div>
         </div>
         <section class="result-section">
           <h3>人员传播链</h3>
@@ -1898,6 +1909,306 @@ li { margin-bottom: 8px; }
     }
   }
 
+  function shiftDateText(value, days) {
+    const date = new Date(`${value}T00:00:00`);
+    date.setDate(date.getDate() + days);
+    const pad = (number) => String(number).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  }
+
+  const ROUTE_TYPE_LABEL = {
+    RESIDENCE: "居住地",
+    COMMUNITY: "社区活动中心",
+    MALL: "商场",
+    MEDICAL: "采样点",
+    SCHOOL: "学校",
+    RESTAURANT: "餐厅",
+  };
+
+  const ROUTE_VENUE_GEO = {
+    "T20261228-004": { lng: 120.1648, lat: 30.2545, address: "杭州市上城区湖滨街道社区活动中心" },
+    "T20261228-003": { lng: 120.1746, lat: 30.2623, address: "杭州市上城区湖滨街道某餐厅" },
+    "T20261228-002": { lng: 120.1832, lat: 30.2490, address: "杭州市上城区小营街道某社区活动场所" },
+    "T20261228-001": { lng: 120.1550, lat: 30.2680, address: "杭州市上城区湖滨街道某学校" },
+  };
+
+  function movementRouteData(task) {
+    const venue = venueDetails(task);
+    const venueGeo = ROUTE_VENUE_GEO[task.id] || ROUTE_VENUE_GEO["T20261228-004"];
+    const day1 = task.exposureStart.slice(0, 10);
+    const day2 = shiftDateText(day1, 1);
+    const day3 = shiftDateText(day1, 2);
+    const sourceStart = task.exposureStart.slice(11, 16);
+    const sourceEnd = task.exposureEnd.slice(11, 16);
+    const targetStart = addMinutes(task.exposureStart, 30).slice(11, 16);
+    const sourcePerson = taskSourcePerson(task);
+    const targetPerson = taskTargetPerson(task);
+    const sourceLabel = task.relationType === "COMMON_EXPOSURE" ? "同场暴露人员 A" : "指示病例";
+    const targetLabel = task.relationType === "COMMON_EXPOSURE" ? "同场暴露人员 B" : "关联病例";
+    const persons = {
+      source: { key: "source", code: sourcePerson, caseNo: task.sourceCase, label: sourceLabel, color: "#b54a3d" },
+      target: { key: "target", code: targetPerson, caseNo: task.targetCase, label: targetLabel, color: "#2f73a4" },
+    };
+    const homeSource = { name: "湖滨街道某小区（来源病例居住地）", address: "杭州市上城区湖滨街道", lng: 120.1609, lat: 30.2574, type: "RESIDENCE", crowded: false };
+    const homeTarget = { name: "湖滨街道某小区（关联病例居住地）", address: "杭州市上城区湖滨街道", lng: 120.1723, lat: 30.2578, type: "RESIDENCE", crowded: false };
+    const mall = { name: "湖滨银泰 in77", address: "杭州市上城区延安路 385 号", lng: 120.1688, lat: 30.2535, type: "MALL", crowded: true };
+    const clinic = { name: "湖滨街道社区卫生服务中心（采样点）", address: "杭州市上城区湖滨街道", lng: 120.1745, lat: 30.2575, type: "MEDICAL", crowded: false };
+    const mainVenue = {
+      name: task.venueName,
+      address: venueGeo.address,
+      lng: venueGeo.lng,
+      lat: venueGeo.lat,
+      type: venue.type,
+      crowded: ["MALL", "SCHOOL", "RESTAURANT"].includes(venue.type),
+    };
+    const make = (person, date, start, end, point, activity, evidence, flags = {}) => ({
+      person, date, start, end, ...point, activity, evidence, ...flags,
+    });
+    const stops = [
+      make("source", day1, "08:00", "11:30", homeSource, "居家 / 晨间活动", "流调笔录（演示）"),
+      make("target", day1, "09:00", "12:00", homeTarget, "居家 / 上午活动", "流调笔录（演示）"),
+      make("source", day1, sourceStart, sourceEnd, mainVenue, "参加场所活动", task.evidence[0] || "活动轨迹", { critical: true }),
+      make("target", day1, targetStart, sourceEnd, mainVenue, "同场所活动，轨迹重叠", task.evidence[1] || "活动轨迹", { critical: true }),
+      make("source", day1, "16:20", "17:30", mall, "购物、室内停留", "补充轨迹 POI（演示）", { mall: true }),
+      make("target", day1, "16:20", "17:30", mall, "购物、室内停留", "补充轨迹 POI（演示）", { mall: true }),
+      make("source", day2, "09:30", "09:55", clinic, "咽拭子采样", task.evidence.find((item) => item.startsWith("LAB")) || "采样检测结果（演示）"),
+      make("target", day2, "10:05", "10:25", clinic, "咽拭子采样", task.evidence.find((item) => item.startsWith("LAB")) || "采样检测结果（演示）"),
+      make("source", day3, "08:00", "18:00", homeSource, "居家健康监测", "流调笔录（演示）"),
+      make("target", day3, "08:00", "18:00", homeTarget, "居家健康监测", "流调笔录（演示）"),
+    ];
+    // Two people can share the same venue coordinates. Offset only the map
+    // drawing position by about 20 metres so both markers remain clickable.
+    stops.forEach((stop) => {
+      if (stop.person === "target") {
+        stop.lng = Number((stop.lng + 0.00028).toFixed(6));
+        stop.lat = Number((stop.lat - 0.00020).toFixed(6));
+      }
+    });
+    const dayLabels = {
+      [day1]: "暴露日 · 重点场所 + 商场停留",
+      [day2]: "采样检测 · 同日到访采样点",
+      [day3]: "居家隔离 / 健康监测",
+    };
+    const days = [...new Set(stops.map((stop) => stop.date))].sort().map((date) => ({ date, label: dayLabels[date] || "行动轨迹" }));
+    return { persons, stops, days, confirmed: task.status === "CONFIRMED", linkNo: task.status === "CONFIRMED" ? task.confirmedLinkNo : task.candidateNo };
+  }
+
+  function routeDuration(stop) {
+    const toMinutes = (value) => { const [hours, minutes] = value.split(":").map(Number); return hours * 60 + minutes; };
+    const duration = Math.max(0, toMinutes(stop.end) - toMinutes(stop.start));
+    return duration >= 60 ? `${(duration / 60).toFixed(duration % 60 === 0 ? 0 : 1)} 小时` : `${duration} 分钟`;
+  }
+
+  function routeDisplayType(stop) {
+    if (stop.mall) return "人多重点场所";
+    if (stop.critical) return "重点暴露节点";
+    return ROUTE_TYPE_LABEL[stop.type] || stop.type;
+  }
+
+  function renderRouteStopList(data, stopList) {
+    return stopList.map((stop) => {
+      const originalIndex = data.stops.indexOf(stop);
+      const person = data.persons[stop.person];
+      return `
+        <button class="route-stop-item ${stop.critical ? "is-critical" : ""} ${stop.crowded ? "is-crowded" : ""}" type="button" data-route-stop="${originalIndex}">
+          <time>${escapeHtml(stop.date.slice(5))} ${escapeHtml(stop.start)}–${escapeHtml(stop.end)}</time>
+          <span><b>${escapeHtml(stop.name)}</b><em><i style="background:${person.color}"></i>${escapeHtml(person.label)} · ${escapeHtml(routeDisplayType(stop))}</em></span>
+        </button>`;
+    }).join("");
+  }
+
+  function renderRouteMapPanel(task) {
+    const data = movementRouteData(task);
+    const isSelected = data.days.some((day) => day.date === state.mapDay);
+    const selected = isSelected ? state.mapDay : "all";
+    const stopList = selected === "all" ? data.stops : data.stops.filter((stop) => stop.date === selected);
+    return `
+      <div class="subpage route-map-page">
+        <div class="subpage-heading route-map-heading">
+          <div>
+            <h2>感染人员行动路径</h2>
+            <p>${data.confirmed ? "正式链" : "候选链"} ${escapeHtml(data.linkNo || "")} · 点击地图标记查看地点、时间、活动、证据；可按天筛选关键时间节点。</p>
+          </div>
+          <span class="route-map-kind ${data.confirmed ? "confirmed" : ""}">${data.confirmed ? "正式链 ACTIVE" : "候选链"}</span>
+        </div>
+        <div class="route-day-strip" role="tablist" aria-label="按天查看行动路径">
+          <button class="route-day-button ${selected === "all" ? "active" : ""}" type="button" data-map-day="all"><strong>全部</strong><span>${data.days.length} 天完整路径</span></button>
+          ${data.days.map((day) => `<button class="route-day-button ${selected === day.date ? "active" : ""}" type="button" data-map-day="${day.date}"><strong>${escapeHtml(day.date.slice(5))}</strong><span>${escapeHtml(day.label)}</span></button>`).join("")}
+        </div>
+        <div class="route-map-layout">
+          <aside class="route-map-side">
+            <div class="route-legend">
+              ${Object.values(data.persons).map((person) => `<span><i style="background:${person.color}"></i>${escapeHtml(person.label)} <code>${escapeHtml(person.code)}</code></span>`).join("")}
+            </div>
+            <div class="route-side-heading"><strong>${selected === "all" ? "全部时间节点" : selected}</strong><span>${stopList.length} 个节点</span></div>
+            <div class="route-stop-list">${renderRouteStopList(data, stopList)}</div>
+            <div class="route-legend-note">
+              <span><i class="route-key-dot crowded"></i>人多重点场所（商场、学校等）</span>
+              <span><i class="route-key-dot critical"></i>重点暴露节点（同场所轨迹重叠）</span>
+            </div>
+            <p class="route-map-note">路线依据当前任务的传播链、轨迹和流调记录绘制。居住地、商场和采样点为演示 POI 坐标，正式接入时可替换为上传轨迹中的真实经纬度或后端地理编码结果。</p>
+          </aside>
+          <div class="route-map-stage">
+            <div id="routeMap" class="route-map-canvas"><div class="route-map-loading">正在加载高德地图…</div></div>
+            <div id="routeMapError" class="route-map-error" hidden></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function disposeRouteMap() {
+    if (routeMapInstance) {
+      try { routeMapInstance.destroy(); } catch (error) { /* map already detached */ }
+      routeMapInstance = null;
+    }
+    routeMapMarkers = [];
+    routeMapInfoWindow = null;
+  }
+
+  function ensureAmap() {
+    if (window.AMap) return Promise.resolve(window.AMap);
+    if (amapLoadPromise) return amapLoadPromise;
+    const config = window.AMAP_CONFIG || {};
+    if (!config.key) {
+      return Promise.reject(new Error("未配置高德地图 Key，请参考 map-config.example.js 创建 map-config.js"));
+    }
+    amapLoadPromise = new Promise((resolve, reject) => {
+      window._AMapSecurityConfig = { ...(window._AMapSecurityConfig || {}), securityJsCode: config.securityJsCode || "" };
+      const script = document.createElement("script");
+      script.async = true;
+      script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(config.key)}`;
+      script.onload = () => {
+        if (window.AMap) resolve(window.AMap);
+        else { amapLoadPromise = null; reject(new Error("高德地图脚本已加载，但 AMap 对象不可用")); }
+      };
+      script.onerror = () => { amapLoadPromise = null; reject(new Error("高德地图脚本加载失败，请检查网络或 Key 域名限制")); };
+      document.head.appendChild(script);
+    });
+    return amapLoadPromise;
+  }
+
+  function routeInfoHtml(stop, data) {
+    const person = data.persons[stop.person];
+    return `
+      <div class="route-info-window">
+        <div class="route-info-title"><strong>${escapeHtml(stop.name)}</strong><span class="${stop.crowded ? "crowded" : stop.critical ? "critical" : ""}">${escapeHtml(routeDisplayType(stop))}</span></div>
+        <dl>
+          <dt>时间</dt><dd>${escapeHtml(stop.date)} ${escapeHtml(stop.start)}–${escapeHtml(stop.end)} · 停留 ${escapeHtml(routeDuration(stop))}</dd>
+          <dt>人员</dt><dd>${escapeHtml(person.label)} · ${escapeHtml(person.caseNo)} · ${escapeHtml(person.code)}</dd>
+          <dt>活动</dt><dd>${escapeHtml(stop.activity)}</dd>
+          <dt>地址</dt><dd>${escapeHtml(stop.address)}</dd>
+          <dt>场所类型</dt><dd>${escapeHtml(ROUTE_TYPE_LABEL[stop.type] || stop.type)}${stop.crowded ? " · 人多重点场所" : ""}</dd>
+          <dt>口罩</dt><dd>${stop.critical || stop.mall ? "未戴口罩" : "—"}</dd>
+          <dt>证据</dt><dd>${escapeHtml(stop.evidence)}</dd>
+        </dl>
+      </div>
+    `;
+  }
+
+  function routeMarkerHtml(stop, index) {
+    const person = stop.person === "source" ? "A" : "B";
+    const classes = ["route-pin", stop.crowded || stop.mall ? "is-crowded" : "", stop.critical ? "is-critical" : ""].filter(Boolean).join(" ");
+    return `
+      <div class="${classes}" data-route-pin="${index}">
+        <span class="route-pin-dot" style="background:${stop.person === "source" ? "#b54a3d" : "#2f73a4"}">${person}</span>
+        <span class="route-pin-copy"><b>${escapeHtml(stop.name)}</b><em>${escapeHtml(stop.date.slice(5))} ${escapeHtml(stop.start)} · ${escapeHtml(routeDisplayType(stop))}</em></span>
+      </div>
+    `;
+  }
+
+  async function mountRouteMap(task) {
+    const token = ++routeMapGeneration;
+    const container = $("#routeMap");
+    if (!container) return;
+    try {
+      const AMap = await ensureAmap();
+      if (token !== routeMapGeneration || !$("#routeMap") || state.wsView !== "map" || state.taskId !== task.id) return;
+      const data = movementRouteData(task);
+      const selected = data.days.some((day) => day.date === state.mapDay) ? state.mapDay : "all";
+      const shown = selected === "all" ? data.stops : data.stops.filter((stop) => stop.date === selected);
+      if (shown.length === 0) {
+        container.innerHTML = '<div class="route-map-loading">当前日期没有路径节点</div>';
+        return;
+      }
+      disposeRouteMap();
+      container.innerHTML = "";
+      routeMapInstance = new AMap.Map("routeMap", {
+        zoom: 14,
+        center: [120.1672, 30.2555],
+        mapStyle: "amap://styles/light",
+        viewMode: "2D",
+      });
+      const map = routeMapInstance;
+      routeMapInfoWindow = new AMap.InfoWindow({ isCustom: true, offset: new AMap.Pixel(0, -12) });
+      map.on("click", () => {
+        if (routeMapInfoWindow) routeMapInfoWindow.close();
+      });
+      const markerByIndex = new Map();
+      shown.forEach((stop) => {
+        const index = data.stops.indexOf(stop);
+        const marker = new AMap.Marker({
+          position: [stop.lng, stop.lat],
+          anchor: "bottom-center",
+          offset: new AMap.Pixel(stop.person === "source" ? -45 : 45, 0),
+          content: routeMarkerHtml(stop, index),
+          zIndex: stop.critical ? 130 : stop.crowded || stop.mall ? 120 : 110,
+        });
+        marker.on("click", () => {
+          routeMapInfoWindow.setContent(`<div class="route-info-shell">${routeInfoHtml(stop, data)}</div>`);
+          routeMapInfoWindow.open(map, marker.getPosition());
+        });
+        map.add(marker);
+        routeMapMarkers.push(marker);
+        markerByIndex.set(index, marker);
+      });
+      const groups = new Map();
+      shown.forEach((stop) => {
+        const key = `${stop.person}|${stop.date}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(stop);
+      });
+      groups.forEach((group) => {
+        const sorted = group.slice().sort((a, b) => a.start.localeCompare(b.start));
+        if (sorted.length < 2) return;
+        const person = data.persons[sorted[0].person];
+        const line = new AMap.Polyline({
+          path: sorted.map((stop) => [stop.lng, stop.lat]),
+          strokeColor: person.color,
+          strokeWeight: 4,
+          strokeOpacity: 0.9,
+          strokeStyle: "solid",
+          showDir: true,
+          zIndex: 80,
+        });
+        map.add(line);
+      });
+      map.setFitView(routeMapMarkers, false, [70, 70, 70, 70], 16);
+      document.querySelectorAll("[data-route-stop]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const index = Number(button.dataset.routeStop);
+          const stop = data.stops[index];
+          const marker = markerByIndex.get(index);
+          if (stop && marker) {
+            routeMapInfoWindow.setContent(`<div class="route-info-shell">${routeInfoHtml(stop, data)}</div>`);
+            routeMapInfoWindow.open(map, marker.getPosition());
+            map.setZoomAndCenter(17, [stop.lng, stop.lat]);
+          }
+        });
+      });
+    } catch (error) {
+      if (token !== routeMapGeneration) return;
+      const message = error instanceof Error ? error.message : String(error);
+      const errorBox = $("#routeMapError");
+      if (errorBox) {
+        errorBox.hidden = false;
+        errorBox.innerHTML = `<strong>高德地图暂不可用</strong><span>${escapeHtml(message)}</span><span>左侧时间节点列表仍可查看路径数据。</span>`;
+      }
+      const loading = container?.querySelector(".route-map-loading");
+      if (loading) loading.textContent = "地图加载失败，详见右侧提示。";
+    }
+  }
+
   function renderWorkspaceContent(task) {
     if (state.wsView === "review" && !canReview()) state.wsView = "workspace";
     const reviewTabLabel = hasPerm("link:final_approve") && !hasPerm("link:initial_review") ? "终审" : "初审";
@@ -1925,11 +2236,13 @@ li { margin-bottom: 8px; }
       <nav class="workspace-tabs" aria-label="工作区页签">
         <button class="workspace-tab ${state.wsView === "workspace" ? "active" : ""}" type="button" data-ws-view="workspace">工作区</button>
         ${canReview() ? `<button class="workspace-tab ${state.wsView === "review" ? "active" : ""}" type="button" data-ws-view="review">${reviewTabLabel}</button>` : ""}
+        <button class="workspace-tab ${state.wsView === "map" ? "active" : ""}" type="button" data-ws-view="map">行动路径</button>
         <button class="workspace-tab ${state.wsView === "report" ? "active" : ""}" type="button" data-ws-view="report">报告</button>
       </nav>
       <div class="workspace-body">
         ${state.wsView === "workspace" ? `<div class="workspace-viewport"><div class="workspace-grid ${state.progressHidden ? "progress-hidden" : ""}">${renderFilePane(task)}${renderPreviewPane(task)}${renderProgressPane(task)}</div></div>` : ""}
         ${state.wsView === "review" ? renderReviewPanel(task) : ""}
+        ${state.wsView === "map" ? renderRouteMapPanel(task) : ""}
         ${state.wsView === "report" ? renderReportPanel(task) : ""}
       </div>
     `;
@@ -1938,8 +2251,11 @@ li { margin-bottom: 8px; }
   function renderWorkspaceDialog() {
     const task = currentTask();
     if (!task) return;
+    routeMapGeneration += 1;
+    disposeRouteMap();
     $("#workspaceDialogTitle").textContent = "任务工作区";
     $("#workspaceDialogBody").innerHTML = renderWorkspaceContent(task);
+    if (state.wsView === "map") void mountRouteMap(task);
   }
 
   function openTask(taskId, options = {}) {
@@ -1950,6 +2266,7 @@ li { margin-bottom: 8px; }
     state.selectedFile = options.file || "result";
     state.progressHidden = false;
     state.aiRerunPending = false;
+    state.mapDay = "all";
     state.pushFeedback = null;
     state.inputFiles = (Array.isArray(task.files) && task.files.length ? task.files : DEFAULT_INPUT_FILES).map((file) => ({ ...file }));
     state.uploads = [];
@@ -1965,6 +2282,8 @@ li { margin-bottom: 8px; }
   function closeWorkspace() {
     progressToken += 1;
     uploadToken += 1;
+    routeMapGeneration += 1;
+    disposeRouteMap();
     progressRun = null;
     state.aiRerunPending = false;
     state.taskId = null;
@@ -2765,6 +3084,12 @@ li { margin-bottom: 8px; }
         renderWorkspaceDialog();
         return;
       }
+      const mapDayButton = target.closest("[data-map-day]");
+      if (mapDayButton) {
+        state.mapDay = mapDayButton.dataset.mapDay;
+        renderWorkspaceDialog();
+        return;
+      }
       const removeFile = target.closest("[data-remove-file]");
       if (removeFile) {
         event.stopPropagation();
@@ -2927,10 +3252,12 @@ li { margin-bottom: 8px; }
     });
 
     $("#workspaceExit").addEventListener("click", closeWorkspace);
-    $("#workspaceDialog").addEventListener("close", () => {
-      if (state.taskId) {
-        progressToken += 1;
-        progressRun = null;
+  $("#workspaceDialog").addEventListener("close", () => {
+    if (state.taskId) {
+      progressToken += 1;
+      routeMapGeneration += 1;
+      disposeRouteMap();
+      progressRun = null;
         state.taskId = null;
         render();
       }
@@ -2977,7 +3304,7 @@ li { margin-bottom: 8px; }
         const file = params.get("file");
         const instant = params.get("progress") === "done";
         openTask(requestedTask, {
-          tab: ["workspace", "review", "report"].includes(tab) ? tab : "workspace",
+          tab: ["workspace", "review", "map", "report"].includes(tab) ? tab : "workspace",
           file: file || "result",
           instant,
         });

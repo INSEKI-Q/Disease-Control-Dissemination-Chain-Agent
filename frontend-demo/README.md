@@ -1,4 +1,4 @@
-# 前端样例 v7：后端持久化 + 真实重推理/导入导出
+# 前端样例 v8：后端持久化 + 真实重推理/导入导出 + 高德行动路径
 
 这一版按 v3 反馈继续修正：退出按钮去边框、推理收起改图标、传播链预览改成完整内部字段与路径/建议，不再用简化关系图代替结果。
 
@@ -61,6 +61,32 @@
 - `GET /api/workbench/notifications` 读取当前角色的真实通知；`POST /api/workbench/notifications` 在推送时写入接收人通知。刷新后通知未读数仍在。
 - `POST /api/workbench/tasks/{taskId}/files`、`DELETE /api/workbench/tasks/{taskId}/files/{fileId}` 先做服务端权限检查（`data:import` 或初审/终审权限），再写入/删除文件；如果角色没有权限返回 403。
 - 已验证：reviewer 改 `source_case_no/source_person_code/venue_name` 后推送 → 刷新后 reviewer 不再看到 T20261228-004，expert 登录能看到且审核页仍有修改后的字段；新建任务 T20261228-005 刷新后仍存在；上传文件刷新后仍存在，删除后刷新消失。
+
+## 0.5 v8：高德地图行动路径
+
+- 工作区顶部新增 **行动路径** 选项卡，位置在“初审/终审”后面、“报告”前面。
+- 候选链预览和正式主链预览的标题右侧都新增入口：
+  - `查看候选链行动路径 →`
+  - `查看正式链行动路径 →`
+- 地图使用 **高德地图 JS API 2.0**，支持：
+  - 每个病例/人员不同颜色的行动路线；
+  - 按天筛选：全部、暴露日、采样日、居家监测日；
+  - 每个节点标注日期 + 时间 + 场所/重点类型；
+  - 重点暴露节点（同场所重叠）和人多重点场所（商场/学校/餐厅，如湖滨银泰 in77）使用红色/橙色重点样式；
+  - 点击地图标记或左侧时间节点打开详情：时间、停留时长、人员/病例、活动、地址、场所类型、口罩情况、evidence_refs；
+  - 点击标记会同时放大到对应地点。
+- 地图配置通过本地文件 `frontend-demo/map-config.js` 提供：
+
+```js
+window.AMAP_CONFIG = {
+  key: "高德 Web JS API key",
+  securityJsCode: "高德安全密钥",
+};
+```
+
+  `map-config.js` 已加入 `.gitignore`，**不要提交或推送密钥**。仓库只提交 `map-config.example.js`；本地打开地图前复制为 `map-config.js` 并填写；未配置时页面会显示“高德地图不可用”，左侧时间节点列表仍可看。
+- 当前样例中的“居住地 / 商场 / 采样点”是演示 POI 坐标，正式数据应替换为上传轨迹中的真实经纬度或由后端地理编码结果提供；重点暴露节点、场所名称、时间、evidence_refs 来自当前任务。
+- 验证结果：候选链 T20261228-004 与正式链 T20261228-001 的入口均可进入地图；AMap 脚本/瓦片请求 200；显示 10 个 Marker；点击“湖滨银泰 in77”弹窗显示时间、人员、活动、地址、口罩和证据；按 12-25 筛选剩 2 个采样点 Marker；无 JS error。
 
 ## 0.2 对传播链的理解 / 可修改边界
 
@@ -284,3 +310,7 @@ index.html?preview=reviewer&view=help
 ![使用帮助](screenshots/help.png)
 
 ![数据管理员：数据导入带真实文件输入，支持上传并解析](screenshots/manage-data-admin.png)
+
+![候选链行动路径：高德地图、按天筛选、重点场所和点击详情](screenshots/amap-route-reviewer.png)
+
+![正式主链行动路径](screenshots/amap-route-confirmed.png)
