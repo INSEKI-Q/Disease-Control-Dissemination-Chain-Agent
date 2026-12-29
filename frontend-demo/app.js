@@ -370,6 +370,10 @@
     caseType: "all",
     mapDay: "all",
     mapPerson: "source",
+    map3D: false,
+    mapHeat: false,
+    mapTimeFrom: "",
+    mapTimeTo: "",
     alertFilter: "all",
     graphScope: "all",
   };
@@ -381,6 +385,7 @@
   let uploadToken = 0;
   const taskSaveQueue = new Map();
   let routeMapInstance = null;
+  let routeMapHeatmap = null;
   let routeMapGeneration = 0;
   let routeMapMarkers = [];
   let routeMapInfoWindow = null;
@@ -2536,6 +2541,35 @@ li { margin-bottom: 8px; }
     return duration >= 60 ? `${(duration / 60).toFixed(duration % 60 === 0 ? 0 : 1)} 小时` : `${duration} 分钟`;
   }
 
+  function routeTimeMinutes(value) {
+    if (!value) return null;
+    const parts = String(value).split(":").map(Number);
+    if (parts.some((part) => Number.isNaN(part))) return null;
+    return parts[0] * 60 + (parts[1] || 0);
+  }
+
+  function stopOverlapsTime(stop, from, to) {
+    const start = routeTimeMinutes(from);
+    const end = routeTimeMinutes(to);
+    if (start === null && end === null) return true;
+    const stopStart = routeTimeMinutes(stop.start);
+    const stopEnd = routeTimeMinutes(stop.end);
+    return (start === null || stopEnd >= start) && (end === null || stopStart <= end);
+  }
+
+  function buildHeatPoints(stops) {
+    const buckets = new Map();
+    stops.forEach((stop) => {
+      const key = `${stop.lng.toFixed(6)},${stop.lat.toFixed(6)}`;
+      if (!buckets.has(key)) buckets.set(key, { lng: stop.lng, lat: stop.lat, count: 0, people: new Set(), names: new Set() });
+      const bucket = buckets.get(key);
+      bucket.count += 1;
+      bucket.people.add(stop.person);
+      bucket.names.add(stop.name);
+    });
+    return [...buckets.values()].map((bucket) => ({ ...bucket, people: [...bucket.people], names: [...bucket.names] }));
+  }
+
   function routeDisplayType(stop) {
     if (stop.mall) return "人多重点场所";
     if (stop.critical) return "重点暴露节点";
@@ -2560,9 +2594,14 @@ li { margin-bottom: 8px; }
     const selected = isSelected ? state.mapDay : "all";
     const selectedPerson = state.mapPerson === "source" || state.mapPerson === "target" ? state.mapPerson : "all";
     state.mapPerson = selectedPerson;
-    const stopList = data.stops
-      .filter((stop) => (selected === "all" || stop.date === selected) && (selectedPerson === "all" || stop.person === selectedPerson))
+    const baseStops = data.stops
+      .filter((stop) => (selected === "all" || stop.date === selected) && (selectedPerson === "all" || stop.person === selectedPerson));
+    const stopList = baseStops.slice()
       .sort((a, b) => `${a.date}T${a.start}`.localeCompare(`${b.date}T${b.start}`));
+    const timeFrom = state.mapTimeFrom || "";
+    const timeTo = state.mapTimeTo || "";
+    const heatStops = baseStops.filter((stop) => stopOverlapsTime(stop, timeFrom, timeTo));
+    const heatPoints = buildHeatPoints(heatStops);
     return `
       <div class="subpage route-map-page">
         <div class="subpage-heading route-map-heading">
@@ -2572,6 +2611,21 @@ li { margin-bottom: 8px; }
           </div>
           <span class="route-map-kind ${data.confirmed ? "confirmed" : ""}">${data.confirmed ? "正式链 ACTIVE" : "候选链"}</span>
         </div>
+        <div class="route-view-toolbar">
+          <div class="route-view-toggles">
+            <button class="route-view-toggle ${state.map3D ? "active" : ""}" type="button" data-toggle-map-3d aria-pressed="${state.map3D ? "true" : "false"}">3D 倾斜</button>
+            <button class="route-view-toggle ${state.mapHeat ? "active" : ""}" type="button" data-toggle-map-heat aria-pressed="${state.mapHeat ? "true" : "false"}" title="按当前日期、人员和时段显示系统内到访/暴露记录密度；不是现场实时客流。">到访热度</button>
+          </div>
+          <form class="route-time-filter" data-form="map-time-filter">
+            <span>热度时段</span>
+            <input type="time" name="timeFrom" value="${escapeHtml(timeFrom)}" aria-label="热度时段开始">
+            <b>—</b>
+            <input type="time" name="timeTo" value="${escapeHtml(timeTo)}" aria-label="热度时段结束">
+            <button class="btn btn-small" type="submit">应用</button>
+            <button class="btn btn-small" type="button" data-reset-map-time>全天</button>
+          </form>
+        </div>
+        ${state.mapHeat ? `<p class="route-heat-caption" data-heat-points="${heatPoints.length}"><b>到访热度</b>：当前筛选时段内 ${heatStops.length} 条系统内到访/暴露记录，${heatPoints.length} 个点位。颜色越亮表示记录越密集，<em>不是现场实时客流</em>。</p>` : ""}
         <div class="route-day-strip" role="tablist" aria-label="按天查看行动路径">
           <button class="route-day-button ${selected === "all" ? "active" : ""}" type="button" data-map-day="all"><strong>全部</strong><span>${data.days.length} 天完整路径</span></button>
           ${data.days.map((day) => `<button class="route-day-button ${selected === day.date ? "active" : ""}" type="button" data-map-day="${day.date}"><strong>${escapeHtml(day.date.slice(5))}</strong><span>${escapeHtml(day.label)}</span></button>`).join("")}
@@ -2604,6 +2658,10 @@ li { margin-bottom: 8px; }
   }
 
   function disposeRouteMap() {
+    if (routeMapHeatmap) {
+      try { routeMapHeatmap.setMap(null); } catch (error) { /* heat layer already detached */ }
+      routeMapHeatmap = null;
+    }
     if (routeMapInstance) {
       try { routeMapInstance.destroy(); } catch (error) { /* map already detached */ }
       routeMapInstance = null;
@@ -2623,7 +2681,7 @@ li { margin-bottom: 8px; }
       window._AMapSecurityConfig = { ...(window._AMapSecurityConfig || {}), securityJsCode: config.securityJsCode || "" };
       const script = document.createElement("script");
       script.async = true;
-      script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(config.key)}`;
+      script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(config.key)}&plugin=AMap.HeatMap`;
       script.onload = () => {
         if (window.AMap) resolve(window.AMap);
         else { amapLoadPromise = null; reject(new Error("高德地图脚本已加载，但 AMap 对象不可用")); }
@@ -2636,12 +2694,16 @@ li { margin-bottom: 8px; }
 
   function routeInfoHtml(stop, data) {
     const person = data.persons[stop.person];
+    const sameSpotRecords = data.stops.filter((item) => item.name === stop.name && item.date === stop.date
+      && stopOverlapsTime(item, state.mapTimeFrom, state.mapTimeTo));
+    const sameSpotPeople = [...new Set(sameSpotRecords.map((item) => data.persons[item.person].label))];
     return `
       <div class="route-info-window">
         <div class="route-info-title"><strong>${escapeHtml(stop.name)}</strong><span class="${stop.crowded ? "crowded" : stop.critical ? "critical" : ""}">${escapeHtml(routeDisplayType(stop))}</span></div>
         <dl>
           <dt>顺序</dt><dd>${escapeHtml(person.label)} 第 ${stop.order} 站</dd>
           <dt>时间</dt><dd>${escapeHtml(stop.date)} ${escapeHtml(stop.start)}–${escapeHtml(stop.end)} · 停留 ${escapeHtml(routeDuration(stop))}</dd>
+          <dt>同点位记录</dt><dd>${sameSpotRecords.length} 条系统内到访/暴露记录 · ${sameSpotPeople.length} 人（当前日期与热度时段）</dd>
           <dt>人员</dt><dd>${escapeHtml(person.label)} · ${escapeHtml(person.caseNo)} · ${escapeHtml(person.code)}</dd>
           <dt>活动</dt><dd>${escapeHtml(stop.activity)}</dd>
           <dt>地址</dt><dd>${escapeHtml(stop.address)}</dd>
@@ -2681,13 +2743,21 @@ li { margin-bottom: 8px; }
       }
       disposeRouteMap();
       container.innerHTML = "";
+      const use3D = state.map3D === true;
       routeMapInstance = new AMap.Map("routeMap", {
         zoom: 14,
         center: [120.1672, 30.2555],
         mapStyle: "amap://styles/light",
-        viewMode: "2D",
+        viewMode: use3D ? "3D" : "2D",
+        pitch: use3D ? 46 : 0,
+        rotation: use3D ? -10 : 0,
+        rotateEnable: use3D,
+        pitchEnable: use3D,
+        showBuildingBlock: use3D,
       });
       const map = routeMapInstance;
+      container.dataset.viewMode = use3D ? "3D" : "2D";
+      if (typeof map.getPitch === "function") container.dataset.pitch = String(Math.round(map.getPitch()));
       routeMapInfoWindow = new AMap.InfoWindow({ isCustom: true, offset: new AMap.Pixel(0, -12) });
       map.on("click", () => {
         if (routeMapInfoWindow) routeMapInfoWindow.close();
@@ -2730,6 +2800,25 @@ li { margin-bottom: 8px; }
         });
         map.add(line);
       });
+      if (state.mapHeat === true) {
+        if (typeof AMap.HeatMap !== "function") {
+          throw new Error("高德热力图插件未加载，不能显示到访热度");
+        }
+        const heatPoints = buildHeatPoints(shown.filter((stop) => stopOverlapsTime(stop, state.mapTimeFrom, state.mapTimeTo)));
+        if (heatPoints.length) {
+          routeMapHeatmap = new AMap.HeatMap(map, {
+            radius: 44,
+            opacity: [0, 0.72],
+            zIndex: 60,
+            gradient: { 0.15: "#4b9bd8", 0.4: "#42c8b1", 0.65: "#ffd25a", 0.85: "#ff9351", 1: "#d9483b" },
+            ...(use3D ? { "3d": { heightScale: 1.4, heightMax: 80 } } : {}),
+          });
+          routeMapHeatmap.setDataSet({
+            max: Math.max(1, ...heatPoints.map((point) => point.count)),
+            data: heatPoints.map((point) => ({ lng: point.lng, lat: point.lat, count: point.count })),
+          });
+        }
+      }
       map.setFitView(routeMapMarkers, false, [70, 70, 70, 70], 16);
       document.querySelectorAll("[data-route-stop]").forEach((button) => {
         button.addEventListener("click", () => {
@@ -2825,6 +2914,10 @@ li { margin-bottom: 8px; }
     state.aiRerunPending = false;
     state.mapDay = "all";
     state.mapPerson = "source";
+    state.map3D = false;
+    state.mapHeat = false;
+    state.mapTimeFrom = "";
+    state.mapTimeTo = "";
     state.graphScope = "all";
     state.pushFeedback = null;
     state.inputFiles = (Array.isArray(task.files) && task.files.length ? task.files : DEFAULT_INPUT_FILES).map((file) => ({ ...file }));
@@ -3752,6 +3845,25 @@ li { margin-bottom: 8px; }
         withViewTransition(renderWorkspaceDialog);
         return;
       }
+      const toggleMap3DButton = target.closest("[data-toggle-map-3d]");
+      if (toggleMap3DButton) {
+        state.map3D = !state.map3D;
+        withViewTransition(renderWorkspaceDialog);
+        return;
+      }
+      const toggleMapHeatButton = target.closest("[data-toggle-map-heat]");
+      if (toggleMapHeatButton) {
+        state.mapHeat = !state.mapHeat;
+        withViewTransition(renderWorkspaceDialog);
+        return;
+      }
+      const resetMapTimeButton = target.closest("[data-reset-map-time]");
+      if (resetMapTimeButton) {
+        state.mapTimeFrom = "";
+        state.mapTimeTo = "";
+        withViewTransition(renderWorkspaceDialog);
+        return;
+      }
       const alertFilterButton = target.closest("[data-alert-filter]");
       if (alertFilterButton) {
         state.alertFilter = alertFilterButton.dataset.alertFilter;
@@ -3946,6 +4058,20 @@ li { margin-bottom: 8px; }
         state.taskDateFrom = String(data.get("dateFrom") || "");
         state.taskDateTo = String(data.get("dateTo") || "");
         render();
+        return;
+      }
+      if (type === "map-time-filter") {
+        const from = String(data.get("timeFrom") || "");
+        const to = String(data.get("timeTo") || "");
+        const fromMinutes = routeTimeMinutes(from);
+        const toMinutes = routeTimeMinutes(to);
+        if (fromMinutes !== null && toMinutes !== null && fromMinutes > toMinutes) {
+          toast("热度时段开始时间不能晚于结束时间");
+          return;
+        }
+        state.mapTimeFrom = from;
+        state.mapTimeTo = to;
+        renderWorkspaceDialog();
         return;
       }
       if (type === "query-filter") {
