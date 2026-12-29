@@ -1,4 +1,4 @@
-# 前端样例 v9：后端持久化 + 真实重推理/导入导出 + 高德行动路径 + 任务完成状态
+# 前端样例 v10：后端持久化 + 真实重推理评分/导入导出 + 高德行动路径 + 页面过渡
 
 这一版按 v3 反馈继续修正：退出按钮去边框、推理收起改图标、传播链预览改成完整内部字段与路径/建议，不再用简化关系图代替结果。
 
@@ -119,6 +119,35 @@ window.AMAP_CONFIG = {
 ```
 
   推理完成后，进度阶段摘要显示“真实工具调用 3 次：query_overlap → check_rules → evaluate_chain_confidence”，展开时间线显示每次工具调用及 4 轮模型输出，不再只有通用的“调用工具”占位文案。
+
+## 0.7 v10：页面过渡 + 重新推理评分写回
+
+- 页面切换使用浏览器原生 **View Transitions**，新增 160–220ms 淡出/淡入动画，覆盖：
+  - 顶部导航页面切换；
+  - 登录成功进入首页、退出返回登录页；
+  - 工作区 工作区 / 初审终审 / 行动路径 / 报告 页签切换；
+  - 地图按天筛选、按人员筛选；
+  - 退出工作区回到任务页面；
+  - 打开工作区弹窗有 220ms 淡入上浮动画。
+  - 支持 `prefers-reduced-motion`；不支持 View Transitions 的浏览器自动退回普通切换。
+- 真实重新推理现在会把 `payload.quality` 的评分真正写回任务，而不是只显示结果：
+  - `risk_score` / `task.score` 更新为 `quality.candidate_score`；
+  - `modelConfidence` 同步更新；
+  - `scoreParts` 从 `candidate_scores[0].criteria` 的 6 项映射成“病例引用 / 场所引用 / 暴露时间窗 / 证据完整性 / 证据可追溯 / 模型理由”；
+  - `task.lastInference.quality` 保存 traceId、阈值、是否通过、评分次数、是否转人工和 issues；
+  - 候选预览新增“可信度评分（最近重推理）”，显示分数、阈值、通过情况和评分次数；
+  - 工具调用时间线增加“可信度评分”事件。
+- 重新推理产生的是新候选，因此会把任何旧状态（待补充、待终审、已确认、已驳回、已合并）重置为 `PENDING_REVIEW（待初审）`，并按版本锁 `persistTask` 写入数据库。
+- 实测（使用刚成功的真实 Agent 响应回放，避免当前 DeepSeek 上游超时影响）：
+
+```text
+T20261228-002 重新推理前：待补充，risk_score 74
+重新推理后：待初审
+risk_score 100 / modelConfidence 100
+评分明细：6 项均为满分，共 100
+数据库：status=PENDING_REVIEW, score=100, versionNo 自增，lastInference.quality 已保存
+刷新页面：状态、分数、评分明细仍存在
+```
 
 ## 0.2 对传播链的理解 / 可修改边界
 

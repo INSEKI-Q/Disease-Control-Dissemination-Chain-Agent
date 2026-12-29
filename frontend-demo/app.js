@@ -639,7 +639,7 @@
       state.page = "home";
       await loadWorkbenchFromBackend();
       rememberAuth();
-      render();
+      withViewTransition(render);
       toast("登录成功");
     } catch (error) {
       state.loginError = "无法连接 Spring Boot 8080，请先启动后端服务";
@@ -674,7 +674,7 @@
     state.aiRerunPending = false;
     state.loginError = "";
     if ($("#workspaceDialog").open) $("#workspaceDialog").close();
-    render();
+    withViewTransition(render);
     toast("已退出登录");
   }
 
@@ -731,8 +731,23 @@
       state.taskQuery = "";
       state.taskStatus = "all";
     }
-    render();
-    window.scrollTo(0, 0);
+    withViewTransition(() => {
+      render();
+      window.scrollTo(0, 0);
+    });
+  }
+
+  function withViewTransition(update) {
+    if (typeof document.startViewTransition === "function") {
+      try {
+        const transition = document.startViewTransition(update);
+        transition.finished.catch(() => {});
+        return;
+      } catch (error) {
+        // Fall through to a normal render on older Chromium builds.
+      }
+    }
+    update();
   }
 
   function renderTopNav() {
@@ -1332,6 +1347,7 @@
             ${field("risk_level", escapeHtml(task.riskLevel))}
             ${field("risk_score", `${task.score} / 100`)}
             ${field("model_confidence", `${task.modelConfidence ?? task.score} / 100`)}
+            ${task.lastInference?.quality?.candidate_score != null ? field("可信度评分（最近重推理）", `${task.lastInference.quality.candidate_score} / 100 · 阈值 ${task.lastInference.quality.candidate_threshold ?? "—"} · ${task.lastInference.quality.candidate_passed ? "通过" : "未通过"} · 第 ${task.lastInference.quality.score_attempts ?? 0} 次评分`) : ""}
             ${field("version_no", escapeHtml(task.versionNo))}
             ${field("exposure_start", escapeHtml(task.exposureStart))}
             ${field("exposure_end", escapeHtml(task.exposureEnd))}
@@ -2327,8 +2343,10 @@ li { margin-bottom: 8px; }
     state.aiRerunPending = false;
     state.taskId = null;
     const dialog = $("#workspaceDialog");
-    if (dialog.open) dialog.close();
-    render();
+    withViewTransition(() => {
+      if (dialog.open) dialog.close();
+      render();
+    });
   }
 
   function renderTemplatesPage() {
@@ -2579,6 +2597,15 @@ li { margin-bottom: 8px; }
     toast(task.taskCompleted ? "任务已标记为已完成" : "已取消任务完成状态");
   }
 
+  const QUALITY_SCORE_PARTS = {
+    case_refs: ["病例引用", 20],
+    venue_ref: ["场所引用", 15],
+    exposure_window: ["暴露时间窗", 15],
+    evidence_present: ["证据完整性", 10],
+    evidence_traceable: ["证据可追溯", 20],
+    model_reason: ["模型理由", 20],
+  };
+
   function applyRealInference(task, candidate, payload) {
     const oldSource = task.sourceCase;
     const oldTarget = task.targetCase;
@@ -2595,11 +2622,38 @@ li { margin-bottom: 8px; }
     if (candidate.exposure_start) task.exposureStart = String(candidate.exposure_start).slice(0, 16);
     if (candidate.exposure_end) task.exposureEnd = String(candidate.exposure_end).slice(0, 16);
     if (candidate.venue_code) task.venueCode = candidate.venue_code;
+    if (candidate.venue_name) task.venueName = candidate.venue_name;
+    if (Number.isFinite(Number(candidate.risk_score))) task.score = Number(candidate.risk_score);
+    if (Number.isFinite(Number(candidate.model_confidence))) task.modelConfidence = Number(candidate.model_confidence);
+    if (Number.isFinite(Number(candidate.suggested_generation))) task.generation = Number(candidate.suggested_generation);
+    if (candidate.contact_mode) task.contactMode = candidate.contact_mode;
+    if (Number.isFinite(Number(candidate.duration_minutes))) task.contactDurationMinutes = Number(candidate.duration_minutes);
+    if (Array.isArray(candidate.measures)) task.measures = candidate.measures;
+    if (candidate.path_summary) task.pathSummary = candidate.path_summary;
     if (Array.isArray(candidate.evidence_refs)) task.evidence = candidate.evidence_refs;
     if (Array.isArray(candidate.rule_hits)) task.ruleHits = candidate.rule_hits;
     if (Array.isArray(candidate.counter_evidence)) task.counterEvidence = candidate.counter_evidence.join("\n");
     else if (typeof candidate.counter_evidence === "string") task.counterEvidence = candidate.counter_evidence;
     if (candidate.model_reason) task.modelReason = candidate.model_reason;
+    const quality = payload.quality || {};
+    const candidateScore = Array.isArray(quality.candidate_scores)
+      ? quality.candidate_scores.find((item) => item.candidate_no === task.candidateNo) || quality.candidate_scores[0]
+      : null;
+    if (candidateScore && Number.isFinite(Number(candidateScore.score))) {
+      task.score = Number(candidateScore.score);
+      task.modelConfidence = Number(candidateScore.score);
+      if (candidateScore.criteria) {
+        const scoreParts = {};
+        Object.entries(candidateScore.criteria).forEach(([key, earned]) => {
+          const meta = QUALITY_SCORE_PARTS[key];
+          if (meta) scoreParts[meta[0]] = [Number(earned), meta[1]];
+        });
+        if (Object.keys(scoreParts).length) task.scoreParts = scoreParts;
+      }
+    }
+    // A fresh inference is a new candidate, so even a task that was previously
+    // returned, approved, rejected, or merged must go back to pending review.
+    task.status = candidate.status || "PENDING_REVIEW";
     task.lastInference = {
       model: payload.model || "deepseek-chat",
       durationMs: payload.durationMs || 0,
@@ -2609,6 +2663,17 @@ li { margin-bottom: 8px; }
       candidateNo: task.candidateNo,
       modelSteps: payload.modelSteps || 0,
       toolCalls: payload.toolCalls || [],
+      quality: quality.candidate_score === undefined ? null : {
+        traceId: quality.traceId || null,
+        candidate_score: quality.candidate_score,
+        candidate_threshold: quality.candidate_threshold,
+        candidate_passed: quality.candidate_passed,
+        passed: quality.passed,
+        score_attempts: quality.score_attempts,
+        requires_human_review: quality.requires_human_review,
+        issues: quality.issues || [],
+        candidate_score_detail: candidateScore || null,
+      },
     };
   }
 
@@ -2664,6 +2729,10 @@ li { margin-bottom: 8px; }
       progressRun.llmEvents = [
         { kind: "round", text: `真实 Agent：${modelSteps || "多"} 轮模型输出` },
         ...actualTools.map((tool, index) => ({ kind: "tool", text: `调用工具 tool · ${tool}（第 ${index + 1} 次）` })),
+        ...(payload.quality && payload.quality.candidate_score != null ? [{
+          kind: "result",
+          text: `可信度评分：${payload.quality.candidate_score} / 100 · 阈值 ${payload.quality.candidate_threshold ?? "—"} · ${payload.quality.candidate_passed ? "通过" : "未通过"} · 第 ${payload.quality.score_attempts ?? 0} 次评分`,
+        }] : []),
         { kind: "result", text: `真实模型返回：${task.candidateNo} · ${task.riskLevel} · ${task.relationType}` },
       ];
       progressRun.stages[3].desc = actualTools.length
@@ -3154,19 +3223,19 @@ li { margin-bottom: 8px; }
       const wsView = target.closest("[data-ws-view]");
       if (wsView) {
         state.wsView = wsView.dataset.wsView;
-        renderWorkspaceDialog();
+        withViewTransition(renderWorkspaceDialog);
         return;
       }
       const mapDayButton = target.closest("[data-map-day]");
       if (mapDayButton) {
         state.mapDay = mapDayButton.dataset.mapDay;
-        renderWorkspaceDialog();
+        withViewTransition(renderWorkspaceDialog);
         return;
       }
       const mapPersonButton = target.closest("[data-map-person]");
       if (mapPersonButton) {
         state.mapPerson = mapPersonButton.dataset.mapPerson;
-        renderWorkspaceDialog();
+        withViewTransition(renderWorkspaceDialog);
         return;
       }
       const completeTaskButton = target.closest("[data-toggle-task-complete]");
