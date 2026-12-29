@@ -70,6 +70,17 @@ class LLMTests(unittest.TestCase):
         self.assertEqual(record["create"]["temperature"], 0.1)
 
     def test_missing_api_key_has_clear_error(self):
-        with patch.dict(os.environ, {}, clear=True):
+        with patch.dict(os.environ, {}, clear=True), patch.object(
+            openai_client, "_local_api_key", return_value=""
+        ):
             with self.assertRaises(RuntimeError):
                 openai_client.call_llm([{"role": "user", "content": "hi"}])
+
+    def test_local_key_file_fallback(self):
+        record = {}
+        _FakeClient.record = record
+        with patch.dict(os.environ, {}, clear=True), patch.object(
+            openai_client, "_local_api_key", return_value="local-file-key"
+        ), patch("llm.openai_client.OpenAI", _FakeClient):
+            openai_client.call_llm([{"role": "user", "content": "hi"}])
+        self.assertEqual(record["client"]["api_key"], "local-file-key")

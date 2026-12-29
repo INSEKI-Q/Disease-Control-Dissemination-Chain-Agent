@@ -10,7 +10,7 @@
 | 数据校验与预处理（模块4） | `validation/` | `data_cleaner.py` + `rule_validator.py`：清洗、必填/引用校验、完整度评分 |
 | 规则与图计算（模块6） | `tools/rule_graph/` | `rule_calculator.py` + `spatiotemporal_graph.py`：规则计算、时空图与四个只读工具 |
 | 提示词与上下文构建（模块7） | `prompt/` | `prompt_assembler.py` + `context_builder.py` |
-| 知识库检索（模块8） | `knowledge/` | `knowledge_indexer.py` + `retriever.py`：60条知识条目、按病种/分类检索、来源排序与兜底 |
+| 知识库检索（模块8） | `knowledge/` | `knowledge_indexer.py` + `retriever.py`：96条知识条目、按病种/分类检索、来源排序与兜底 |
 | 工具/Skill 调用（模块9） | `tools/` | 工具模板、可信度评分工具、模块6规则/图工具 |
 | 大模型推理与编排（模块10） | `llm/` | `openai_client.py`（OpenAI SDK）、`orchestrator.py`（核心循环）、`mock.py` |
 | 输出解析与校验（模块11） | `output/` | `result.py`：JSON 解析、输出 Schema 与引用校验 |
@@ -35,8 +35,8 @@ agent/
 │   ├── knowledge_exception.py    # KB-4001、KB-5001
 │   ├── knowledge_indexer.py      # 条目读取校验、病种索引
 │   ├── retriever.py              # 别名归一、关键词匹配、来源排序
-│   ├── sources.json              # 8份资料的采用范围/有效性
-│   ├── entries/                  # 60条：流感/动物流感/诺如/登革基孔/流调表/基础概念
+│   ├── sources.json              # 21个来源的采用范围/有效性
+│   ├── entries/                  # 96条：原有6类 + 新冠/肺结核/手足口病/百日咳/布鲁氏菌病/SFTS/猴痘/2026报告卡
 │   └── README.md
 ├── tools/
 │   ├── __init__.py
@@ -151,7 +151,7 @@ from knowledge import search_knowledge
 hits = search_knowledge("INFLUENZA", "流感 潜伏期", topK=5)
 ```
 
-当前根据用户提供的8份资料整理 **60条**条目：流感14、动物源性流感9、诺如15、登革/基孔肯雅14、流调表6、基础概念2；`knowledge/entries/` 下按病种/资料分6个JSON文件。每条有 `knowledgeId/title/diseaseCodes/category/source/version/sourceLocation/tags/snippet` 等字段，返回 hits 至少含报告要求的 `knowledgeId/title/source/version/snippet/score`。检索支持病种别名（流感/INFLUENZA、诺如/NOROVIRUS等）、中文二元词匹配、同分按来源权重；无命中/资料不可用按报告兜底返回 `[]`，参数为空抛 `KB-4001`。每次search重新加载条目，增补新JSON文件无需改代码。默认仍可传入空知识片段，不影响旧调用。
+当前共有 **96条**条目、**21个来源**：原有60条（流感14、动物源性流感9、诺如15、登革/基孔肯雅14、流调表6、基础概念2）+ 2026-12-29网络补充36条（新冠5、肺结核3、手足口病4、百日咳4、布鲁氏菌病4、SFTS4、猴痘3、2026报告卡4、信息报告管理5）；`knowledge/entries/` 下按病种/资料分8个JSON文件。每条有 `knowledgeId/title/diseaseCodes/category/source/version/sourceLocation/tags/snippet` 等字段，返回 hits 至少含报告要求的 `knowledgeId/title/source/version/snippet/score`。检索支持病种别名（流感/INFLUENZA、诺如/NOROVIRUS等）、中文二元词匹配、同分按来源权重；无命中/资料不可用按报告兜底返回 `[]`，参数为空抛 `KB-4001`。每次search重新加载条目，增补新JSON文件无需改代码。默认仍可传入空知识片段，不影响旧调用。
 
 `prompt_assembler.py` 的 `knowledge_hits` 仍直接接受上述 hits。CLI 可选启用：
 
@@ -264,7 +264,7 @@ python -m unittest discover -s tests -t . -v
 - 可信度评分：候选链/主链独立分数、证据不可追溯降分、阈值门禁、优化循环、3 次失败转人工；
 - 模块6：四个工具注册、查询过滤、时空交集、规则硬分、ToolException 异常、鉴权失败码、多跳路径；
 - 模块6返回字段转写为候选链/主链后通过输出 Schema 和可信度评分；
-- 模块8：60条知识条目索引/唯一性/8份来源覆盖、病种别名与分类过滤、topK和评分排序；
+- 模块8：96条知识条目索引/唯一性/21个来源覆盖、病种别名与分类过滤、topK和评分排序；
 - 模块8：参数`KB-4001`、目录损坏/无命中兜底`KB-5001`路径、新增条目文件自动生效、CLI知识查询；
 - `examples/scenarios/` 中 23 个不同情况的 JSON 输入文件（完整、重复、可选缺失、缺必须资料、类型/时间/引用错误、低完整度、非法 JSON 等）；
 - OpenAI SDK 参数、环境变量、最大步数和最终结果引用校验。

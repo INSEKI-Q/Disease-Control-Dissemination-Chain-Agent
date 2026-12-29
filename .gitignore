@@ -1,3 +1,4 @@
 frontend-demo/map-config.js
 data/
 agent/.idea/
+agent/.llm_api_key.local

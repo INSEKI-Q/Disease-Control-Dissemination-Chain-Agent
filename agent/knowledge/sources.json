@@ -1,5 +1,5 @@
 {
-  "buildDate": "2026-12-28",
+  "buildDate": "2026-12-29",
   "language": "zh-CN",
   "selectionPolicy": "优先采用最新专项指南；旧监测指南只用于监测/暴发定义；流调表只作模板字段参考；教材只节选与本病种或基础研判相关的章节。只保存来源定位和短摘要，不复制原文正文、不保存个人隐私。",
   "sources": [
@@ -77,6 +77,149 @@
       "use": "只选：总论中潜伏期/传染期/流行过程基本环节、登革热症状/分期/重症预警/实验室检查；用于补充基础概念和临床细节。",
       "notUsedFor": "不整本复制；不采用与2025/2026专项指南冲突的旧表述；不选与目标病种无关章节。",
       "entryCount": 4
+    },
+    {
+      "sourceId": "SRC-COVID-10",
+      "source": "新型冠状病毒感染诊疗方案（试行第十版）",
+      "version": "试行第十版",
+      "originalFile": "新型冠状病毒感染诊疗方案（试行第十版）.pdf",
+      "validity": "主用（国家卫生健康委2023年发布的最新诊疗方案）",
+      "use": "采用：流行病学特点、临床特点、诊断、临床分型、预防与高危人群。",
+      "entryCount": 5,
+      "url": "https://wsjkw.sh.gov.cn/tzgg/20230106/1de88d2719074fdebc3709ff26949725.html",
+      "accessedDate": "2026-12-29"
+    },
+    {
+      "sourceId": "SRC-TB-2024",
+      "source": "肺结核防治核心信息及知识要点",
+      "version": "2024-09-25",
+      "originalFile": "肺结核防治核心信息及知识要点.html",
+      "validity": "用于结核病基础科普和传播防控知识",
+      "use": "采用：传播途径、可疑症状、居家防护与密切接触者检查。",
+      "entryCount": 3,
+      "url": "https://www.chinacdc.cn/jkkp/crb/ycr/202409/t20240925_300847.html",
+      "accessedDate": "2026-12-29"
+    },
+    {
+      "sourceId": "SRC-HFMD-2018",
+      "source": "手足口病诊疗指南（2018年版）",
+      "version": "2018年版",
+      "originalFile": "手足口病诊疗指南（2018年版）.pdf",
+      "validity": "主用（国家卫生健康委2018年诊疗指南）",
+      "use": "采用：病原、传染源、传播途径、潜伏期、临床表现与重症识别。",
+      "entryCount": 3,
+      "url": "https://cmab.yiigle.com/uploads/guide_html/%E6%89%8B%E8%B6%B3%E5%8F%A3%E7%97%85%E8%AF%8A%E7%96%97%E6%8C%87%E5%8D%97(2018%E5%B9%B4%E7%89%88).html",
+      "accessedDate": "2026-12-29"
+    },
+    {
+      "sourceId": "SRC-HFMD-CORE",
+      "source": "手足口病防控核心信息",
+      "version": "2018年",
+      "originalFile": "手足口病防控核心信息.html",
+      "validity": "科普性预防控制要点",
+      "use": "采用：洗手、消毒、避免密切接触、康复后居家隔离一周。",
+      "entryCount": 1,
+      "url": "https://www.nhc.gov.cn/zwgk/bmts/201803/d513ddc502434c7c8dc24c535eee6374.shtml",
+      "accessedDate": "2026-12-29"
+    },
+    {
+      "sourceId": "SRC-PERT-2024",
+      "source": "百日咳防控方案（2024年版）",
+      "version": "2024年版",
+      "originalFile": "百日咳防控方案（2024年版）.pdf",
+      "validity": "主用（国家疾控局、国家卫生健康委2024年版）",
+      "use": "采用：传染源、传播途径、潜伏期、传染期、病例报告、密接管理、疫苗接种和暴露后预防。",
+      "entryCount": 4,
+      "url": "https://www.gov.cn/zhengce/zhengceku/202405/content_6955101.htm",
+      "accessedDate": "2026-12-29"
+    },
+    {
+      "sourceId": "SRC-BRU-2023",
+      "source": "布鲁氏菌病诊疗方案（2023年版）",
+      "version": "2023年版",
+      "originalFile": "布鲁氏菌病诊疗方案（2023年版）.pdf",
+      "validity": "主用（国家卫生健康委2023年版）",
+      "use": "采用：传染源、传播途径、潜伏期、临床表现、临床分期、并发症与治疗原则。",
+      "entryCount": 4,
+      "url": "http://zggrkzzz.ijournals.cn/html/zggrkzzz/2024/5/2024-5-661.htm",
+      "accessedDate": "2026-12-29"
+    },
+    {
+      "sourceId": "SRC-SFTS-2023",
+      "source": "发热伴血小板减少综合征诊疗方案（2023年版）",
+      "version": "2023年版",
+      "originalFile": "发热伴血小板减少综合征诊疗方案（2023年版）.pdf",
+      "validity": "主用（国家卫生健康委2023年版）",
+      "use": "采用：传染源、传播途径、潜伏期、临床表现、临床分型与诊断。",
+      "entryCount": 3,
+      "url": "http://dghb.dg.gov.cn/zsjg/dzsjbyfkzzx/jkzt/crbycmkz/gzzyjjszn/content/post_4311233.html",
+      "accessedDate": "2026-12-29"
+    },
+    {
+      "sourceId": "SRC-SFTS-CONTACT",
+      "source": "发热伴血小板减少综合征经接触传播预防控制要点",
+      "version": "2011年",
+      "originalFile": "发热伴血小板减少综合征经接触传播预防控制要点.html",
+      "validity": "接触传播防护补充（仅采用防护与接触者观察部分）",
+      "use": "采用：血液/血性分泌物接触传播、个人防护、接触者医学观察14天。",
+      "entryCount": 1,
+      "url": "https://www.nhc.gov.cn/jkj/c100063/201108/0c0f7d8872834f8f816fdb2f9901ce7c.shtml",
+      "accessedDate": "2026-12-29"
+    },
+    {
+      "sourceId": "SRC-MPOX-2022",
+      "source": "猴痘诊疗指南（2022年版）",
+      "version": "2022年版",
+      "originalFile": "猴痘诊疗指南（2022年版）.pdf",
+      "validity": "用于猴痘临床表现、诊断、预后和治疗原则",
+      "use": "采用：潜伏期、临床表现、皮疹演变、预后与治疗原则。",
+      "entryCount": 2,
+      "url": "https://www.chinacdc.cn/jkyj/crb2/yl/hd/jswj_hd/202409/t20240906_298316.html",
+      "accessedDate": "2026-12-29"
+    },
+    {
+      "sourceId": "SRC-MPOX-2024",
+      "source": "猴痘防控科普知识（2024年版）",
+      "version": "2024年版",
+      "originalFile": "猴痘防控科普知识（2024年版）.html",
+      "validity": "用于猴痘传播途径与预防要点",
+      "use": "采用：传播方式、居家防护、密切接触者健康监测21天。",
+      "entryCount": 1,
+      "url": "https://www.ndcpa.gov.cn/jbkzzx/c100040/common/content/content_1834833947705323520.html",
+      "accessedDate": "2026-12-29"
+    },
+    {
+      "sourceId": "SRC-REPORT-2026",
+      "source": "传染病信息报告管理规范（2026年版）",
+      "version": "2026年版",
+      "originalFile": "传染病信息报告管理规范（2026年版）.html",
+      "validity": "主用（国家疾控局、国家卫生健康委、国家中医药局2026年1月23日）",
+      "use": "采用：报告责任、报告时限、诊断分类、订正查重、电子报告、审核与质量控制。",
+      "entryCount": 4,
+      "url": "https://www.ndcpa.gov.cn/jbkzzx/ZCWJ/common/content/content_2038860249244798976.html",
+      "accessedDate": "2026-12-29"
+    },
+    {
+      "sourceId": "SRC-CARD-2026",
+      "source": "2026版传染病报告卡",
+      "version": "2026版",
+      "originalFile": "2026版传染病报告卡(1).docx",
+      "validity": "用户提供的2026版《中华人民共和国传染病报告卡》原始 Word 文件",
+      "use": "采用：报告卡字段、必填标记、报卡类别、病例分类、临床严重程度、疾病分类和七类表映射。",
+      "entryCount": 4,
+      "url": "https://www.ndcpa.gov.cn/jbkzzx/ZCWJ/2038860249244798976/y1QomBas.wps",
+      "accessedDate": "2026-12-29"
+    },
+    {
+      "sourceId": "SRC-NDCPA-ARBO-2026",
+      "source": "关于依法做好重点虫媒传染病防控工作的通知",
+      "version": "国疾控综传防发〔2026〕12号",
+      "originalFile": "关于依法做好重点虫媒传染病防控工作的通知.html",
+      "validity": "官方文件（国家疾控局综合司、国家卫生健康委办公厅，2026-04-08）",
+      "use": "采用：自2026-04-01起将基孔肯雅热、发热伴血小板减少综合征纳入乙类管理及配套防控方案。",
+      "entryCount": 1,
+      "url": "https://www.ndcpa.gov.cn/jbkzzx/c100014/common/content/content_2042601950245457920.html",
+      "accessedDate": "2026-12-29"
     }
   ],
   "excludedContent": [

@@ -68,7 +68,32 @@ class KnowledgeContentTests(unittest.TestCase):
         for entry in self.indexer.all_entries():
             actual[entry["source"]] = actual.get(entry["source"], 0) + 1
         self.assertEqual(actual, expected)
-        self.assertEqual(sum(expected.values()), 60)
+        self.assertEqual(sum(expected.values()), 96)
+
+    def test_expanded_disease_sources_are_indexed(self):
+        for code in (
+            "COVID19", "TUBERCULOSIS", "HFMD", "PERTUSSIS",
+            "BRUCELLOSIS", "SFTS", "MPOX",
+        ):
+            self.assertIn(code, self.indexer.by_disease)
+        for source in (
+            "新型冠状病毒感染诊疗方案（试行第十版）",
+            "肺结核防治核心信息及知识要点",
+            "手足口病诊疗指南（2018年版）",
+            "百日咳防控方案（2024年版）",
+            "布鲁氏菌病诊疗方案（2023年版）",
+            "发热伴血小板减少综合征诊疗方案（2023年版）",
+            "猴痘诊疗指南（2022年版）",
+            "传染病信息报告管理规范（2026年版）",
+            "2026版传染病报告卡",
+        ):
+            self.assertIn(source, {entry["source"] for entry in self.indexer.all_entries()})
+        card_ids = {
+            entry["knowledgeId"]
+            for entry in self.indexer.all_entries()
+            if entry["source"] == "2026版传染病报告卡"
+        }
+        self.assertEqual(card_ids, {"KB-FORM-007", "KB-FORM-008", "KB-FORM-009", "KB-FORM-010"})
 
     def test_disease_specific_queries_return_expected_hits(self):
         cases = [
@@ -87,11 +112,33 @@ class KnowledgeContentTests(unittest.TestCase):
                 self.assertTrue(hits)
                 self.assertEqual(hits[0]["knowledgeId"], expected_id)
 
+    def test_expanded_disease_queries_return_expected_hits(self):
+        cases = [
+            ("COVID19", "新冠 潜伏期 临床表现", "KB-COVID-002"),
+            ("TUBERCULOSIS", "肺结核 咳嗽 咳痰 2周", "KB-TB-002"),
+            ("HFMD", "手足口病 重症 早期识别", "KB-HFMD-003"),
+            ("PERTUSSIS", "百日咳 传染期 潜伏期", "KB-PERT-001"),
+            ("BRUCELLOSIS", "布鲁氏菌病 潜伏期 波状热", "KB-BRU-002"),
+            ("SFTS", "发热伴血小板减少综合征 蜱 潜伏期", "KB-SFTS-001"),
+            ("MPOX", "猴痘 潜伏期 皮疹 淋巴结", "KB-MPOX-001"),
+        ]
+        for disease_code, query, expected_id in cases:
+            with self.subTest(disease_code=disease_code, query=query):
+                hits = search_knowledge(disease_code, query, topK=5)
+                self.assertTrue(hits)
+                self.assertEqual(hits[0]["knowledgeId"], expected_id)
+
     def test_alias_topk_scores_and_contract_fields(self):
         self.assertEqual(normalize_disease_code("流感"), "INFLUENZA")
         self.assertEqual(normalize_disease_code("诺如病毒"), "NOROVIRUS")
         self.assertEqual(normalize_disease_code("H5N1"), "AVIAN_INFLUENZA")
         self.assertEqual(normalize_disease_code("chikungunya"), "CHIKUNGUNYA")
+        self.assertEqual(normalize_disease_code("肺结核"), "TUBERCULOSIS")
+        self.assertEqual(normalize_disease_code("手足口病"), "HFMD")
+        self.assertEqual(normalize_disease_code("百日咳"), "PERTUSSIS")
+        self.assertEqual(normalize_disease_code("布病"), "BRUCELLOSIS")
+        self.assertEqual(normalize_disease_code("发热伴血小板减少综合征"), "SFTS")
+        self.assertEqual(normalize_disease_code("猴痘"), "MPOX")
         self.assertEqual(normalize_disease_code("*"), "ALL")
 
         chinese = search_knowledge("流感", "流感 潜伏期", 3)
@@ -113,7 +160,7 @@ class KnowledgeContentTests(unittest.TestCase):
         self.assertTrue(all(hit["knowledgeId"].startswith("KB-ARBO-") for hit in dengue_hits))
         covid_hits = search_knowledge("COVID-19", "潜伏期 传染期", 5)
         self.assertTrue(covid_hits)
-        self.assertTrue(all(hit["knowledgeId"].startswith("KB-GENERAL-") for hit in covid_hits))
+        self.assertTrue(any(hit["knowledgeId"].startswith("KB-COVID-") for hit in covid_hits))
         with self.assertLogs("knowledge.retriever", level="WARNING"):
             self.assertEqual(search_knowledge("INFLUENZA", "zzzzqqqq", 5), [])
 

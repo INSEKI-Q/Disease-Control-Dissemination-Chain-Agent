@@ -1,8 +1,9 @@
 # 模块8：知识库检索（索引器 + 检索器）
 
-已根据用户提供的8份资料建立可检索知识库。当前 **60条**知识条目，覆盖
-流行性感冒、人感染动物源性流感、诺如病毒胃肠炎、登革热和基孔肯雅热，
-并含4份流调表模板字段和2条传染病学基础概念。
+当前 **96条**知识条目：原有用户提供的8份资料共60条（流行性感冒、人感染动物源性流感、
+诺如病毒胃肠炎、登革热和基孔肯雅热、流调表模板、基础概念）；2026-12-29 网络补充36条，
+覆盖新型冠状病毒感染、肺结核、手足口病、百日咳、布鲁氏菌病、发热伴血小板减少综合征、
+猴痘、2026版传染病报告卡和传染病信息报告管理规范。
 
 原始PDF/Word资料不复制进仓库；这里只保存来源定位、版本和人工整理的短摘要。
 来源判定与切分说明见 [docs/知识库构建与来源说明.md](../docs/知识库构建与来源说明.md)，
@@ -23,7 +24,9 @@ knowledge/
 │   ├── norovirus.json              # 15条
 │   ├── dengue_chikungunya.json     # 14条：2026防控方案12条 + 教材2条
 │   ├── investigation_forms.json    # 6条：4份旧汇编流调表 + 2份2025版诺如调查表
-│   └── general_infectious_disease.json  # 2条教材基础概念
+│   ├── general_infectious_disease.json  # 2条教材基础概念
+│   ├── expanded_notifiable_diseases.json # 27条：新冠/肺结核/手足口病/百日咳/布鲁氏菌病/SFTS/猴痘
+│   └── report_card_2026.json        # 9条：2026版报告卡字段 + 2026信息报告管理规范
 └── README.md
 ```
 
@@ -34,20 +37,20 @@ knowledge/
 
 | category | 中文 | 条目数 |
 |---|---|---:|
-| epidemiology | 流行病学特征 | 6 |
-| clinical | 临床与诊断 | 4 |
-| case_definition | 病例定义 | 7 |
+| epidemiology | 流行病学特征 | 12 |
+| clinical | 临床与诊断 | 10 |
+| case_definition | 病例定义 | 9 |
 | laboratory | 实验室检测与采样 | 6 |
-| treatment | 治疗原则 | 1 |
-| surveillance_reporting | 监测与报告 | 4 |
+| treatment | 治疗原则 | 3 |
+| surveillance_reporting | 监测与报告 | 10 |
 | investigation | 现场调查 | 6 |
-| contact_management | 接触者管理 | 2 |
-| infection_control | 感染控制 | 4 |
-| prevention_control | 预防控制 | 2 |
-| risk_assessment | 风险与分型 | 4 |
+| contact_management | 接触者管理 | 3 |
+| infection_control | 感染控制 | 6 |
+| prevention_control | 预防控制 | 6 |
+| risk_assessment | 风险与分型 | 7 |
 | outbreak_response | 暴发处置 | 5 |
 | disinfection_detail | 消毒操作细节 | 1 |
-| template | 流调表模板 | 6 |
+| template | 流调表模板 | 10 |
 | general_concept | 基础概念 | 2 |
 
 条目示例：
@@ -95,10 +98,17 @@ hits = search_knowledge("INFLUENZA", "流感 潜伏期", topK=3)
 | NOROVIRUS | `NOROVIRUS`、`NORO`、`诺如`、`诺如病毒` |
 | DENGUE | `DENGUE`、`登革热` |
 | CHIKUNGUNYA | `CHIKUNGUNYA`、`CHIK`、`基孔肯雅热` |
+| COVID19 | `COVID19`、`COVID-19`、`新冠`、`新型冠状病毒感染` |
+| TUBERCULOSIS | `TUBERCULOSIS`、`TB`、`肺结核`、`结核病` |
+| HFMD | `HFMD`、`手足口病`、`手足口` |
+| PERTUSSIS | `PERTUSSIS`、`百日咳` |
+| BRUCELLOSIS | `BRUCELLOSIS`、`布鲁氏菌病`、`布病` |
+| SFTS | `SFTS`、`SFTSV`、`发热伴血小板减少综合征` |
+| MPOX | `MPOX`、`MONKEYPOX`、`猴痘` |
 | GENERAL | `GENERAL`、`通用` |
 
 `ALL` 或 `*` 表示不限病种。指定具体病种时也会检索 `GENERAL` 基础概念；未知病种
-（例如当前没有对应材料的 `COVID-19`）只会命中基础概念，不会伪造病种知识。
+只会命中通用内容，不会伪造病种知识。
 
 检索为**轻量关键词/字词匹配**：中文取二元词、英文数字词，标题权重最高，其次标签，
 再次正文与分类；没有调用向量模型或外部嵌入。验证查询示例：
@@ -109,6 +119,13 @@ AVIAN_INFLUENZA "H5N1 10天 调查" -> KB-AVIAN-001
 NOROVIRUS "诺如 聚集性疫情 暴发 判定标准" -> KB-NORO-005
 DENGUE "布雷图指数 核心区"       -> KB-ARBO-010
 CHIKUNGUNYA "关节痛 传染期"      -> KB-ARBO-002
+COVID19 "新冠 潜伏期 临床表现"   -> KB-COVID-002
+TUBERCULOSIS "肺结核 咳嗽 咳痰 2周" -> KB-TB-002
+HFMD "手足口病 重症 早期识别"     -> KB-HFMD-003
+PERTUSSIS "百日咳 传染期 潜伏期"   -> KB-PERT-001
+BRUCELLOSIS "布鲁氏菌病 潜伏期 波状热" -> KB-BRU-002
+SFTS "发热伴血小板减少综合征 蜱 潜伏期" -> KB-SFTS-001
+MPOX "猴痘 潜伏期 皮疹 淋巴结"   -> KB-MPOX-001
 ```
 
 ## 参数、异常与兜底
@@ -154,6 +171,6 @@ python agent.py --input examples/demo_input.json --mock --knowledge-query "潜�
 
 ## 被测内容
 
-`tests/test_knowledge.py` 覆盖：60条条目索引与唯一性、8份来源覆盖、代表性检索的
+`tests/test_knowledge.py` 覆盖：96条条目索引与唯一性、21个来源覆盖、代表性检索的
 医学内容命中、别名/病种过滤、topK和字段契约、无命中/目录损坏/参数错误、
 新增文件自动生效、检索结果可进入上下文、CLI知识查询选项；全量测试见根README。

@@ -38,6 +38,24 @@ _DISEASE_GROUPS = {
     "CHIKUNGUNYA": {
         "CHIKUNGUNYA", "CHIK", "CHIKV", "基孔肯雅热", "基孔肯雅",
     },
+    "TUBERCULOSIS": {
+        "TUBERCULOSIS", "TB", "结核病", "肺结核",
+    },
+    "HFMD": {
+        "HFMD", "手足口病", "手足口",
+    },
+    "PERTUSSIS": {
+        "PERTUSSIS", "WHOOPINGCOUGH", "百日咳",
+    },
+    "BRUCELLOSIS": {
+        "BRUCELLOSIS", "BRUCELLA", "布鲁氏菌病", "布鲁菌病", "布病",
+    },
+    "SFTS": {
+        "SFTS", "SFTSV", "发热伴血小板减少综合征", "发热伴血小板减少",
+    },
+    "MPOX": {
+        "MPOX", "MONKEYPOX", "猴痘",
+    },
     "COVID19": {
         "COVID19", "COVID-19", "新冠", "新冠病毒", "新型冠状病毒感染",
     },

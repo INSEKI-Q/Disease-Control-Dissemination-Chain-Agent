@@ -318,6 +318,15 @@
       ],
     },
     {
+      title: "2026版传染病报告卡（新增模板）",
+      desc: "用户提供的《中华人民共和国传染病报告卡（2026版）》。它是单病例法定报告卡，不替代七类流调导入模板；字段如何对应见映射表。",
+      items: [
+        { name: "2026-report-card-blank.docx", href: "templates/report-card-2026/2026-report-card-blank.docx", kind: "docx", title: "2026版传染病报告卡（空白模板）", meta: "带 * 项为必填 · 已清除原文件残留勾选" },
+        { name: "2026-report-card-example.docx", href: "templates/report-card-2026/2026-report-card-example.docx", kind: "docx", title: "2026版传染病报告卡（合成填写示例）", meta: "2 页 · 全部身份信息虚构" },
+        { name: "2026-report-card-field-mapping.xlsx", href: "templates/report-card-2026/2026-report-card-field-mapping.xlsx", kind: "xlsx", title: "报告卡 → 七类流调表字段映射", meta: "2 个工作表 · 含隐私边界" },
+      ],
+    },
+    {
       title: "Agent 输入 / 输出模板",
       desc: "Agent 的标准化输入是 JSON；它是上传文件解析、清洗后的数据契约，不是必须手工准备的唯一格式。",
       items: [
