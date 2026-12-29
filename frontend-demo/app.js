@@ -92,7 +92,7 @@
       risk: "HIGH",
       riskLabel: "高风险",
       venueCode: "V-004",
-      venueName: "社区活动中心",
+      venueName: "上城区青少年假日活动中心",
       date: "2026-12-28",
       updated: "12-28 10:42",
       batchNo: "IB-20261228-004",
@@ -136,7 +136,7 @@
       risk: "GENERAL",
       riskLabel: "一般风险",
       venueCode: "V-003",
-      venueName: "某餐厅",
+      venueName: "新白鹿餐厅（湖滨88店）",
       date: "2026-12-27",
       updated: "12-27 16:20",
       batchNo: "IB-20261228-003",
@@ -181,7 +181,7 @@
       risk: "HIGH",
       riskLabel: "高风险",
       venueCode: "V-002",
-      venueName: "某社区活动场所",
+      venueName: "清波街道社区服务活动中心",
       date: "2026-12-26",
       updated: "12-26 09:46",
       batchNo: "IB-20261228-002",
@@ -220,7 +220,7 @@
       risk: "GENERAL",
       riskLabel: "一般风险",
       venueCode: "V-001",
-      venueName: "某学校",
+      venueName: "杭州市胜利小学（钱塘校区）",
       date: "2026-12-25",
       updated: "12-25 11:02",
       batchNo: "IB-20261228-001",
@@ -957,12 +957,12 @@
 
   function venueDetails(task) {
     const table = {
-      "T20261228-004": ["COMMUNITY", "某区某路 1 号", "120.5", "POOR"],
-      "T20261228-003": ["RESTAURANT", "某区某街 8 号", "80.0", "POOR"],
-      "T20261228-002": ["COMMUNITY", "某社区 3 号", "60.0", "POOR"],
-      "T20261228-001": ["SCHOOL", "某学校教学楼", "90.0", "MIXED"],
-    }[task.id] || ["COMMUNITY", "某区某路 1 号", "120.5", "POOR"];
-    return { type: table[0], address: table[1], area: table[2], ventilation: table[3] };
+      "T20261228-004": ["COMMUNITY", "马市街社区北区2号楼", "120.5", "POOR", 120.176158, 30.256873],
+      "T20261228-003": ["RESTAURANT", "平海路 124 号（湖滨 88 店）", "80.0", "POOR", 120.162138, 30.255253],
+      "T20261228-002": ["COMMUNITY", "光复路 24 号", "60.0", "POOR", 120.17132, 30.241744],
+      "T20261228-001": ["SCHOOL", "富春路 199 号", "90.0", "MIXED", 120.201317, 30.236284],
+    }[task.id] || ["COMMUNITY", "马市街社区北区2号楼", "120.5", "POOR", 120.176158, 30.256873];
+    return { type: table[0], address: table[1], area: table[2], ventilation: table[3], lng: table[4], lat: table[5] };
   }
 
   function taskSourcePerson(task) {
@@ -1926,10 +1926,10 @@ li { margin-bottom: 8px; }
   };
 
   const ROUTE_VENUE_GEO = {
-    "T20261228-004": { lng: 120.1648, lat: 30.2545, address: "杭州市上城区湖滨街道社区活动中心" },
-    "T20261228-003": { lng: 120.1746, lat: 30.2623, address: "杭州市上城区湖滨街道某餐厅" },
-    "T20261228-002": { lng: 120.1832, lat: 30.2490, address: "杭州市上城区小营街道某社区活动场所" },
-    "T20261228-001": { lng: 120.1550, lat: 30.2680, address: "杭州市上城区湖滨街道某学校" },
+    "T20261228-004": { lng: 120.176158, lat: 30.256873, address: "马市街社区北区2号楼" },
+    "T20261228-003": { lng: 120.162138, lat: 30.255253, address: "平海路 124 号（湖滨 88 店）" },
+    "T20261228-002": { lng: 120.17132, lat: 30.241744, address: "光复路 24 号" },
+    "T20261228-001": { lng: 120.201317, lat: 30.236284, address: "富春路 199 号" },
   };
 
   function movementRouteData(task) {
@@ -1949,10 +1949,10 @@ li { margin-bottom: 8px; }
       source: { key: "source", code: sourcePerson, caseNo: task.sourceCase, label: sourceLabel, color: "#b54a3d" },
       target: { key: "target", code: targetPerson, caseNo: task.targetCase, label: targetLabel, color: "#2f73a4" },
     };
-    const homeSource = { name: "湖滨街道某小区（来源病例居住地）", address: "杭州市上城区湖滨街道", lng: 120.1609, lat: 30.2574, type: "RESIDENCE", crowded: false };
-    const homeTarget = { name: "湖滨街道某小区（关联病例居住地）", address: "杭州市上城区湖滨街道", lng: 120.1723, lat: 30.2578, type: "RESIDENCE", crowded: false };
-    const mall = { name: "湖滨银泰 in77", address: "杭州市上城区延安路 385 号", lng: 120.1688, lat: 30.2535, type: "MALL", crowded: true };
-    const clinic = { name: "湖滨街道社区卫生服务中心（采样点）", address: "杭州市上城区湖滨街道", lng: 120.1745, lat: 30.2575, type: "MEDICAL", crowded: false };
+    const homeSource = { name: "湖滨街道东坡路社区（居住地所在社区）", address: "长生路蕙宜村4号（东坡路社区居委会参考点）", lng: 120.165606, lat: 30.257491, type: "RESIDENCE", crowded: false };
+    const homeTarget = { name: "湖滨街道吴山路社区（居住地所在社区）", address: "仁和路与浣纱路交叉口东南20米（吴山路社区参考点）", lng: 120.167075, lat: 30.252775, type: "RESIDENCE", crowded: false };
+    const mall = { name: "杭州湖滨银泰 in77", address: "延安路258号（龙翔桥地铁站C口附近）", lng: 120.163749, lat: 30.25283, type: "MALL", crowded: true };
+    const clinic = { name: "上城区湖滨街道社区卫生服务中心（采样点）", address: "东平巷4号", lng: 120.16993, lat: 30.249728, type: "MEDICAL", crowded: false };
     const mainVenue = {
       name: task.venueName,
       address: venueGeo.address,
@@ -1984,6 +1984,17 @@ li { margin-bottom: 8px; }
         stop.lat = Number((stop.lat - 0.00020).toFixed(6));
       }
     });
+    ["source", "target"].forEach((personKey) => {
+      stops
+        .filter((stop) => stop.person === personKey)
+        .sort((a, b) => `${a.date}T${a.start}`.localeCompare(`${b.date}T${b.start}`))
+        .forEach((stop, index) => { stop.order = index + 1; });
+    });
+    stops.forEach((stop) => {
+      stop.precision = stop.type === "RESIDENCE"
+        ? "社区居委会参考点（仅社区级，不定位到户）"
+        : "高德 PlaceSearch 公开 POI";
+    });
     const dayLabels = {
       [day1]: "暴露日 · 重点场所 + 商场停留",
       [day2]: "采样检测 · 同日到访采样点",
@@ -2012,7 +2023,7 @@ li { margin-bottom: 8px; }
       return `
         <button class="route-stop-item ${stop.critical ? "is-critical" : ""} ${stop.crowded ? "is-crowded" : ""}" type="button" data-route-stop="${originalIndex}">
           <time>${escapeHtml(stop.date.slice(5))} ${escapeHtml(stop.start)}–${escapeHtml(stop.end)}</time>
-          <span><b>${escapeHtml(stop.name)}</b><em><i style="background:${person.color}"></i>${escapeHtml(person.label)} · ${escapeHtml(routeDisplayType(stop))}</em></span>
+          <span><b>${stop.order}. ${escapeHtml(stop.name)}</b><em><i style="background:${person.color}"></i>${escapeHtml(person.label)} · ${escapeHtml(routeDisplayType(stop))}</em></span>
         </button>`;
     }).join("");
   }
@@ -2021,19 +2032,28 @@ li { margin-bottom: 8px; }
     const data = movementRouteData(task);
     const isSelected = data.days.some((day) => day.date === state.mapDay);
     const selected = isSelected ? state.mapDay : "all";
-    const stopList = selected === "all" ? data.stops : data.stops.filter((stop) => stop.date === selected);
+    const selectedPerson = state.mapPerson === "source" || state.mapPerson === "target" ? state.mapPerson : "all";
+    state.mapPerson = selectedPerson;
+    const stopList = data.stops
+      .filter((stop) => (selected === "all" || stop.date === selected) && (selectedPerson === "all" || stop.person === selectedPerson))
+      .sort((a, b) => `${a.date}T${a.start}`.localeCompare(`${b.date}T${b.start}`));
     return `
       <div class="subpage route-map-page">
         <div class="subpage-heading route-map-heading">
           <div>
             <h2>感染人员行动路径</h2>
-            <p>${data.confirmed ? "正式链" : "候选链"} ${escapeHtml(data.linkNo || "")} · 点击地图标记查看地点、时间、活动、证据；可按天筛选关键时间节点。</p>
+            <p>${data.confirmed ? "正式链" : "候选链"} ${escapeHtml(data.linkNo || "")} · 点击地图标记查看地点、时间、活动、证据；可按天和人员单独筛选。</p>
           </div>
           <span class="route-map-kind ${data.confirmed ? "confirmed" : ""}">${data.confirmed ? "正式链 ACTIVE" : "候选链"}</span>
         </div>
         <div class="route-day-strip" role="tablist" aria-label="按天查看行动路径">
           <button class="route-day-button ${selected === "all" ? "active" : ""}" type="button" data-map-day="all"><strong>全部</strong><span>${data.days.length} 天完整路径</span></button>
           ${data.days.map((day) => `<button class="route-day-button ${selected === day.date ? "active" : ""}" type="button" data-map-day="${day.date}"><strong>${escapeHtml(day.date.slice(5))}</strong><span>${escapeHtml(day.label)}</span></button>`).join("")}
+        </div>
+        <div class="route-person-strip" role="tablist" aria-label="按人员筛选行动路径">
+          <span>人员路径</span>
+          <button class="route-person-button ${selectedPerson === "all" ? "active" : ""}" type="button" data-map-person="all">全部人员</button>
+          ${Object.values(data.persons).map((person) => `<button class="route-person-button ${selectedPerson === person.key ? "active" : ""}" type="button" data-map-person="${person.key}"><i style="background:${person.color}"></i>${escapeHtml(person.label)}</button>`).join("")}
         </div>
         <div class="route-map-layout">
           <aside class="route-map-side">
@@ -2046,7 +2066,7 @@ li { margin-bottom: 8px; }
               <span><i class="route-key-dot crowded"></i>人多重点场所（商场、学校等）</span>
               <span><i class="route-key-dot critical"></i>重点暴露节点（同场所轨迹重叠）</span>
             </div>
-            <p class="route-map-note">路线依据当前任务的传播链、轨迹和流调记录绘制。居住地、商场和采样点为演示 POI 坐标，正式接入时可替换为上传轨迹中的真实经纬度或后端地理编码结果。</p>
+            <p class="route-map-note">路线依据当前任务的传播链、轨迹和流调记录绘制。主暴露场所、杭州湖滨银泰 in77、社区卫生服务中心和社区居委会参考点，均使用高德 PlaceSearch 返回的名称、地址与坐标；居住地只定位到社区级，不定位到户。修改场所名称后需重新地理编码才能落点。</p>
           </aside>
           <div class="route-map-stage">
             <div id="routeMap" class="route-map-canvas"><div class="route-map-loading">正在加载高德地图…</div></div>
@@ -2094,10 +2114,12 @@ li { margin-bottom: 8px; }
       <div class="route-info-window">
         <div class="route-info-title"><strong>${escapeHtml(stop.name)}</strong><span class="${stop.crowded ? "crowded" : stop.critical ? "critical" : ""}">${escapeHtml(routeDisplayType(stop))}</span></div>
         <dl>
+          <dt>顺序</dt><dd>${escapeHtml(person.label)} 第 ${stop.order} 站</dd>
           <dt>时间</dt><dd>${escapeHtml(stop.date)} ${escapeHtml(stop.start)}–${escapeHtml(stop.end)} · 停留 ${escapeHtml(routeDuration(stop))}</dd>
           <dt>人员</dt><dd>${escapeHtml(person.label)} · ${escapeHtml(person.caseNo)} · ${escapeHtml(person.code)}</dd>
           <dt>活动</dt><dd>${escapeHtml(stop.activity)}</dd>
           <dt>地址</dt><dd>${escapeHtml(stop.address)}</dd>
+          <dt>坐标精度</dt><dd>${escapeHtml(stop.precision || "高德 PlaceSearch 公开 POI")}</dd>
           <dt>场所类型</dt><dd>${escapeHtml(ROUTE_TYPE_LABEL[stop.type] || stop.type)}${stop.crowded ? " · 人多重点场所" : ""}</dd>
           <dt>口罩</dt><dd>${stop.critical || stop.mall ? "未戴口罩" : "—"}</dd>
           <dt>证据</dt><dd>${escapeHtml(stop.evidence)}</dd>
@@ -2107,11 +2129,10 @@ li { margin-bottom: 8px; }
   }
 
   function routeMarkerHtml(stop, index) {
-    const person = stop.person === "source" ? "A" : "B";
     const classes = ["route-pin", stop.crowded || stop.mall ? "is-crowded" : "", stop.critical ? "is-critical" : ""].filter(Boolean).join(" ");
     return `
       <div class="${classes}" data-route-pin="${index}">
-        <span class="route-pin-dot" style="background:${stop.person === "source" ? "#b54a3d" : "#2f73a4"}">${person}</span>
+        <span class="route-pin-dot" style="background:${stop.person === "source" ? "#b54a3d" : "#2f73a4"}">${stop.order}</span>
         <span class="route-pin-copy"><b>${escapeHtml(stop.name)}</b><em>${escapeHtml(stop.date.slice(5))} ${escapeHtml(stop.start)} · ${escapeHtml(routeDisplayType(stop))}</em></span>
       </div>
     `;
@@ -2126,7 +2147,8 @@ li { margin-bottom: 8px; }
       if (token !== routeMapGeneration || !$("#routeMap") || state.wsView !== "map" || state.taskId !== task.id) return;
       const data = movementRouteData(task);
       const selected = data.days.some((day) => day.date === state.mapDay) ? state.mapDay : "all";
-      const shown = selected === "all" ? data.stops : data.stops.filter((stop) => stop.date === selected);
+      const selectedPerson = state.mapPerson === "source" || state.mapPerson === "target" ? state.mapPerson : "all";
+      const shown = data.stops.filter((stop) => (selected === "all" || stop.date === selected) && (selectedPerson === "all" || stop.person === selectedPerson));
       if (shown.length === 0) {
         container.innerHTML = '<div class="route-map-loading">当前日期没有路径节点</div>';
         return;
@@ -3087,6 +3109,12 @@ li { margin-bottom: 8px; }
       const mapDayButton = target.closest("[data-map-day]");
       if (mapDayButton) {
         state.mapDay = mapDayButton.dataset.mapDay;
+        renderWorkspaceDialog();
+        return;
+      }
+      const mapPersonButton = target.closest("[data-map-person]");
+      if (mapPersonButton) {
+        state.mapPerson = mapPersonButton.dataset.mapPerson;
         renderWorkspaceDialog();
         return;
       }
