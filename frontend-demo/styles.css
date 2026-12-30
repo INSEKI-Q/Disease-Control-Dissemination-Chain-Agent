@@ -1738,6 +1738,29 @@ dialog.workspace-dialog {
   }
 }
 
+.app-version,
+.login-version {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  color: #4d7a96;
+  background: #eef6fb;
+  border: 1px solid #c9dfec;
+  border-radius: 10px;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 8px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.login-version {
+  margin-left: auto;
+  color: #6f8da1;
+  background: #f6fafc;
+  border-color: #dbe8f0;
+}
+
 .workspace-dialog-bar {
   display: flex;
   align-items: center;

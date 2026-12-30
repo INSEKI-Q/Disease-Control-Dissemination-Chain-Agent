@@ -1021,6 +1021,7 @@
               <path d="M9.5 14h2.7l1.2-3.4 2.2 6.8 1.2-3.4h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
             <span>流调传播链智能研判</span>
+            <small class="login-version" title="界面资源版本">v17.1</small>
           </div>
           <h1>登录</h1>
           <form class="login-form" data-form="login-form">
