@@ -2369,6 +2369,61 @@ dialog.workspace-dialog {
   }
 }
 
+/* v18.6: building photo as the login backdrop, with the credential panel on the right. */
+.main-content.login-main {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  max-width: none;
+  min-height: 100vh;
+  margin: 0;
+  padding: clamp(22px, 4vw, 64px);
+  overflow: hidden;
+  background:
+    linear-gradient(90deg, rgba(7, 23, 38, 0.02) 0%, rgba(7, 23, 38, 0.08) 38%, rgba(7, 23, 38, 0.3) 72%, rgba(7, 23, 38, 0.56) 100%),
+    url("assets/login-building.jpg") center center / cover no-repeat;
+}
+
+.main-content.login-main .login-wrap {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  max-width: 1680px;
+  margin: 0 auto;
+}
+
+.main-content.login-main .login-panel {
+  width: min(430px, 100%);
+  max-height: calc(100vh - 44px);
+  padding: 28px 30px 26px;
+  overflow: auto;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 8px;
+  box-shadow: 0 22px 64px rgba(10, 28, 46, 0.3);
+  backdrop-filter: blur(10px);
+}
+
+@media (max-width: 760px) {
+  .main-content.login-main {
+    justify-content: center;
+    padding: 18px;
+    background:
+      linear-gradient(rgba(7, 23, 38, 0.4), rgba(7, 23, 38, 0.56)),
+      url("assets/login-building.jpg") center center / cover no-repeat;
+  }
+
+  .main-content.login-main .login-wrap {
+    justify-content: center;
+  }
+
+  .main-content.login-main .login-panel {
+    max-height: none;
+    background: rgba(255, 255, 255, 0.96);
+  }
+}
+
 @media (max-width: 700px) {
   .case-detail-grid,
   .warning-signal-grid {
@@ -8081,6 +8136,25 @@ textarea {
   flex-wrap: wrap;
   gap: 6px;
   margin-left: auto;
+}
+
+.route-simple-route-modes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 6px;
+}
+
+.route-simple-route-modes .route-plan-summary {
+  flex: 0 1 235px;
+  min-width: 130px;
+  max-width: 260px;
+  color: #6d8294;
+  font-size: 9px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .route-simple-tools .route-playback-button {

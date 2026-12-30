@@ -502,6 +502,7 @@
     mapPathB: "",
     mapDateStart: "",
     mapDateEnd: "",
+    mapRouteMode: "walking",
     map3D: false,
     mapHeat: false,
     mapTimeFrom: "",
@@ -1089,7 +1090,7 @@
               <path d="M9.5 14h2.7l1.2-3.4 2.2 6.8 1.2-3.4h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
             <span>流调传播链智能研判</span>
-            <small class="login-version" title="界面资源版本">v18.5</small>
+            <small class="login-version" title="界面资源版本">v18.6</small>
           </div>
           <h1>登录</h1>
           <form class="login-form" data-form="login-form">
@@ -5908,6 +5909,11 @@ li { margin-bottom: 8px; }
     const range = routeSimpleDateWindow(data);
     const paths = routeSimplePaths(task, data, range);
     const nodes = routeSimpleNodes(data, paths);
+    const routeMode = ROUTE_PLAN_MODES[state.mapRouteMode] ? state.mapRouteMode : "walking";
+    state.mapRouteMode = routeMode;
+    const routeSummaryInitial = routeMode === "line"
+      ? "直线示意（未调用高德路线规划）"
+      : `正在调用高德${ROUTE_PLAN_MODES[routeMode].label}路线规划…`;
     const dateScopedStops = data.stops.filter((stop) => routeSimpleInWindow(stop, range));
     const heatStops = dateScopedStops.filter((stop) => stopOverlapsTime(stop, state.mapTimeFrom, state.mapTimeTo));
     const heatPoints = buildHeatPoints(heatStops);
@@ -5954,8 +5960,14 @@ li { margin-bottom: 8px; }
             <span class="route-path-select-label"><i class="route-path-slot-dot" style="background:${SIMPLE_ROUTE_PATH_COLORS[1]}"></i>具体路径 2</span>
             <select data-map-path-slot="1" aria-label="选择第二条具体路径人员">${routePersonSelectOptions(data, paths[1].code)}</select>
           </label>
-          <span class="route-simple-note">默认取当前候选链的两名人员，可切换为任意病例或接触者。</span>
           <div class="route-simple-tools">
+            <div class="route-simple-route-modes">
+              <span class="route-mode-label">路线</span>
+              <div class="route-mode-buttons" role="tablist" aria-label="选择路线规划方式">
+                ${Object.entries(ROUTE_PLAN_MODES).map(([value, meta]) => `<button class="route-mode-button ${routeMode === value ? "active" : ""}" type="button" data-simple-route-mode="${value}">${escapeHtml(meta.label)}</button>`).join("")}
+              </div>
+              <span class="route-plan-summary" data-simple-route-summary data-route-status="${routeMode === "line" ? "line" : "loading"}">${escapeHtml(routeSummaryInitial)}</span>
+            </div>
             <button class="route-view-toggle ${state.map3D ? "active" : ""}" type="button" data-toggle-map-3d aria-pressed="${state.map3D ? "true" : "false"}">3D 倾斜</button>
             <button class="route-view-toggle ${state.mapHeat ? "active" : ""}" type="button" data-toggle-map-heat aria-pressed="${state.mapHeat ? "true" : "false"}" title="按当前日期范围、时段和人员轨迹显示热度峰值">热度峰值</button>
             <button class="route-playback-button" type="button" data-simple-route-replay ${paths.some((path) => path.stops.length) ? "" : "disabled"}>▶ 重演</button>
@@ -6131,6 +6143,14 @@ li { margin-bottom: 8px; }
     scheduleSimpleRouteMapRefresh();
   }
 
+  function updateSimpleRouteSummary(text, status) {
+    const summary = document.querySelector("[data-simple-route-summary]");
+    if (!summary) return;
+    summary.textContent = text;
+    summary.dataset.routeStatus = status;
+    summary.title = text;
+  }
+
   async function mountRouteMapV184(task) {
     const token = ++routeMapGeneration;
     const container = $("#routeMap");
@@ -6242,30 +6262,6 @@ li { margin-bottom: 8px; }
         }
       }
       paths.forEach((path, index) => {
-        if (path.stops.length >= 2) {
-          const points = path.stops.map((stop) => [stop.lng, stop.lat]);
-          const casing = new AMap.Polyline({
-            path: points,
-            strokeColor: "#ffffff",
-            strokeWeight: 8,
-            strokeOpacity: 0.9,
-            strokeStyle: "solid",
-            showDir: false,
-            zIndex: 88,
-          });
-          const line = new AMap.Polyline({
-            path: points,
-            strokeColor: path.color,
-            strokeWeight: 4.5,
-            strokeOpacity: 0.96,
-            strokeStyle: "solid",
-            showDir: true,
-            zIndex: 90 + index,
-          });
-          map.add(casing);
-          map.add(line);
-          overlays.push(casing, line);
-        }
         path.stops.forEach((stop) => {
           if (!path.person) return;
           const marker = new AMap.Marker({
@@ -6284,6 +6280,80 @@ li { margin-bottom: 8px; }
           routeMapMarkers.push(marker);
         });
       });
+      const routeMode = ROUTE_PLAN_MODES[state.mapRouteMode] ? state.mapRouteMode : "walking";
+      container.dataset.routeMode = routeMode;
+      const drawSimplePathLine = (points, color, index) => {
+        if (points.length < 2) return;
+        const casing = new AMap.Polyline({
+          path: points,
+          strokeColor: "#ffffff",
+          strokeWeight: 8,
+          strokeOpacity: 0.9,
+          strokeStyle: "solid",
+          showDir: false,
+          zIndex: 88,
+        });
+        const line = new AMap.Polyline({
+          path: points,
+          strokeColor: color,
+          strokeWeight: 4.5,
+          strokeOpacity: 0.96,
+          strokeStyle: "solid",
+          showDir: true,
+          zIndex: 90 + index,
+        });
+        map.add(casing);
+        map.add(line);
+        overlays.push(casing, line);
+      };
+      if (routeMode === "line") {
+        paths.forEach((path, index) => {
+          drawSimplePathLine(path.stops.map((stop) => [stop.lng, stop.lat]), path.color, index);
+        });
+        updateSimpleRouteSummary("直线示意（未调用高德路线规划）", "line");
+      } else {
+        let totalLegs = 0;
+        let plannedLegs = 0;
+        let totalDistance = 0;
+        let totalTime = 0;
+        for (let index = 0; index < paths.length; index += 1) {
+          const path = paths[index];
+          if (path.stops.length < 2) continue;
+          const legs = buildRouteLegs(path.stops);
+          if (!legs.length) continue;
+          const points = [];
+          for (const leg of legs) {
+            totalLegs += 1;
+            let result = await planRouteLeg(AMap, leg, routeMode);
+            if (!result.ok) {
+              await new Promise((resolve) => setTimeout(resolve, 500));
+              result = await planRouteLeg(AMap, leg, routeMode);
+            }
+            if (token !== routeMapGeneration || !$("#routeMap") || state.taskId !== task.id) return;
+            if (result.ok) {
+              plannedLegs += 1;
+              totalDistance += result.distance;
+              totalTime += result.time;
+              result.path.forEach((point) => points.push(point));
+            } else {
+              points.push([leg.from.lng, leg.from.lat], [leg.to.lng, leg.to.lat]);
+            }
+          }
+          drawSimplePathLine(points, path.color, index);
+        }
+        const modeLabel = ROUTE_PLAN_MODES[routeMode].label;
+        if (!totalLegs) {
+          updateSimpleRouteSummary(`当前没有可规划的相邻站点`, "partial");
+        } else {
+          const detail = plannedLegs
+            ? ` · ${formatRouteDistance(totalDistance)} · 约${formatRouteMinutes(totalTime)}`
+            : "";
+          updateSimpleRouteSummary(
+            `${modeLabel}路径 · ${plannedLegs}/${totalLegs} 段规划成功${detail}${plannedLegs < totalLegs ? " · 失败段用直线兜底" : ""}`,
+            plannedLegs === totalLegs ? "ok" : "partial",
+          );
+        }
+      }
       if (overlays.length) {
         map.setFitView(overlays, false, [55, 55, 55, 55], 16);
       } else {
@@ -6387,6 +6457,7 @@ li { margin-bottom: 8px; }
     state.mapPathB = "";
     state.mapDateStart = "";
     state.mapDateEnd = "";
+    state.mapRouteMode = "walking";
     if (simpleRouteMapRefreshTimer) {
       clearTimeout(simpleRouteMapRefreshTimer);
       simpleRouteMapRefreshTimer = null;
@@ -7914,6 +7985,12 @@ li { margin-bottom: 8px; }
       const simpleReplayButton = target.closest("[data-simple-route-replay]");
       if (simpleReplayButton) {
         toggleSimpleRouteReplay(simpleReplayButton);
+        return;
+      }
+      const simpleRouteModeButton = target.closest("[data-simple-route-mode]");
+      if (simpleRouteModeButton) {
+        state.mapRouteMode = simpleRouteModeButton.dataset.simpleRouteMode || "walking";
+        withViewTransition(renderWorkspaceDialog);
         return;
       }
       const mapDayButton = target.closest("[data-map-day]");
