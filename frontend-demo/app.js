@@ -111,6 +111,8 @@
     TASK_RERUN_AI_INFERENCE: "重新运行 AI 推理",
     TASK_DISPOSITION_COMPLETED: "结束流调处置",
     TASK_COMPLETION: "更新任务完成状态",
+    TASK_UPDATE_WARNING_SIGNAL: "更新预警信号核实",
+    CASE_REPORT_EXPORT: "导出病例报告列表",
     TASK_UPDATE_CONTACT_FOLLOW_UP: "更新密接随访",
     TASK_UPDATE_SAMPLE_TRACKING: "更新样本检测流转",
     TASK_ADD_COLLABORATION: "添加多机构协作记录",
@@ -348,10 +350,12 @@
   ];
 
   const MOCK_CASES = [
-    { caseNo: "C20261228-004A", name: "指示病例 A", caseType: "确诊病例", severity: "中型", current: "现症", onset: "2026-12-24 08:00", candidateCount: 1, confirmedCount: 0, taskId: "T20261228-004" },
-    { caseNo: "C20261228-004B", name: "续发病例 B", caseType: "确诊病例", severity: "轻型", current: "现症", onset: "2026-12-26 09:30", candidateCount: 1, confirmedCount: 0, taskId: "T20261228-004" },
-    { caseNo: "C20261228-003A", name: "指示病例", caseType: "实验室诊断", severity: "轻型", current: "现症", onset: "2026-12-25 14:00", candidateCount: 1, confirmedCount: 0, taskId: "T20261228-003" },
-    { caseNo: "C20261228-001B", name: "续发病例", caseType: "确诊病例", severity: "轻型", current: "现症", onset: "2026-12-25 16:20", candidateCount: 1, confirmedCount: 1, taskId: "T20261228-001" },
+    { caseNo: "C20261228-004A", cardId: "CR-20261228-004A", name: "指示病例 A", caseType: "确诊病例", severity: "中型", current: "现症", onset: "2026-12-24 08:00", diagnosisAt: "2026-12-25 09:00", reportAt: "2026-12-28 09:40", diseaseName: "流行性感冒", region: "杭州市上城区", address: "上城区马市街社区北区2号楼（演示地址）", addressType: "本县区", diagnosisStatus: "急性病", populationCategory: "学生", age: 12, sex: "男", idCardMasked: "3301**********0012", idCardHash: "HASH-004A", candidateCount: 1, confirmedCount: 0, taskId: "T20261228-004" },
+    { caseNo: "C20261228-004B", cardId: "CR-20261228-004B", name: "续发病例 B", caseType: "确诊病例", severity: "轻型", current: "现症", onset: "2026-12-26 09:30", diagnosisAt: "2026-12-27 10:15", reportAt: "2026-12-28 10:05", diseaseName: "流行性感冒", region: "杭州市余杭区", address: "余杭区仓前街道（演示地址）", addressType: "本市其它县区", diagnosisStatus: "急性病", populationCategory: "学生", age: 11, sex: "女", idCardMasked: "3301**********0028", idCardHash: "HASH-004B", candidateCount: 1, confirmedCount: 0, taskId: "T20261228-004" },
+    { caseNo: "C20261228-003A", cardId: "CR-20261228-003A", name: "指示病例", caseType: "实验室诊断", severity: "轻型", current: "现症", onset: "2026-12-25 14:00", diagnosisAt: "2026-12-27 10:20", reportAt: "2026-12-27 15:10", diseaseName: "诺如病毒胃肠炎", region: "杭州市拱墅区", address: "拱墅区湖墅南路（演示地址）", addressType: "本省其它地市", diagnosisStatus: "未分类", populationCategory: "工人", age: 34, sex: "男", idCardMasked: "3301**********0107", idCardHash: "HASH-003A", candidateCount: 1, confirmedCount: 0, taskId: "T20261228-003" },
+    { caseNo: "C20261228-002A", cardId: "CR-20261228-002A", name: "指示病例 A", caseType: "确诊病例", severity: "轻型", current: "现症", onset: "2026-12-20 19:00", diagnosisAt: "2026-12-23 09:00", reportAt: "2026-12-26 08:50", diseaseName: "登革热", region: "杭州市上城区", address: "上城区光复路（演示地址）", addressType: "本县区", diagnosisStatus: "急性病", populationCategory: "离退人员", age: 62, sex: "男", idCardMasked: "3301**********0201", idCardHash: "HASH-002A", candidateCount: 1, confirmedCount: 0, taskId: "T20261228-002" },
+    { caseNo: "C20261228-002B", cardId: "CR-20261228-002B", name: "续发病例 B", caseType: "确诊病例", severity: "轻型", current: "现症", onset: "2026-12-21 10:00", diagnosisAt: "2026-12-23 11:30", reportAt: "2026-12-26 09:10", diseaseName: "登革热", region: "杭州市上城区", address: "上城区清波街道（演示地址）", addressType: "本县区", diagnosisStatus: "急性病", populationCategory: "离退人员", age: 58, sex: "女", idCardMasked: "3301**********0218", idCardHash: "HASH-002B", candidateCount: 1, confirmedCount: 0, taskId: "T20261228-002" },
+    { caseNo: "C20261228-001B", cardId: "CR-20261228-001B", name: "续发病例", caseType: "确诊病例", severity: "轻型", current: "现症", onset: "2026-12-25 16:20", diagnosisAt: "2026-12-25 17:00", reportAt: "2026-12-25 18:10", diseaseName: "基孔肯雅热", region: "杭州市上城区", address: "上城区富春路（演示地址）", addressType: "本县区", diagnosisStatus: "急性病", populationCategory: "学生", age: 10, sex: "女", idCardMasked: "3301**********0056", idCardHash: "HASH-001B", candidateCount: 1, confirmedCount: 1, taskId: "T20261228-001" },
   ];
 
   const NOTIFICATIONS_BY_ROLE = {
@@ -455,6 +459,16 @@
     taskDateTo: "",
     caseQuery: "",
     caseType: "all",
+    caseDisease: "all",
+    caseAudit: "all",
+    caseDateFrom: "",
+    caseDateTo: "",
+    caseAddressType: "all",
+    caseDiagnosisStatus: "all",
+    casePopulation: "all",
+    caseAgeGroup: "all",
+    caseRegion: "all",
+    caseAdvancedOpen: false,
     mapDay: "all",
     mapPerson: "source",
     map3D: false,
@@ -463,6 +477,8 @@
     mapTimeFrom: "",
     mapTimeTo: "",
     alertFilter: "all",
+    alertJudgmentFilter: "all",
+    alertWarningTypeFilter: "all",
     graphScope: "all",
     manageSection: null,
     manageFeedback: null,
@@ -821,7 +837,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  async function appendClientAudit(action, objectType, objectId, after) {
+  async function appendClientAudit(action, objectType, objectId, after, module = "TASK") {
     if (!state.loggedIn || !state.token || !state.userId) return;
     try {
       const eventId = `UI-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
@@ -831,7 +847,7 @@
         body: JSON.stringify({
           eventId,
           eventType: "FRONTEND_ACTION",
-          module: "TASK",
+          module,
           action,
           objectType,
           objectId,
@@ -1037,7 +1053,7 @@
               <path d="M9.5 14h2.7l1.2-3.4 2.2 6.8 1.2-3.4h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
             <span>流调传播链智能研判</span>
-            <small class="login-version" title="界面资源版本">v17.2</small>
+            <small class="login-version" title="界面资源版本">v17.3</small>
           </div>
           <h1>登录</h1>
           <form class="login-form" data-form="login-form">
@@ -1459,6 +1475,23 @@
     low: { label: "提示", order: 1 },
   };
 
+  const WARNING_TYPE_OPTIONS = ["任务风险提示", "单病例预警", "时间序列", "时空探测", "其他"];
+  const WARNING_JUDGMENT_OPTIONS = ["待判断", "疑似", "排除"];
+  const WARNING_SITE_OPTIONS = ["未开展", "已开展"];
+  const WARNING_RESPONSE_OPTIONS = ["待响应", "已响应", "继续关注"];
+
+  function canUpdateWarningSignal() {
+    return canReview() || hasGlobalTaskView();
+  }
+
+  function taskRegionName(task) {
+    return task.regionName || "杭州市上城区";
+  }
+
+  function warningSignalNo(task, code) {
+    return `SIG-${String(task.id).replace(/\D/g, "").slice(-8)}-${String(code).toUpperCase()}`;
+  }
+
   function alertVisibleTasks() {
     const tasks = visibleTasks();
     if (hasGlobalTaskView()) return tasks;
@@ -1474,10 +1507,27 @@
       if (task.taskCompleted) return;
       const status = STATUS_META[task.status]?.label || task.status;
       const evidence = Array.isArray(task.evidence) ? task.evidence : [];
+      const savedSignals = task.warningSignals && typeof task.warningSignals === "object" ? task.warningSignals : {};
       const add = (code, severity, category, title, detail, recommendation) => {
+        const id = `${task.id}-${code}`;
+        const saved = savedSignals[id] && typeof savedSignals[id] === "object" ? savedSignals[id] : {};
         alerts.push({
-          id: `${task.id}-${code}`, taskId: task.id, taskTitle: task.title,
+          id, taskId: task.id, taskTitle: task.title,
           severity, category, title, detail, recommendation, status,
+          signalNo: saved.signalNo || warningSignalNo(task, code),
+          region: saved.region || taskRegionName(task),
+          warningType: saved.warningType || "任务风险提示",
+          signalIssuedAt: saved.signalIssuedAt || `${task.date || "—"} 08:00`,
+          fillDate: saved.fillDate || "",
+          preliminaryJudgment: saved.preliminaryJudgment || "待判断",
+          suspected: saved.suspected || "否",
+          spillover: saved.spillover || "否",
+          abnormalCorrection: saved.abnormalCorrection || "否",
+          onSiteInvestigation: saved.onSiteInvestigation || "未开展",
+          responseStatus: saved.responseStatus || "待响应",
+          verifyNote: saved.verifyNote || "",
+          updatedAt: saved.updatedAt || "",
+          updatedBy: saved.updatedBy || "",
         });
       };
       if (task.riskLevel === "HIGH" && !closed.has(task.status)) {
@@ -1518,7 +1568,13 @@
     const allowed = ["all", "high", "medium", "low"];
     const filter = allowed.includes(state.alertFilter) ? state.alertFilter : "all";
     state.alertFilter = filter;
-    const shown = filter === "all" ? all : all.filter((item) => item.severity === filter);
+    const judgmentFilter = ["all", ...WARNING_JUDGMENT_OPTIONS].includes(state.alertJudgmentFilter) ? state.alertJudgmentFilter : "all";
+    const warningTypeFilter = ["all", ...WARNING_TYPE_OPTIONS].includes(state.alertWarningTypeFilter) ? state.alertWarningTypeFilter : "all";
+    state.alertJudgmentFilter = judgmentFilter;
+    state.alertWarningTypeFilter = warningTypeFilter;
+    const shown = all.filter((item) => (filter === "all" || item.severity === filter)
+      && (judgmentFilter === "all" || item.preliminaryJudgment === judgmentFilter)
+      && (warningTypeFilter === "all" || item.warningType === warningTypeFilter));
     const counts = { all: all.length, high: 0, medium: 0, low: 0 };
     all.forEach((item) => { counts[item.severity] += 1; });
     const filterButton = (code, label) => `
@@ -1529,7 +1585,7 @@
       <div class="page-heading" data-alert-scope="${hasGlobalTaskView() ? "global" : "mine"}">
         <div>
           <h1>预警中心</h1>
-          <p>根据当前可见任务的风险等级、审核状态、证据完整度和办理时长自动派生预警。数据范围：<b>${hasGlobalTaskView() ? "全部任务（系统管理员 / 数据管理员）" : `仅推送给 ${escapeHtml(currentRole().name)} 的任务`}</b></p>
+          <p>根据当前可见任务风险规则派生预警；可核实信号并记录初步判断、调查和响应。数据范围：<b>${hasGlobalTaskView() ? "全部任务（系统管理员 / 数据管理员）" : `仅推送给 ${escapeHtml(currentRole().name)} 的任务`}</b></p>
         </div>
         <div class="page-heading-actions"><button class="btn" type="button" data-nav="tasks">查看全部任务</button></div>
       </div>
@@ -1539,23 +1595,103 @@
         ${filterButton("medium", "中风险")}
         ${filterButton("low", "提示")}
       </div>
+      <form class="alert-signal-filter" data-form="alert-signal-filter">
+        <label class="field"><span>预警类型</span><select name="warningType"><option value="all">全部</option>${WARNING_TYPE_OPTIONS.map((value) => `<option value="${escapeHtml(value)}"${warningTypeFilter === value ? " selected" : ""}>${escapeHtml(value)}</option>`).join("")}</select></label>
+        <label class="field"><span>初步判断</span><select name="judgment"><option value="all">全部</option>${WARNING_JUDGMENT_OPTIONS.map((value) => `<option value="${escapeHtml(value)}"${judgmentFilter === value ? " selected" : ""}>${escapeHtml(value)}</option>`).join("")}</select></label>
+        <button class="btn btn-small btn-primary" type="submit">筛选</button>
+        <button class="btn btn-small" type="button" data-reset-alert-signal-filter>重置</button>
+      </form>
       <section class="section alert-list-section">
-        <div class="section-header"><h2>${filter === "all" ? "全部活跃预警" : ALERT_LEVEL_META[filter].label}</h2><span>${shown.length} 条</span></div>
+        <div class="section-header"><h2>${filter === "all" ? "预警信号列表" : ALERT_LEVEL_META[filter].label}</h2><span>${shown.length} 条</span></div>
         <div class="alert-list">
           ${shown.length ? shown.map((item) => `
             <article class="alert-item ${item.severity}">
               <span class="alert-severity">${ALERT_LEVEL_META[item.severity]?.label || item.severity}</span>
               <div class="alert-copy">
+                <div class="alert-signal-meta"><code>${escapeHtml(item.signalNo)}</code><span>${escapeHtml(item.region)}</span><span>${escapeHtml(item.warningType)}</span><time>发出 ${escapeHtml(item.signalIssuedAt)}</time></div>
                 <div class="alert-title-line"><strong>${escapeHtml(item.title)}</strong><code>${escapeHtml(item.taskId)}</code><span>${escapeHtml(item.category)}</span></div>
                 <p>${escapeHtml(item.detail)}</p>
                 <small><b>处置建议：</b>${escapeHtml(item.recommendation)}</small>
+                <div class="alert-signal-badges">
+                  <span class="alert-signal-badge" data-tone="${item.preliminaryJudgment === "排除" ? "muted" : item.preliminaryJudgment === "疑似" ? "warn" : "info"}">初步判断：${escapeHtml(item.preliminaryJudgment)}</span>
+                  <span class="alert-signal-badge">调查：${escapeHtml(item.onSiteInvestigation)}</span>
+                  <span class="alert-signal-badge">响应：${escapeHtml(item.responseStatus)}</span>
+                  ${item.suspected === "是" ? '<span class="alert-signal-badge" data-tone="warn">疑似</span>' : ""}
+                  ${item.spillover === "是" ? '<span class="alert-signal-badge" data-tone="warn">外溢</span>' : ""}
+                  ${item.abnormalCorrection === "是" ? '<span class="alert-signal-badge" data-tone="warn">异常订正</span>' : ""}
+                </div>
+                ${item.fillDate ? `<small class="alert-signal-verified">已核实：${escapeHtml(item.fillDate)} · ${escapeHtml(item.updatedBy || "—")}</small>` : ""}
               </div>
-              <button class="btn btn-small" type="button" data-open-task="${escapeHtml(item.taskId)}">打开任务</button>
+              <div class="alert-actions">
+                <button class="btn btn-small" type="button" data-review-alert="${escapeHtml(item.id)}">${item.fillDate ? "查看核实" : "核实信号"}</button>
+                <button class="btn btn-small" type="button" data-open-task="${escapeHtml(item.taskId)}">打开任务</button>
+              </div>
             </article>`).join("") : '<div class="empty-line" style="padding:18px 14px;">当前筛选条件下没有活跃预警。</div>'}
         </div>
       </section>
-      <p class="muted-note">预警为规则派生结果，用于提示办理优先级，不替代人工风险评估和正式结论。</p>
+      <p class="muted-note">预警为规则派生结果，用于提示办理优先级；核实信号只补充人工判断、调查和响应记录，不改变原始任务评分和审核结论。</p>
     `;
+  }
+
+  function openWarningSignalDialog(alert) {
+    const task = taskById(alert.taskId);
+    if (!task || !canUpdateWarningSignal()) {
+      toast("当前角色不能核实预警信号");
+      return;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const options = (values, selected) => values.map((value) => `<option value="${escapeHtml(value)}"${value === selected ? " selected" : ""}>${escapeHtml(value)}</option>`).join("");
+    const html = `
+      <form class="warning-signal-form" id="warningSignalForm">
+        <div class="warning-signal-summary">
+          <strong>${escapeHtml(alert.signalNo)}</strong>
+          <span>${escapeHtml(alert.title)}</span>
+          <small>${escapeHtml(alert.taskId)} · ${escapeHtml(alert.category)} · 发出时间 ${escapeHtml(alert.signalIssuedAt)}</small>
+        </div>
+        <div class="warning-signal-grid">
+          <label class="field"><span>预警地区</span><input name="region" value="${escapeHtml(alert.region)}"></label>
+          <label class="field"><span>预警类型</span><select name="warningType">${options(WARNING_TYPE_OPTIONS, alert.warningType)}</select></label>
+          <label class="field"><span>初步判断</span><select name="preliminaryJudgment">${options(WARNING_JUDGMENT_OPTIONS, alert.preliminaryJudgment)}</select></label>
+          <label class="field"><span>填报日期</span><input name="fillDate" type="date" value="${escapeHtml(alert.fillDate || today)}"></label>
+          <label class="field"><span>是否疑似</span><select name="suspected">${options(["否", "是"], alert.suspected)}</select></label>
+          <label class="field"><span>是否外溢</span><select name="spillover">${options(["否", "是"], alert.spillover)}</select></label>
+          <label class="field"><span>是否异常订正</span><select name="abnormalCorrection">${options(["否", "是"], alert.abnormalCorrection)}</select></label>
+          <label class="field"><span>现场调查</span><select name="onSiteInvestigation">${options(WARNING_SITE_OPTIONS, alert.onSiteInvestigation)}</select></label>
+          <label class="field"><span>响应情况</span><select name="responseStatus">${options(WARNING_RESPONSE_OPTIONS, alert.responseStatus)}</select></label>
+          <label class="field full"><span>核实备注</span><textarea name="verifyNote" placeholder="核实经过、判断依据或后续安排">${escapeHtml(alert.verifyNote || "")}</textarea></label>
+        </div>
+        <p class="form-hint">初步判断为“排除”的信号不进入现场调查；保存后会写入任务数据并记录审计。</p>
+      </form>`;
+    showDialog("预警信号核实", html, "保存核实", null, () => {
+      const form = $("#warningSignalForm");
+      if (!form) return false;
+      const data = new FormData(form);
+      const record = {
+        signalNo: alert.signalNo,
+        region: String(data.get("region") || alert.region || "").trim(),
+        warningType: String(data.get("warningType") || alert.warningType),
+        signalIssuedAt: alert.signalIssuedAt,
+        fillDate: String(data.get("fillDate") || today),
+        preliminaryJudgment: String(data.get("preliminaryJudgment") || "待判断"),
+        suspected: String(data.get("suspected") || "否"),
+        spillover: String(data.get("spillover") || "否"),
+        abnormalCorrection: String(data.get("abnormalCorrection") || "否"),
+        onSiteInvestigation: String(data.get("onSiteInvestigation") || "未开展"),
+        responseStatus: String(data.get("responseStatus") || "待响应"),
+        verifyNote: String(data.get("verifyNote") || "").trim(),
+        updatedAt: nowLabel(),
+        updatedBy: currentRole().name,
+      };
+      if (record.preliminaryJudgment === "排除") record.onSiteInvestigation = "未开展";
+      task.warningSignals = {
+        ...(task.warningSignals && typeof task.warningSignals === "object" ? task.warningSignals : {}),
+        [alert.id]: record,
+      };
+      void persistTask(task);
+      render();
+      toast("预警信号核实已保存");
+      return true;
+    });
   }
 
   function graphScopedTasks(scope = "all") {
@@ -1716,9 +1852,37 @@
     }).join("");
   }
 
+  function buildCaseProfileGroups(cases) {
+    const definitions = [
+      { label: "病例分类", getter: (item) => item.caseType },
+      { label: "诊断状态", getter: (item) => item.diagnosisStatus },
+      { label: "现住址类型", getter: (item) => item.addressType },
+      { label: "人群分类", getter: (item) => item.populationCategory },
+      { label: "年龄组", getter: (item) => caseAgeGroupOf(item) },
+    ];
+    return definitions.map((definition) => {
+      const counts = new Map();
+      cases.forEach((item) => {
+        const label = definition.getter(item) || "未分类";
+        counts.set(label, (counts.get(label) || 0) + 1);
+      });
+      const rows = [...counts.entries()]
+        .map(([label, value]) => ({ label, value }))
+        .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label, "zh-CN"))
+        .slice(0, 4);
+      const max = Math.max(1, ...rows.map((row) => row.value));
+      return {
+        label: definition.label,
+        rows: rows.map((row) => ({ ...row, width: Math.max(8, Math.round(row.value / max * 100)) })),
+      };
+    });
+  }
+
   function renderEpidemicDashboard(currentTask) {
     const tasks = visibleTasks();
     const alerts = buildAlerts();
+    const caseItems = visibleCaseItems();
+    const caseProfileGroups = caseItems.length ? buildCaseProfileGroups(caseItems) : [];
     if (tasks.length === 0) {
       return `<div class="subpage dashboard-page"><div class="dashboard-empty"><span>EPIDEMIC SITUATION</span><h2>疫情大屏</h2><p>当前角色没有可见任务。</p></div></div>`;
     }
@@ -1821,6 +1985,19 @@
             <div class="dash-card-head"><h3>活跃预警</h3><span>最多显示 5 条</span></div>
             <div class="dash-alert-list">${alertList.length ? alertList.map((item) => `<button type="button" data-open-task="${escapeHtml(item.taskId)}"><span class="dash-alert-level ${item.severity}">${escapeHtml(ALERT_LEVEL_META[item.severity]?.label || item.severity)}</span><span><b>${escapeHtml(item.title)}</b><small>${escapeHtml(item.taskId)} · ${escapeHtml(item.category)}</small></span></button>`).join("") : '<div class="dashboard-empty-line">暂无活跃预警</div>'}</div>
           </section>
+          ${caseProfileGroups.length ? `
+            <section class="dash-card dash-wide dash-profile-card">
+              <div class="dash-card-head"><h3>病例画像</h3><span>当前可见病例明细 ${caseItems.length} 条</span></div>
+              <div class="dash-profile-grid">
+                ${caseProfileGroups.map((group) => `
+                  <div class="dash-profile-group">
+                    <h4>${escapeHtml(group.label)}</h4>
+                    <div class="dash-profile-rows">
+                      ${group.rows.map((row) => `<div class="dash-profile-row"><span>${escapeHtml(row.label)}</span><div class="dash-profile-track"><i data-bar-width="${row.width}" style="width:${row.width}%"></i></div><b data-count-to="${row.value}">${row.value}</b></div>`).join("")}
+                    </div>
+                  </div>`).join("")}
+              </div>
+            </section>` : ""}
         </div>
         <p class="dashboard-note">数据仅统计当前登录角色可见任务；数字和流动视图来自同一任务快照。疫情大屏为分析展示，不替代正式传染病报告、网络直报或人工审核结论。</p>
       </div>`;
@@ -2335,62 +2512,277 @@
     `;
   }
 
+  function visibleCaseItems() {
+    const ids = new Set(visibleTasks().map((task) => task.id));
+    return MOCK_CASES.filter((item) => ids.has(item.taskId));
+  }
+
+  function caseAgeGroup(age) {
+    const value = Number(age);
+    if (!Number.isFinite(value)) return "未分类";
+    if (value <= 4) return "0–4岁";
+    if (value <= 14) return "5–14岁";
+    if (value <= 24) return "15–24岁";
+    if (value <= 44) return "25–44岁";
+    if (value <= 64) return "45–64岁";
+    return "65岁及以上";
+  }
+
+  function caseAgeGroupOf(item) {
+    return item.ageGroup || caseAgeGroup(item.age);
+  }
+
+  function caseAuditInfo(item) {
+    const task = taskById(item.taskId);
+    const reviewed = Boolean(task && task.status === "CONFIRMED");
+    let reviewedAt = "";
+    if (task) {
+      const hit = [...(Array.isArray(task.pushChain) ? task.pushChain : [])]
+        .reverse()
+        .find((entry) => ["终审通过", "确认"].includes(entry.stage));
+      reviewedAt = hit?.time || (reviewed ? (task.updated || "") : "");
+    }
+    return {
+      reviewed,
+      status: reviewed ? "已审核" : "未审核",
+      reviewedAt: reviewedAt || "—",
+      taskStatus: task?.status || "—",
+    };
+  }
+
+  function uniqueCaseValues(getter) {
+    return [...new Set(visibleCaseItems().map(getter).filter((value) => value !== null && value !== undefined && String(value).trim()))]
+      .sort((a, b) => String(a).localeCompare(String(b), "zh-CN"));
+  }
+
+  function caseOptionsHtml(values, selected) {
+    return `<option value="all">全部</option>${values.map((value) => `<option value="${escapeHtml(value)}"${String(selected) === String(value) ? " selected" : ""}>${escapeHtml(value)}</option>`).join("")}`;
+  }
+
   function caseFiltered() {
     const query = state.caseQuery.trim().toLowerCase();
-    return MOCK_CASES.filter((item) => {
-      const matchesQuery = !query || `${item.caseNo} ${item.name} ${item.caseType} ${item.current}`.toLowerCase().includes(query);
-      return matchesQuery && (state.caseType === "all" || item.caseType === state.caseType);
+    return visibleCaseItems().filter((item) => {
+      const audit = caseAuditInfo(item);
+      const onsetDate = String(item.onset || "").slice(0, 10);
+      const searchText = [
+        item.cardId, item.caseNo, item.name, item.caseType, item.diseaseName, item.current,
+        item.region, item.address, item.addressType, item.diagnosisStatus, item.populationCategory,
+      ].join(" ").toLowerCase();
+      const matchesQuery = !query || searchText.includes(query);
+      const matchesDisease = state.caseDisease === "all" || item.diseaseName === state.caseDisease;
+      const matchesAudit = state.caseAudit === "all" || audit.status === state.caseAudit;
+      const matchesType = state.caseType === "all" || item.caseType === state.caseType;
+      const matchesAddressType = state.caseAddressType === "all" || item.addressType === state.caseAddressType;
+      const matchesDiagnosis = state.caseDiagnosisStatus === "all" || item.diagnosisStatus === state.caseDiagnosisStatus;
+      const matchesPopulation = state.casePopulation === "all" || item.populationCategory === state.casePopulation;
+      const matchesAge = state.caseAgeGroup === "all" || caseAgeGroupOf(item) === state.caseAgeGroup;
+      const matchesRegion = state.caseRegion === "all" || item.region === state.caseRegion;
+      const matchesFrom = !state.caseDateFrom || onsetDate >= state.caseDateFrom;
+      const matchesTo = !state.caseDateTo || onsetDate <= state.caseDateTo;
+      return matchesQuery && matchesDisease && matchesAudit && matchesType && matchesAddressType
+        && matchesDiagnosis && matchesPopulation && matchesAge && matchesRegion && matchesFrom && matchesTo;
     });
   }
 
-  function renderQueryPage() {
-    const cases = caseFiltered().filter((item) => {
-      const task = taskById(item.taskId);
-      return task && visibleTasks().some((visible) => visible.id === task.id);
+  function caseDuplicateMatches(item) {
+    return visibleCaseItems().filter((other) => {
+      if (other.caseNo === item.caseNo) return false;
+      const sameId = Boolean(item.idCardHash && other.idCardHash && item.idCardHash === other.idCardHash);
+      const samePerson = other.name === item.name
+        && String(other.onset || "").slice(0, 10) === String(item.onset || "").slice(0, 10)
+        && other.diseaseName === item.diseaseName;
+      return sameId || samePerson;
     });
+  }
+
+  function caseDetailHtml(item) {
+    const audit = caseAuditInfo(item);
+    const duplicateCount = caseDuplicateMatches(item).length;
+    const field = (label, value, full = false) => `<div class="${full ? "full" : ""}"><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value || "—")}</dd></div>`;
+    return `
+      <div class="case-detail">
+        <div class="case-detail-head">
+          <div>
+            <h3>${escapeHtml(item.cardId || item.caseNo)}</h3>
+            <p>${escapeHtml(item.name)} · ${escapeHtml(item.diseaseName || "—")} · <code>${escapeHtml(item.caseNo)}</code></p>
+          </div>
+          <span class="case-audit-chip" data-reviewed="${audit.reviewed}">${escapeHtml(audit.status)}</span>
+        </div>
+        <h4 class="case-detail-title">基本信息</h4>
+        <dl class="case-detail-grid">
+          ${field("姓名（演示代号）", item.name)}
+          ${field("性别 / 年龄", `${item.sex || "—"} · ${item.age ?? "—"} 岁`)}
+          ${field("人群分类", item.populationCategory)}
+          ${field("证件信息", `${item.idCardMasked || "—"}（已脱敏）`)}
+          ${field("现住址类型", item.addressType)}
+          ${field("地区", item.region)}
+          ${field("现住址", item.address, true)}
+        </dl>
+        <h4 class="case-detail-title">诊断与报告</h4>
+        <dl class="case-detail-grid">
+          ${field("疾病名称", item.diseaseName)}
+          ${field("病例分类", item.caseType)}
+          ${field("诊断状态", item.diagnosisStatus)}
+          ${field("严重程度", item.severity)}
+          ${field("发病日期", item.onset)}
+          ${field("诊断时间", item.diagnosisAt)}
+          ${field("录入日期", item.reportAt || "—")}
+          ${field("审核日期", audit.reviewedAt)}
+        </dl>
+        <div class="case-detail-tools">
+          <span class="duplicate-inline ${duplicateCount ? "warn" : ""}">${duplicateCount ? `发现 ${duplicateCount} 条疑似重复病例` : "查重结果：未发现重复病例"}</span>
+          <button class="btn btn-small" type="button" data-case-duplicate="${escapeHtml(item.caseNo)}">查看查重</button>
+          <button class="btn btn-small" type="button" data-open-task="${escapeHtml(item.taskId)}">打开研判任务</button>
+        </div>
+        <p class="case-detail-note">姓名与证件号按脱敏规则展示；原始报告数据不使用真实身份信息发送给模型。</p>
+      </div>`;
+  }
+
+  function caseDuplicateHtml(item) {
+    const matches = caseDuplicateMatches(item);
+    const rows = matches.map((other) => {
+      const reason = item.idCardHash && other.idCardHash === item.idCardHash ? "证件号码哈希一致" : "姓名 + 发病日期 + 疾病一致";
+      return `<li><div><strong>${escapeHtml(other.cardId || other.caseNo)}</strong><span>${escapeHtml(other.name)} · ${escapeHtml(other.diseaseName)}</span></div><small>${escapeHtml(reason)}</small><button class="text-button" type="button" data-case-detail="${escapeHtml(other.caseNo)}">查看</button></li>`;
+    }).join("");
+    return `
+      <div class="duplicate-check">
+        <div class="duplicate-target">
+          <strong>${escapeHtml(item.cardId || item.caseNo)} · ${escapeHtml(item.name)}</strong>
+          <span>${escapeHtml(item.diseaseName)} · 发病 ${escapeHtml(String(item.onset || "").slice(0, 10))}</span>
+        </div>
+        ${matches.length
+          ? `<div class="duplicate-alert"><strong>发现 ${matches.length} 条疑似重复病例</strong><span>建议交由人工审核确认，不自动合并。</span></div><ul class="duplicate-list">${rows}</ul>`
+          : '<div class="duplicate-empty"><strong>未发现重复病例</strong><span>未匹配到相同证件哈希，或相同姓名 + 发病日期 + 疾病的病例。</span></div>'}
+        <p class="case-detail-note">查重规则：证件号码哈希一致；或姓名、发病日期、疾病名称同时一致。</p>
+      </div>`;
+  }
+
+  function openCaseDetail(caseNo) {
+    const item = visibleCaseItems().find((entry) => entry.caseNo === caseNo);
+    if (!item) {
+      toast("病例不存在或当前角色不可见");
+      return;
+    }
+    showDialog("病例报告详情", caseDetailHtml(item), "关闭");
+  }
+
+  function openCaseDuplicate(caseNo) {
+    const item = visibleCaseItems().find((entry) => entry.caseNo === caseNo);
+    if (!item) {
+      toast("病例不存在或当前角色不可见");
+      return;
+    }
+    showDialog("查重审核", caseDuplicateHtml(item), "关闭");
+  }
+
+  function exportCaseReportExcel() {
+    const cases = caseFiltered();
+    if (cases.length === 0) {
+      toast("当前筛选条件下没有病例可导出");
+      return;
+    }
+    const headers = ["卡片ID", "病例编号", "姓名", "性别", "年龄", "人群分类", "证件信息（脱敏）", "现住址", "现住址类型", "地区", "疾病名称", "病例分类", "诊断状态", "发病日期", "诊断时间", "录入日期", "审核状态", "审核日期"];
+    const rows = cases.map((item) => {
+      const audit = caseAuditInfo(item);
+      return [
+        item.cardId || item.caseNo, item.caseNo, item.name, item.sex || "", item.age ?? "", item.populationCategory || "",
+        item.idCardMasked || "", item.address || "", item.addressType || "", item.region || "", item.diseaseName || "",
+        item.caseType || "", item.diagnosisStatus || "", item.onset || "", item.diagnosisAt || "", item.reportAt || "",
+        audit.status, audit.reviewedAt,
+      ];
+    });
+    const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>病例报告列表</title><style>table{border-collapse:collapse;font-family:"Microsoft YaHei",sans-serif;font-size:12px}th,td{border:1px solid #b8c8d4;padding:5px 8px;white-space:nowrap}th{background:#eaf2f7;font-weight:600}</style></head><body><h2>病例报告列表</h2><table><thead><tr>${headers.map((head) => `<th>${escapeHtml(head)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></body></html>`;
+    downloadReportBlob(`case-report-${new Date().toISOString().slice(0, 10)}.xls`, html, "application/vnd.ms-excel;charset=utf-8");
+    toast(`已导出 ${cases.length} 条病例报告`);
+    void appendClientAudit("CASE_REPORT_EXPORT", "CASE_REPORT", "CASE_REPORT_LIST", {
+      count: cases.length,
+      disease: state.caseDisease,
+      auditStatus: state.caseAudit,
+    }, "REPORT");
+  }
+
+  function renderQueryPage() {
+    const cases = caseFiltered();
+    const auditedCount = cases.filter((item) => caseAuditInfo(item).reviewed).length;
+    const diseaseValues = uniqueCaseValues((item) => item.diseaseName);
+    const typeValues = uniqueCaseValues((item) => item.caseType);
+    const diagnosisValues = uniqueCaseValues((item) => item.diagnosisStatus);
+    const addressValues = uniqueCaseValues((item) => item.addressType);
+    const populationValues = uniqueCaseValues((item) => item.populationCategory);
+    const ageValues = [...new Set(visibleCaseItems().map(caseAgeGroupOf))].sort((a, b) => a.localeCompare(b, "zh-CN"));
+    const regionValues = uniqueCaseValues((item) => item.region);
     return `
       <div class="page-heading">
         <div>
-          <h1>综合查询</h1>
-          <p>病例与传播链检索。</p>
+          <h1>病例报告</h1>
+          <p>病例明细、分类与查重；筛选条件支持组合使用。姓名和证件号按脱敏口径展示。</p>
+        </div>
+        <div class="page-heading-actions">
+          <button class="btn" type="button" data-export-cases ${cases.length ? "" : "disabled"}>导出 Excel</button>
         </div>
       </div>
-      <form class="filter-bar" data-form="query-filter">
-        <label class="field grow">
-          <span>关键词</span>
-          <input name="query" type="search" placeholder="病例编号、名称或诊断类型" value="${escapeHtml(state.caseQuery)}">
-        </label>
-        <label class="field">
-          <span>诊断类型</span>
-          <select name="caseType">
-            <option value="all"${state.caseType === "all" ? " selected" : ""}>全部</option>
-            <option value="确诊病例"${state.caseType === "确诊病例" ? " selected" : ""}>确诊病例</option>
-            <option value="实验室诊断"${state.caseType === "实验室诊断" ? " selected" : ""}>实验室诊断</option>
-          </select>
-        </label>
-        <button class="btn btn-primary" type="submit">查询</button>
+      <form class="case-filter-form" data-form="query-filter">
+        <div class="filter-bar case-filter-main">
+          <label class="field grow">
+            <span>搜索病例</span>
+            <input name="query" type="search" placeholder="卡片ID、姓名、疾病、地区、分类" value="${escapeHtml(state.caseQuery)}">
+          </label>
+          <label class="field">
+            <span>疾病诊断</span>
+            <select name="caseDisease">${caseOptionsHtml(diseaseValues, state.caseDisease)}</select>
+          </label>
+          <label class="field">
+            <span>审核状态</span>
+            <select name="caseAudit">
+              <option value="all"${state.caseAudit === "all" ? " selected" : ""}>全部</option>
+              <option value="未审核"${state.caseAudit === "未审核" ? " selected" : ""}>未审核</option>
+              <option value="已审核"${state.caseAudit === "已审核" ? " selected" : ""}>已审核</option>
+            </select>
+          </label>
+          <label class="field"><span>发病日期从</span><input name="caseDateFrom" type="date" value="${escapeHtml(state.caseDateFrom)}"></label>
+          <label class="field"><span>到</span><input name="caseDateTo" type="date" value="${escapeHtml(state.caseDateTo)}"></label>
+          <button class="btn btn-primary" type="submit">查询</button>
+          <button class="btn" type="button" data-reset-case-filter>重置</button>
+          <button class="btn case-advanced-toggle" type="button" data-toggle-case-advanced aria-expanded="${state.caseAdvancedOpen}">${state.caseAdvancedOpen ? "收起筛选" : "更多筛选"}</button>
+        </div>
+        <div class="case-advanced-panel" ${state.caseAdvancedOpen ? "" : "hidden"}>
+          <div class="case-advanced-grid">
+            <label class="field"><span>病例分类</span><select name="caseType">${caseOptionsHtml(typeValues, state.caseType)}</select></label>
+            <label class="field"><span>诊断状态</span><select name="caseDiagnosisStatus">${caseOptionsHtml(diagnosisValues, state.caseDiagnosisStatus)}</select></label>
+            <label class="field"><span>现住址类型</span><select name="caseAddressType">${caseOptionsHtml(addressValues, state.caseAddressType)}</select></label>
+            <label class="field"><span>人群分类</span><select name="casePopulation">${caseOptionsHtml(populationValues, state.casePopulation)}</select></label>
+            <label class="field"><span>年龄组</span><select name="caseAgeGroup">${caseOptionsHtml(ageValues, state.caseAgeGroup)}</select></label>
+            <label class="field"><span>地区</span><select name="caseRegion">${caseOptionsHtml(regionValues, state.caseRegion)}</select></label>
+          </div>
+        </div>
       </form>
-      <section class="section">
-        <div class="section-header"><h2>病例</h2><span>${cases.length} 条</span></div>
-        ${cases.length === 0 ? '<div class="empty-line" style="padding:16px 14px;">没有匹配的病例。</div>' : `
-          <table class="task-table">
-            <thead><tr><th>病例</th><th>诊断类型</th><th>严重程度</th><th>现况</th><th>发病时间</th><th>链路</th><th></th></tr></thead>
-            <tbody>
-              ${cases.map((item) => `
-                <tr>
-                  <td><button class="task-title-button" type="button" data-open-task="${escapeHtml(item.taskId)}">${escapeHtml(item.caseNo)}<span class="task-subline">${escapeHtml(item.name)}</span></button></td>
-                  <td>${escapeHtml(item.caseType)}</td>
-                  <td>${escapeHtml(item.severity)}</td>
-                  <td>${escapeHtml(item.current)}</td>
-                  <td>${escapeHtml(item.onset)}</td>
-                  <td>候选 ${item.candidateCount} · 正式 ${item.confirmedCount}</td>
-                  <td><button class="text-button" type="button" data-open-task="${escapeHtml(item.taskId)}">打开</button></td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
+      <section class="section case-report-section">
+        <div class="section-header"><h2>病例报告列表</h2><span>共 ${cases.length} 条 · 已审核 ${auditedCount} 条</span></div>
+        ${cases.length === 0 ? '<div class="empty-line" style="padding:16px 14px;">没有匹配的病例，请调整筛选条件。</div>' : `
+          <div class="case-table-wrap">
+            <table class="task-table case-table">
+              <thead><tr><th>卡片ID</th><th>姓名</th><th>现住址 / 地区</th><th>疾病名称</th><th>病例分类</th><th>发病 / 诊断</th><th>审核状态</th><th>操作</th></tr></thead>
+              <tbody>
+                ${cases.map((item) => {
+                  const audit = caseAuditInfo(item);
+                  return `
+                    <tr>
+                      <td><button class="task-title-button case-id-button" type="button" data-case-detail="${escapeHtml(item.caseNo)}">${escapeHtml(item.cardId || item.caseNo)}<span class="task-subline">${escapeHtml(item.caseNo)}</span></button></td>
+                      <td><strong class="case-name">${escapeHtml(item.name)}</strong><small class="case-sub">${escapeHtml(item.sex || "—")} · ${escapeHtml(caseAgeGroupOf(item))} · ${escapeHtml(item.populationCategory || "未分类")}</small></td>
+                      <td><span class="case-region">${escapeHtml(item.region || "—")}</span><small class="case-sub">${escapeHtml(item.addressType || "未分类")} · ${escapeHtml(item.address || "")}</small></td>
+                      <td>${escapeHtml(item.diseaseName || "—")}</td>
+                      <td><span class="case-tag">${escapeHtml(item.caseType || "—")}</span></td>
+                      <td><span>${escapeHtml(item.onset || "—")}</span><small class="case-sub">诊断 ${escapeHtml(item.diagnosisAt || "—")}</small></td>
+                      <td><span class="case-audit-chip" data-reviewed="${audit.reviewed}">${escapeHtml(audit.status)}</span><small class="case-sub">${escapeHtml(audit.reviewedAt)}</small></td>
+                      <td><div class="case-actions"><button class="text-button" type="button" data-case-detail="${escapeHtml(item.caseNo)}">详情</button><button class="text-button" type="button" data-case-duplicate="${escapeHtml(item.caseNo)}">查重</button></div></td>
+                    </tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
         `}
       </section>
+      <p class="muted-note">病例信息来自当前系统可见数据；查重结果仅作提示，不自动合并，不替代人工审核。</p>
     `;
   }
 
@@ -4582,11 +4974,12 @@ li { margin-bottom: 8px; }
   }
 
   function showDialog(title, html, confirmText, toastText, onConfirm = null) {
+    const dialog = $("#actionDialog");
     $("#dialogTitle").textContent = title;
     $("#dialogBody").innerHTML = html;
     $("#dialogConfirm").textContent = confirmText;
     pendingDialog = { toastText, onConfirm };
-    $("#actionDialog").showModal();
+    if (!dialog.open) dialog.showModal();
   }
 
   function nowLabel() {
@@ -5270,6 +5663,7 @@ li { margin-bottom: 8px; }
       const open = target.closest("[data-open-task]");
       if (open) {
         event.preventDefault();
+        if ($("#actionDialog").open) $("#actionDialog").close();
         openTask(open.dataset.openTask, open.dataset.openTab ? { tab: open.dataset.openTab } : {});
         if (open.dataset.openTab === "disposition") scrollToTaskChain();
         return;
@@ -5341,6 +5735,57 @@ li { margin-bottom: 8px; }
       const routePlaybackButton = target.closest("[data-toggle-route-playback]");
       if (routePlaybackButton) {
         toggleRoutePlayback(routePlaybackButton);
+        return;
+      }
+      const reviewAlertButton = target.closest("[data-review-alert]");
+      if (reviewAlertButton) {
+        const alertItem = buildAlerts().find((item) => item.id === reviewAlertButton.dataset.reviewAlert);
+        if (alertItem) openWarningSignalDialog(alertItem);
+        return;
+      }
+      const resetAlertSignalButton = target.closest("[data-reset-alert-signal-filter]");
+      if (resetAlertSignalButton) {
+        state.alertJudgmentFilter = "all";
+        state.alertWarningTypeFilter = "all";
+        withViewTransition(render);
+        return;
+      }
+      const caseDetailButton = target.closest("[data-case-detail]");
+      if (caseDetailButton) {
+        openCaseDetail(caseDetailButton.dataset.caseDetail);
+        return;
+      }
+      const caseDuplicateButton = target.closest("[data-case-duplicate]");
+      if (caseDuplicateButton) {
+        openCaseDuplicate(caseDuplicateButton.dataset.caseDuplicate);
+        return;
+      }
+      const exportCasesButton = target.closest("[data-export-cases]");
+      if (exportCasesButton) {
+        exportCaseReportExcel();
+        return;
+      }
+      const toggleCaseAdvancedButton = target.closest("[data-toggle-case-advanced]");
+      if (toggleCaseAdvancedButton) {
+        state.caseAdvancedOpen = !state.caseAdvancedOpen;
+        render();
+        return;
+      }
+      const resetCaseFilterButton = target.closest("[data-reset-case-filter]");
+      if (resetCaseFilterButton) {
+        state.caseQuery = "";
+        state.caseType = "all";
+        state.caseDisease = "all";
+        state.caseAudit = "all";
+        state.caseDateFrom = "";
+        state.caseDateTo = "";
+        state.caseAddressType = "all";
+        state.caseDiagnosisStatus = "all";
+        state.casePopulation = "all";
+        state.caseAgeGroup = "all";
+        state.caseRegion = "all";
+        state.caseAdvancedOpen = false;
+        render();
         return;
       }
       const alertFilterButton = target.closest("[data-alert-filter]");
@@ -5653,6 +6098,21 @@ li { margin-bottom: 8px; }
       if (type === "query-filter") {
         state.caseQuery = String(data.get("query") || "");
         state.caseType = String(data.get("caseType") || "all");
+        state.caseDisease = String(data.get("caseDisease") || "all");
+        state.caseAudit = String(data.get("caseAudit") || "all");
+        state.caseDateFrom = String(data.get("caseDateFrom") || "");
+        state.caseDateTo = String(data.get("caseDateTo") || "");
+        state.caseAddressType = String(data.get("caseAddressType") || "all");
+        state.caseDiagnosisStatus = String(data.get("caseDiagnosisStatus") || "all");
+        state.casePopulation = String(data.get("casePopulation") || "all");
+        state.caseAgeGroup = String(data.get("caseAgeGroup") || "all");
+        state.caseRegion = String(data.get("caseRegion") || "all");
+        render();
+        return;
+      }
+      if (type === "alert-signal-filter") {
+        state.alertWarningTypeFilter = String(data.get("warningType") || "all");
+        state.alertJudgmentFilter = String(data.get("judgment") || "all");
         render();
         return;
       }

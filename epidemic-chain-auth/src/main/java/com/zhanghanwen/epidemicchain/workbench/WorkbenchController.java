@@ -326,6 +326,9 @@ public class WorkbenchController {
         if (changed.contains("dispositionCompletedAt")) {
             return "TASK_DISPOSITION_COMPLETED";
         }
+        if (changed.contains("warningSignals")) {
+            return "TASK_UPDATE_WARNING_SIGNAL";
+        }
         if (changed.contains("status") || changed.contains("pushChain")) {
             String status = String.valueOf(after.get("status"));
             String lastStage = lastPushStage(after);

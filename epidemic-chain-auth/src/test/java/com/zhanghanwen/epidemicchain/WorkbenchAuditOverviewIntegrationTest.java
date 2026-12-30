@@ -119,6 +119,10 @@ class WorkbenchAuditOverviewIntegrationTest {
         task.put("dispositionCompletedBy", "系统管理员");
         saveTask(adminToken, task);
 
+        task.put("versionNo", 4);
+        task.put("warningSignals", Map.of("demo-signal", Map.of("preliminaryJudgment", "疑似")));
+        saveTask(adminToken, task);
+
         MockMultipartFile file = new MockMultipartFile(
                 "file", "audit-test.txt", "text/plain", "audit file body".getBytes(StandardCharsets.UTF_8)
         );
@@ -147,6 +151,7 @@ class WorkbenchAuditOverviewIntegrationTest {
                         "TASK_PUSH_FINAL_REVIEW",
                         "TASK_FINAL_APPROVED",
                         "TASK_DISPOSITION_COMPLETED",
+                        "TASK_UPDATE_WARNING_SIGNAL",
                         "TASK_ADD_FILE",
                         "TASK_DELETE_FILE"
                 );
@@ -161,12 +166,17 @@ class WorkbenchAuditOverviewIntegrationTest {
         JsonNode dispositionAfter = objectMapper.readTree(dispositionLog.getAfterJson());
         assertThat(dispositionAfter.path("dispositionCompletedAt").asText()).isEqualTo("12-30 11:40");
         assertThat(dispositionAfter.path("changedFields").toString()).contains("dispositionCompletedAt");
-        AuditLog uploadLog = logs.get(4);
+        AuditLog warningLog = logs.get(4);
+        JsonNode warningAfter = objectMapper.readTree(warningLog.getAfterJson());
+        assertThat(warningAfter.path("changedFields").toString()).contains("warningSignals");
+        assertThat(warningAfter.path("warningSignals").path("demo-signal").path("preliminaryJudgment").asText())
+                .isEqualTo("疑似");
+        AuditLog uploadLog = logs.get(5);
         assertThat(uploadLog.getBeforeJson()).isNull();
         JsonNode uploadAfter = objectMapper.readTree(uploadLog.getAfterJson());
         assertThat(uploadAfter.path("fileName").asText()).isEqualTo("audit-test.txt");
         assertThat(uploadAfter.path("sizeBytes").asLong()).isPositive();
-        AuditLog deleteLog = logs.get(5);
+        AuditLog deleteLog = logs.get(6);
         assertThat(objectMapper.readTree(deleteLog.getBeforeJson()).path("fileName").asText())
                 .isEqualTo("audit-test.txt");
         assertThat(objectMapper.readTree(deleteLog.getAfterJson()).path("deleted").asBoolean()).isTrue();

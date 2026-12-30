@@ -570,7 +570,7 @@ Authorization: Bearer <登录返回的 token>
 
 `POST /api/audit/logs`：追加当前登录用户的审计（`operatorId` 必须等于当前用户 id）；字段 `eventId(可空)/eventType/module/action/objectType/objectId/beforeJson/afterJson/operatorId/result`；返回 `{auditId}`。`eventId` 非空按 `audit_event.event_id` 幂等，重复提交返回已有 auditId。字段不完整/非法 `AUDIT-4002`，写入失败 `AUDIT-5002`；查询参数错误 `AUDIT-4001`，查询失败 `AUDIT-5001`；无权限 `AUTH-4031`。
 
-前端任务工作区的 `POST /api/workbench/tasks` 会在同一事务内比较修改前/后任务 JSON，写入 `module=TASK` 审计（`TASK_CREATE`、`TASK_PUSH_FINAL_REVIEW`、`TASK_FINAL_APPROVED`、`TASK_RERUN_AI_INFERENCE`、`TASK_DISPOSITION_COMPLETED`、`TASK_COMPLETION`、`TASK_UPDATE_CONTACT_FOLLOW_UP` 等），并在 afterJson 中保留 changedFields、来源/请求、版本号和被修改字段的前后值（大对象会截断）；任务文件上传/删除分别写 `TASK_ADD_FILE` / `TASK_DELETE_FILE`。`GET /api/workbench/tasks` 会为每个任务附带数据库 `updatedAt`（`yyyy-MM-ddTHH:mm:ss`），供前端按更新时间排序。
+前端任务工作区的 `POST /api/workbench/tasks` 会在同一事务内比较修改前/后任务 JSON，写入 `module=TASK` 审计（`TASK_CREATE`、`TASK_PUSH_FINAL_REVIEW`、`TASK_FINAL_APPROVED`、`TASK_RERUN_AI_INFERENCE`、`TASK_DISPOSITION_COMPLETED`、`TASK_UPDATE_WARNING_SIGNAL`、`TASK_COMPLETION`、`TASK_UPDATE_CONTACT_FOLLOW_UP` 等），并在 afterJson 中保留 changedFields、来源/请求、版本号和被修改字段的前后值（大对象会截断）；任务文件上传/删除分别写 `TASK_ADD_FILE` / `TASK_DELETE_FILE`。`GET /api/workbench/tasks` 会为每个任务附带数据库 `updatedAt`（`yyyy-MM-ddTHH:mm:ss`），供前端按更新时间排序。
 
 ## 8. 认证与权限处理
 
