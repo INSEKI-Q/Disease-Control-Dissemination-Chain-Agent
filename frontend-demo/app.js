@@ -498,6 +498,10 @@
     mapVenue: "all",
     mapPeopleQuery: "",
     mapNavigatedLeg: null,
+    mapPathA: "",
+    mapPathB: "",
+    mapDateStart: "",
+    mapDateEnd: "",
     map3D: false,
     mapHeat: false,
     mapTimeFrom: "",
@@ -545,6 +549,7 @@
   let routeMapGeneration = 0;
   let routeMapMarkers = [];
   let routeMapInfoWindow = null;
+  let simpleRouteMapRefreshTimer = null;
   let amapLoadPromise = null;
   const taskDatasetCache = new Map();
   const taskDatasetLoadPromises = new Map();
@@ -1084,7 +1089,7 @@
               <path d="M9.5 14h2.7l1.2-3.4 2.2 6.8 1.2-3.4h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
             <span>流调传播链智能研判</span>
-            <small class="login-version" title="界面资源版本">v18.3</small>
+            <small class="login-version" title="界面资源版本">v18.4</small>
           </div>
           <h1>登录</h1>
           <form class="login-form" data-form="login-form">
@@ -4375,6 +4380,8 @@ li { margin-bottom: 8px; }
     RESTAURANT: "餐厅",
   };
 
+  const SIMPLE_ROUTE_PATH_COLORS = ["#b23a2e", "#6a3d9a"];
+
   const ROUTE_VENUE_GEO = {
     "T20261228-004": { lng: 120.176158, lat: 30.256873, address: "马市街社区北区2号楼" },
     "T20261228-003": { lng: 120.162138, lat: 30.255253, address: "平海路 124 号（湖滨 88 店）" },
@@ -4886,6 +4893,148 @@ li { margin-bottom: 8px; }
       stops = stops.filter((stop) => stop.venue === scene.selectedVenue.key);
     }
     return stops;
+  }
+
+  function routeSimplePersonLabel(person) {
+    if (!person) return "未选择";
+    if (person.role === "CASE") return `病例 ${person.caseNo || person.code}`;
+    return `接触者 ${person.code || person.label}`;
+  }
+
+  function routeSimpleDateWindow(data) {
+    const dates = data.days.map((day) => day.date);
+    if (!dates.length) {
+      return { dates: [], start: "", end: "", startIndex: 0, endIndex: 0, all: true };
+    }
+    let start = state.mapDateStart && dates.includes(state.mapDateStart) ? state.mapDateStart : dates[0];
+    let end = state.mapDateEnd && dates.includes(state.mapDateEnd) ? state.mapDateEnd : dates[dates.length - 1];
+    if (start > end) [start, end] = [end, start];
+    const startIndex = dates.indexOf(start);
+    const endIndex = dates.indexOf(end);
+    return {
+      dates, start, end, startIndex, endIndex,
+      all: startIndex === 0 && endIndex === dates.length - 1,
+    };
+  }
+
+  function routeSimpleInWindow(stop, window) {
+    return !window.dates.length || (stop.date >= window.start && stop.date <= window.end);
+  }
+
+  function routeDefaultPathPair(task, data) {
+    const people = [];
+    const add = (code) => {
+      if (code && data.persons[code] && !people.includes(code)) people.push(code);
+    };
+    const candidate = routeCandidateList(task)[0];
+    if (candidate) routeCandidatePeople(data, candidate).forEach(add);
+    if (people.length < 2) {
+      [task.sourceCase, task.targetCase].forEach((caseNo) => add(routePersonKeyForCase(data, caseNo)));
+    }
+    if (people.length < 2) {
+      Object.values(data.persons)
+        .filter((person) => person.role === "CASE")
+        .sort((left, right) => (left.routeIndex || 0) - (right.routeIndex || 0))
+        .forEach((person) => add(person.key));
+    }
+    return [people[0] || null, people[1] || null];
+  }
+
+  function routeSelectedPathPeople(task, data) {
+    const defaults = routeDefaultPathPair(task, data);
+    const first = data.persons[state.mapPathA] ? state.mapPathA : defaults[0];
+    const second = data.persons[state.mapPathB] ? state.mapPathB : defaults[1];
+    return [first || null, second || null];
+  }
+
+  function routeSimplePaths(task, data, window) {
+    return routeSelectedPathPeople(task, data).map((code, index) => {
+      const person = code ? data.persons[code] : null;
+      const stops = person
+        ? data.stops
+          .filter((stop) => stop.person === code && routeSimpleInWindow(stop, window))
+          .slice()
+          .sort((left, right) => routeStopTimeKey(left).localeCompare(routeStopTimeKey(right)))
+        : [];
+      return {
+        code,
+        person,
+        color: SIMPLE_ROUTE_PATH_COLORS[index],
+        stops,
+      };
+    });
+  }
+
+  function routeConvexHull(points) {
+    const unique = [...new Map(points.map((point) => [
+      `${Number(point[0]).toFixed(7)},${Number(point[1]).toFixed(7)}`,
+      [Number(point[0]), Number(point[1])],
+    ])).values()].sort((left, right) => left[0] - right[0] || left[1] - right[1]);
+    if (unique.length <= 2) return unique;
+    const cross = (origin, left, right) => (
+      (left[0] - origin[0]) * (right[1] - origin[1])
+      - (left[1] - origin[1]) * (right[0] - origin[0])
+    );
+    const lower = [];
+    unique.forEach((point) => {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], point) <= 0) {
+        lower.pop();
+      }
+      lower.push(point);
+    });
+    const upper = [];
+    unique.slice().reverse().forEach((point) => {
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], point) <= 0) {
+        upper.pop();
+      }
+      upper.push(point);
+    });
+    lower.pop();
+    upper.pop();
+    return lower.concat(upper);
+  }
+
+  function routeBufferedHull(points, radius = 0.0007) {
+    if (!points.length) return [];
+    const expanded = [];
+    points.forEach(([lng, lat]) => {
+      for (let index = 0; index < 12; index += 1) {
+        const angle = (2 * Math.PI * index) / 12;
+        expanded.push([
+          lng + Math.cos(angle) * radius,
+          lat + Math.sin(angle) * radius * 0.82,
+        ]);
+      }
+    });
+    return routeConvexHull(expanded);
+  }
+
+  function routeSimpleRegions(data, window) {
+    const casePoints = [];
+    const contactPoints = [];
+    const caseStops = [];
+    const contactStops = [];
+    data.stops.forEach((stop) => {
+      if (!routeSimpleInWindow(stop, window)) return;
+      const role = data.persons[stop.person]?.role;
+      const point = [Number(stop.lng), Number(stop.lat)];
+      if (!Number.isFinite(point[0]) || !Number.isFinite(point[1])) return;
+      if (role === "CASE") {
+        casePoints.push(point);
+        caseStops.push(stop);
+      } else if (role === "CONTACT") {
+        contactPoints.push(point);
+        contactStops.push(stop);
+      }
+    });
+    return {
+      casePoints,
+      contactPoints,
+      caseHull: routeBufferedHull(casePoints),
+      contactHull: routeBufferedHull(contactPoints),
+      caseTracks: caseStops.length,
+      contactTracks: contactStops.length,
+    };
   }
 
   function routeDuration(stop) {
@@ -5709,6 +5858,273 @@ li { margin-bottom: 8px; }
     }
   }
 
+  function routePersonSelectOptions(data, selectedCode) {
+    const groups = [
+      ["病例", Object.values(data.persons).filter((person) => person.role === "CASE")],
+      ["接触者", Object.values(data.persons).filter((person) => person.role !== "CASE")],
+    ];
+    return groups
+      .filter(([, people]) => people.length)
+      .map(([label, people]) => `<optgroup label="${label}">${people
+        .slice()
+        .sort((left, right) => (left.routeIndex || 0) - (right.routeIndex || 0))
+        .map((person) => `<option value="${escapeHtml(person.key)}" ${person.key === selectedCode ? "selected" : ""}>${escapeHtml(routeSimplePersonLabel(person))}</option>`)
+        .join("")}</optgroup>`)
+      .join("");
+  }
+
+  function renderSimpleRouteMapPanel(task) {
+    const data = movementRouteData(task);
+    const range = routeSimpleDateWindow(data);
+    const paths = routeSimplePaths(task, data, range);
+    const startPercent = range.dates.length > 1 ? (range.startIndex / (range.dates.length - 1)) * 100 : 0;
+    const endPercent = range.dates.length > 1 ? (range.endIndex / (range.dates.length - 1)) * 100 : 100;
+    const rangeText = range.all ? "全部时间" : `${range.start.slice(5)} 至 ${range.end.slice(5)}`;
+    return `
+      <div class="subpage route-simple-page">
+        <div class="route-simple-head">
+          <div>
+            <h2>行动路径</h2>
+            <p>默认显示当前两名主要人员的具体路径；蓝色、黄色区域分别概括全部病例、接触者的活动范围，仅作活动示意，不代表传播风险范围。</p>
+          </div>
+          <div class="route-simple-legend" aria-label="活动范围图例">
+            <span><i class="route-area-swatch case"></i>病例活动范围（${data.caseCount} 人）</span>
+            ${data.contactCount ? `<span><i class="route-area-swatch contact"></i>接触者活动范围（${data.contactCount} 人）</span>` : ""}
+          </div>
+        </div>
+        <div class="route-simple-controls">
+          <label class="route-path-select">
+            <span class="route-path-select-label"><i class="route-path-slot-dot" style="background:${SIMPLE_ROUTE_PATH_COLORS[0]}"></i>具体路径 1</span>
+            <select data-map-path-slot="0" aria-label="选择第一条具体路径人员">${routePersonSelectOptions(data, paths[0].code)}</select>
+          </label>
+          <label class="route-path-select">
+            <span class="route-path-select-label"><i class="route-path-slot-dot" style="background:${SIMPLE_ROUTE_PATH_COLORS[1]}"></i>具体路径 2</span>
+            <select data-map-path-slot="1" aria-label="选择第二条具体路径人员">${routePersonSelectOptions(data, paths[1].code)}</select>
+          </label>
+          <span class="route-simple-note">默认取当前候选链的两名人员，可切换为任意病例或接触者。</span>
+        </div>
+        <div class="route-simple-stage">
+          <div id="routeMap" class="route-map-canvas route-simple-canvas"><div class="route-map-loading">正在加载高德地图…</div></div>
+          <div id="routeMapError" class="route-map-error" hidden></div>
+        </div>
+        <div class="route-simple-timeline">
+          <div class="route-timeline-head">
+            <span>时间范围</span>
+            <strong data-map-range-readout>${escapeHtml(rangeText)}</strong>
+            <button class="route-timeline-reset" type="button" data-reset-simple-map-range ${range.all ? "hidden" : ""}>全部时间</button>
+          </div>
+          ${range.dates.length > 1 ? `
+            <div class="route-timeline-track" style="--route-range-start:${startPercent}%;--route-range-end:${endPercent}%">
+              <div class="route-timeline-rail"></div>
+              <div class="route-timeline-selection"></div>
+              <input type="range" min="0" max="${range.dates.length - 1}" step="1" value="${range.startIndex}" data-map-timeline-start aria-label="时间范围开始">
+              <input type="range" min="0" max="${range.dates.length - 1}" step="1" value="${range.endIndex}" data-map-timeline-end aria-label="时间范围结束">
+            </div>
+            <div class="route-timeline-ticks" style="grid-template-columns:repeat(${range.dates.length},minmax(0,1fr))">
+              ${range.dates.map((date) => `<span>${escapeHtml(date.slice(5))}</span>`).join("")}
+            </div>
+          ` : `<p class="route-timeline-single">${escapeHtml(range.dates[0] || "暂无日期")} · 当前任务只有一天记录</p>`}
+        </div>
+      </div>
+    `;
+  }
+
+  function routeSimplePathMarkerHtml(stop, person, color) {
+    const title = `${routeSimplePersonLabel(person)} · ${stop.name} · ${stop.date.slice(5)} ${stop.start}`;
+    return `<div class="route-path-stop" style="--path-color:${color}" title="${escapeHtml(title)}" data-path-stop="${escapeHtml(stop.startAt || `${stop.date}T${stop.start}`)}">${stop.order}</div>`;
+  }
+
+  function routeSimpleInfoHtml(stop, person) {
+    return `
+      <div class="route-simple-info">
+        <div class="route-simple-info-title"><strong>${escapeHtml(stop.name)}</strong><span>${escapeHtml(routeSimplePersonLabel(person))}</span></div>
+        <dl>
+          <dt>顺序</dt><dd>第 ${stop.order} 站</dd>
+          <dt>时间</dt><dd>${escapeHtml(stop.date)} ${escapeHtml(stop.start)}–${escapeHtml(stop.end)}</dd>
+          <dt>活动</dt><dd>${escapeHtml(stop.activity)}</dd>
+          <dt>地址</dt><dd>${escapeHtml(stop.address)}</dd>
+        </dl>
+      </div>`;
+  }
+
+  function updateSimpleTimelineUi(data) {
+    const range = routeSimpleDateWindow(data);
+    const readout = document.querySelector("[data-map-range-readout]");
+    if (readout) readout.textContent = range.all ? "全部时间" : `${range.start.slice(5)} 至 ${range.end.slice(5)}`;
+    const reset = document.querySelector("[data-reset-simple-map-range]");
+    if (reset) reset.hidden = range.all;
+    const startInput = document.querySelector("[data-map-timeline-start]");
+    const endInput = document.querySelector("[data-map-timeline-end]");
+    if (startInput) startInput.value = String(range.startIndex);
+    if (endInput) endInput.value = String(range.endIndex);
+    const track = document.querySelector(".route-timeline-track");
+    if (track && range.dates.length > 1) {
+      const startPercent = (range.startIndex / (range.dates.length - 1)) * 100;
+      const endPercent = (range.endIndex / (range.dates.length - 1)) * 100;
+      track.style.setProperty("--route-range-start", `${startPercent}%`);
+      track.style.setProperty("--route-range-end", `${endPercent}%`);
+    }
+  }
+
+  function scheduleSimpleRouteMapRefresh(delay = 120) {
+    if (simpleRouteMapRefreshTimer) clearTimeout(simpleRouteMapRefreshTimer);
+    simpleRouteMapRefreshTimer = setTimeout(() => {
+      simpleRouteMapRefreshTimer = null;
+      const task = currentTask();
+      if (task && state.wsView === "map") void mountRouteMapV184(task);
+    }, delay);
+  }
+
+  function applySimpleTimelineRange() {
+    const task = currentTask();
+    if (!task) return;
+    const data = movementRouteData(task);
+    const dates = data.days.map((day) => day.date);
+    const startInput = document.querySelector("[data-map-timeline-start]");
+    const endInput = document.querySelector("[data-map-timeline-end]");
+    if (!dates.length || !startInput || !endInput) return;
+    let start = Number(startInput.value) || 0;
+    let end = Number(endInput.value) || 0;
+    if (start > end) {
+      if (document.activeElement === startInput) {
+        start = end;
+        startInput.value = String(start);
+      } else {
+        end = start;
+        endInput.value = String(end);
+      }
+    }
+    start = Math.max(0, Math.min(dates.length - 1, start));
+    end = Math.max(0, Math.min(dates.length - 1, end));
+    state.mapDateStart = dates[start];
+    state.mapDateEnd = dates[end];
+    updateSimpleTimelineUi(data);
+    scheduleSimpleRouteMapRefresh();
+  }
+
+  async function mountRouteMapV184(task) {
+    const token = ++routeMapGeneration;
+    const container = $("#routeMap");
+    if (!container) return;
+    try {
+      const AMap = await ensureAmap();
+      if (token !== routeMapGeneration || !$("#routeMap") || state.wsView !== "map" || state.taskId !== task.id) return;
+      const dataset = taskDatasetFor(task);
+      if (dataset && Array.isArray(dataset.normalized?.venues) && dataset.normalized.venues.length) {
+        await resolveDatasetVenueGeo(dataset.normalized.venues);
+      }
+      if (token !== routeMapGeneration || !$("#routeMap") || state.wsView !== "map" || state.taskId !== task.id) return;
+      const data = movementRouteData(task);
+      const range = routeSimpleDateWindow(data);
+      const regions = routeSimpleRegions(data, range);
+      const paths = routeSimplePaths(task, data, range);
+      disposeRouteMap();
+      container.innerHTML = "";
+      routeMapInstance = new AMap.Map("routeMap", {
+        zoom: 13,
+        center: [120.1672, 30.2555],
+        mapStyle: "amap://styles/light",
+      });
+      const map = routeMapInstance;
+      container.dataset.caseHullPoints = String(regions.caseHull.length);
+      container.dataset.contactHullPoints = String(regions.contactHull.length);
+      container.dataset.pathStops = String(paths.reduce((total, path) => total + path.stops.length, 0));
+      container.dataset.dateStart = range.start;
+      container.dataset.dateEnd = range.end;
+      routeMapInfoWindow = new AMap.InfoWindow({ isCustom: true, offset: new AMap.Pixel(0, -12) });
+      map.on("click", () => {
+        if (routeMapInfoWindow) routeMapInfoWindow.close();
+      });
+      const overlays = [];
+      if (regions.caseHull.length >= 3) {
+        const polygon = new AMap.Polygon({
+          path: regions.caseHull,
+          fillColor: "#3f7fb0",
+          fillOpacity: 0.17,
+          strokeColor: "#2b638c",
+          strokeWeight: 1.8,
+          strokeOpacity: 0.85,
+          strokeStyle: "solid",
+          zIndex: 55,
+        });
+        map.add(polygon);
+        overlays.push(polygon);
+      }
+      if (regions.contactHull.length >= 3) {
+        const polygon = new AMap.Polygon({
+          path: regions.contactHull,
+          fillColor: "#e7bd46",
+          fillOpacity: 0.13,
+          strokeColor: "#b79027",
+          strokeWeight: 1.8,
+          strokeOpacity: 0.8,
+          strokeStyle: "dashed",
+          zIndex: 60,
+        });
+        map.add(polygon);
+        overlays.push(polygon);
+      }
+      paths.forEach((path, index) => {
+        if (path.stops.length >= 2) {
+          const points = path.stops.map((stop) => [stop.lng, stop.lat]);
+          const casing = new AMap.Polyline({
+            path: points,
+            strokeColor: "#ffffff",
+            strokeWeight: 8,
+            strokeOpacity: 0.9,
+            strokeStyle: "solid",
+            showDir: false,
+            zIndex: 88,
+          });
+          const line = new AMap.Polyline({
+            path: points,
+            strokeColor: path.color,
+            strokeWeight: 4.5,
+            strokeOpacity: 0.96,
+            strokeStyle: "solid",
+            showDir: true,
+            zIndex: 90 + index,
+          });
+          map.add(casing);
+          map.add(line);
+          overlays.push(casing, line);
+        }
+        path.stops.forEach((stop) => {
+          if (!path.person) return;
+          const marker = new AMap.Marker({
+            position: [stop.lng, stop.lat],
+            anchor: "bottom-center",
+            offset: new AMap.Pixel(index === 0 ? -14 : 14, -20 * (stop.samePlaceOrder || 0)),
+            content: routeSimplePathMarkerHtml(stop, path.person, path.color),
+            zIndex: 140,
+          });
+          marker.on("click", () => {
+            routeMapInfoWindow.setContent(`<div class="route-simple-info-shell">${routeSimpleInfoHtml(stop, path.person)}</div>`);
+            routeMapInfoWindow.open(map, marker.getPosition());
+          });
+          map.add(marker);
+          overlays.push(marker);
+          routeMapMarkers.push(marker);
+        });
+      });
+      if (overlays.length) {
+        map.setFitView(overlays, false, [55, 55, 55, 55], 16);
+      } else {
+        map.setCenter([120.1672, 30.2555]);
+      }
+    } catch (error) {
+      if (token !== routeMapGeneration) return;
+      const message = error instanceof Error ? error.message : String(error);
+      const errorBox = $("#routeMapError");
+      if (errorBox) {
+        errorBox.hidden = false;
+        errorBox.innerHTML = `<strong>高德地图暂不可用</strong><span>${escapeHtml(message)}</span>`;
+      }
+      const loading = container?.querySelector(".route-map-loading");
+      if (loading) loading.textContent = "地图加载失败，详见提示。";
+    }
+  }
+
   function renderWorkspaceContent(task) {
     if (state.wsView === "review" && !canReview()) state.wsView = "workspace";
     const reviewTabLabel = hasPerm("link:final_approve") && !hasPerm("link:initial_review") ? "终审" : "初审";
@@ -5754,7 +6170,7 @@ li { margin-bottom: 8px; }
         ${state.wsView === "workspace" ? `<div class="workspace-viewport"><div class="workspace-grid ${state.progressHidden ? "progress-hidden" : ""}">${renderFilePane(task)}${renderPreviewPane(task)}${renderProgressPane(task)}</div></div>` : ""}
         ${state.wsView === "review" ? renderReviewPanel(task) : ""}
         ${state.wsView === "graph" ? renderChainGraphPanel(task) : ""}
-        ${state.wsView === "map" ? renderRouteMapPanel(task) : ""}
+        ${state.wsView === "map" ? renderSimpleRouteMapPanel(task) : ""}
         ${state.wsView === "dashboard" ? renderEpidemicDashboard(task) : ""}
         ${state.wsView === "disposition" ? renderDispositionPanel(task) : ""}
         ${state.wsView === "report" ? renderReportPanel(task) : ""}
@@ -5770,7 +6186,7 @@ li { margin-bottom: 8px; }
     disposeRouteMap();
     $("#workspaceDialogTitle").textContent = "任务工作区";
     $("#workspaceDialogBody").innerHTML = renderWorkspaceContent(task);
-    if (state.wsView === "map") void mountRouteMap(task);
+    if (state.wsView === "map") void mountRouteMapV184(task);
     if (state.wsView === "dashboard") initDashboardMotion();
   }
 
@@ -5790,6 +6206,14 @@ li { margin-bottom: 8px; }
     state.mapVenue = "all";
     state.mapPeopleQuery = "";
     state.mapNavigatedLeg = null;
+    state.mapPathA = "";
+    state.mapPathB = "";
+    state.mapDateStart = "";
+    state.mapDateEnd = "";
+    if (simpleRouteMapRefreshTimer) {
+      clearTimeout(simpleRouteMapRefreshTimer);
+      simpleRouteMapRefreshTimer = null;
+    }
     state.map3D = false;
     state.mapHeat = false;
     state.mapTimeFrom = "";
@@ -5824,6 +6248,10 @@ li { margin-bottom: 8px; }
     progressToken += 1;
     uploadToken += 1;
     routeMapGeneration += 1;
+    if (simpleRouteMapRefreshTimer) {
+      clearTimeout(simpleRouteMapRefreshTimer);
+      simpleRouteMapRefreshTimer = null;
+    }
     disposeRouteMap();
     progressRun = null;
     state.aiRerunPending = false;
@@ -7279,6 +7707,17 @@ li { margin-bottom: 8px; }
         renderWorkspaceDialog();
         return;
       }
+      const resetSimpleRange = target.closest("[data-reset-simple-map-range]");
+      if (resetSimpleRange) {
+        const task = currentTask();
+        if (task) {
+          state.mapDateStart = "";
+          state.mapDateEnd = "";
+          updateSimpleTimelineUi(movementRouteData(task));
+          scheduleSimpleRouteMapRefresh(0);
+        }
+        return;
+      }
       const mapDayButton = target.closest("[data-map-day]");
       if (mapDayButton) {
         state.mapDay = mapDayButton.dataset.mapDay;
@@ -7801,6 +8240,7 @@ li { margin-bottom: 8px; }
     document.addEventListener("input", (event) => {
       const target = event.target instanceof Element ? event.target : null;
       if (target?.matches("[data-map-people-query]")) applyMapPeopleSearch();
+      if (target?.matches("[data-map-timeline-start], [data-map-timeline-end]")) applySimpleTimelineRange();
     });
 
     document.addEventListener("change", (event) => {
@@ -7814,6 +8254,12 @@ li { margin-bottom: 8px; }
       if (target.matches("[data-stats-incidence-disease]")) {
         state.statsIncidenceDisease = target.value || "all";
         render();
+        return;
+      }
+      if (target.matches("[data-map-path-slot]")) {
+        if (target.dataset.mapPathSlot === "0") state.mapPathA = target.value || "";
+        else state.mapPathB = target.value || "";
+        withViewTransition(renderWorkspaceDialog);
         return;
       }
       const userSelect = target.closest('form[data-form="role-assign"] select[name="userId"]');
