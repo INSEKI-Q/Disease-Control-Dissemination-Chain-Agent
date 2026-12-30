@@ -572,6 +572,8 @@ Authorization: Bearer <登录返回的 token>
 
 前端任务工作区的 `POST /api/workbench/tasks` 会在同一事务内比较修改前/后任务 JSON，写入 `module=TASK` 审计（`TASK_CREATE`、`TASK_PUSH_FINAL_REVIEW`、`TASK_FINAL_APPROVED`、`TASK_RERUN_AI_INFERENCE`、`TASK_DISPOSITION_COMPLETED`、`TASK_UPDATE_WARNING_SIGNAL`、`TASK_COMPLETION`、`TASK_UPDATE_CONTACT_FOLLOW_UP` 等），并在 afterJson 中保留 changedFields、来源/请求、版本号和被修改字段的前后值（大对象会截断）；任务文件上传/删除分别写 `TASK_ADD_FILE` / `TASK_DELETE_FILE`。`GET /api/workbench/tasks` 会为每个任务附带数据库 `updatedAt`（`yyyy-MM-ddTHH:mm:ss`），供前端按更新时间排序。
 
+前端统计分析中的预警规则参数、演示人口基数配置通过 `POST /api/audit/logs` 以当前登录用户追加 `ALERT_RULE_SETTINGS_UPDATE`、`POPULATION_BASE_UPDATE` 审计；病例报告列表导出记录 `CASE_REPORT_EXPORT`。
+
 ## 8. 认证与权限处理
 
 1. `login` 先在 `AuthService` 校验密码格式，再交给 `AuthenticationManager`。
