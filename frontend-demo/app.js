@@ -1089,7 +1089,7 @@
               <path d="M9.5 14h2.7l1.2-3.4 2.2 6.8 1.2-3.4h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
             <span>流调传播链智能研判</span>
-            <small class="login-version" title="界面资源版本">v18.4</small>
+            <small class="login-version" title="界面资源版本">v18.5</small>
           </div>
           <h1>登录</h1>
           <form class="login-form" data-form="login-form">
@@ -5127,6 +5127,10 @@ li { margin-bottom: 8px; }
       clearInterval(routePlaybackTimer);
       routePlaybackTimer = null;
     }
+    const replayButton = document.querySelector("[data-simple-route-replay]");
+    if (replayButton) {
+      replayButton.textContent = "▶ 重演";
+    }
   }
 
   function toggleRoutePlayback(button) {
@@ -5873,19 +5877,68 @@ li { margin-bottom: 8px; }
       .join("");
   }
 
+  function routeSimpleNodes(data, paths) {
+    const nodes = [];
+    paths.forEach((path) => {
+      if (!path.person) return;
+      path.stops.forEach((stop) => nodes.push({ stop, person: path.person, color: path.color }));
+    });
+    nodes.sort((left, right) => (
+      routeStopTimeKey(left.stop).localeCompare(routeStopTimeKey(right.stop))
+      || String(left.stop.person).localeCompare(String(right.stop.person))
+    ));
+    return nodes;
+  }
+
+  function renderSimpleRouteNodes(data, nodes) {
+    if (!nodes.length) {
+      return '<p class="route-simple-side-empty">当前日期范围内没有时间节点。</p>';
+    }
+    return nodes.map(({ stop, person, color }) => {
+      const index = data.stops.indexOf(stop);
+      return `<button class="route-simple-node" type="button" data-simple-route-node="${index}">
+        <time>${escapeHtml(stop.date.slice(5))} ${escapeHtml(stop.start)}–${escapeHtml(stop.end)}</time>
+        <span><i style="background:${color}"></i><b>${stop.order}. ${escapeHtml(stop.name)}</b><em>${escapeHtml(routeSimplePersonLabel(person))}</em></span>
+      </button>`;
+    }).join("");
+  }
+
   function renderSimpleRouteMapPanel(task) {
     const data = movementRouteData(task);
     const range = routeSimpleDateWindow(data);
     const paths = routeSimplePaths(task, data, range);
+    const nodes = routeSimpleNodes(data, paths);
+    const dateScopedStops = data.stops.filter((stop) => routeSimpleInWindow(stop, range));
+    const heatStops = dateScopedStops.filter((stop) => stopOverlapsTime(stop, state.mapTimeFrom, state.mapTimeTo));
+    const heatPoints = buildHeatPoints(heatStops);
     const startPercent = range.dates.length > 1 ? (range.startIndex / (range.dates.length - 1)) * 100 : 0;
     const endPercent = range.dates.length > 1 ? (range.endIndex / (range.dates.length - 1)) * 100 : 100;
     const rangeText = range.all ? "全部时间" : `${range.start.slice(5)} 至 ${range.end.slice(5)}`;
+    const heatScope = range.all ? "全部日期" : `${range.start.slice(5)} 至 ${range.end.slice(5)}`;
+    const timelineHtml = `
+      <div class="route-simple-timeline">
+        <div class="route-timeline-head">
+          <span>时间范围</span>
+          <strong data-map-range-readout>${escapeHtml(rangeText)}</strong>
+          <button class="route-timeline-reset" type="button" data-reset-simple-map-range ${range.all ? "hidden" : ""}>全部时间</button>
+        </div>
+        ${range.dates.length > 1 ? `
+          <div class="route-timeline-track" style="--route-range-start:${startPercent}%;--route-range-end:${endPercent}%">
+            <div class="route-timeline-rail"></div>
+            <div class="route-timeline-selection"></div>
+            <input type="range" min="0" max="${range.dates.length - 1}" step="1" value="${range.startIndex}" data-map-timeline-start aria-label="时间范围开始">
+            <input type="range" min="0" max="${range.dates.length - 1}" step="1" value="${range.endIndex}" data-map-timeline-end aria-label="时间范围结束">
+          </div>
+          <div class="route-timeline-ticks" style="grid-template-columns:repeat(${range.dates.length},minmax(0,1fr))">
+            ${range.dates.map((date) => `<span>${escapeHtml(date.slice(5))}</span>`).join("")}
+          </div>
+        ` : `<p class="route-timeline-single">${escapeHtml(range.dates[0] || "暂无日期")} · 当前任务只有一天记录</p>`}
+      </div>`;
     return `
       <div class="subpage route-simple-page">
         <div class="route-simple-head">
           <div>
             <h2>行动路径</h2>
-            <p>默认显示当前两名主要人员的具体路径；蓝色、黄色区域分别概括全部病例、接触者的活动范围，仅作活动示意，不代表传播风险范围。</p>
           </div>
           <div class="route-simple-legend" aria-label="活动范围图例">
             <span><i class="route-area-swatch case"></i>病例活动范围（${data.caseCount} 人）</span>
@@ -5902,28 +5955,38 @@ li { margin-bottom: 8px; }
             <select data-map-path-slot="1" aria-label="选择第二条具体路径人员">${routePersonSelectOptions(data, paths[1].code)}</select>
           </label>
           <span class="route-simple-note">默认取当前候选链的两名人员，可切换为任意病例或接触者。</span>
-        </div>
-        <div class="route-simple-stage">
-          <div id="routeMap" class="route-map-canvas route-simple-canvas"><div class="route-map-loading">正在加载高德地图…</div></div>
-          <div id="routeMapError" class="route-map-error" hidden></div>
-        </div>
-        <div class="route-simple-timeline">
-          <div class="route-timeline-head">
-            <span>时间范围</span>
-            <strong data-map-range-readout>${escapeHtml(rangeText)}</strong>
-            <button class="route-timeline-reset" type="button" data-reset-simple-map-range ${range.all ? "hidden" : ""}>全部时间</button>
+          <div class="route-simple-tools">
+            <button class="route-view-toggle ${state.map3D ? "active" : ""}" type="button" data-toggle-map-3d aria-pressed="${state.map3D ? "true" : "false"}">3D 倾斜</button>
+            <button class="route-view-toggle ${state.mapHeat ? "active" : ""}" type="button" data-toggle-map-heat aria-pressed="${state.mapHeat ? "true" : "false"}" title="按当前日期范围、时段和人员轨迹显示热度峰值">热度峰值</button>
+            <button class="route-playback-button" type="button" data-simple-route-replay ${paths.some((path) => path.stops.length) ? "" : "disabled"}>▶ 重演</button>
           </div>
-          ${range.dates.length > 1 ? `
-            <div class="route-timeline-track" style="--route-range-start:${startPercent}%;--route-range-end:${endPercent}%">
-              <div class="route-timeline-rail"></div>
-              <div class="route-timeline-selection"></div>
-              <input type="range" min="0" max="${range.dates.length - 1}" step="1" value="${range.startIndex}" data-map-timeline-start aria-label="时间范围开始">
-              <input type="range" min="0" max="${range.dates.length - 1}" step="1" value="${range.endIndex}" data-map-timeline-end aria-label="时间范围结束">
+        </div>
+        ${state.mapHeat ? `<div class="route-simple-heatbar">
+          <form class="route-time-filter" data-form="map-time-filter">
+            <span>热度时段</span>
+            <input type="time" name="timeFrom" value="${escapeHtml(state.mapTimeFrom || "")}" aria-label="热度时段开始">
+            <b>—</b>
+            <input type="time" name="timeTo" value="${escapeHtml(state.mapTimeTo || "")}" aria-label="热度时段结束">
+            <button class="btn btn-small" type="submit">应用</button>
+            <button class="btn btn-small" type="button" data-reset-map-time>全天</button>
+          </form>
+          <span class="route-simple-heat-caption" data-simple-heat-caption>热度峰值：${escapeHtml(heatScope)} ${heatStops.length} 条轨迹 · ${heatPoints.length} 个点位</span>
+        </div>` : ""}
+        ${timelineHtml}
+        <div class="route-simple-body">
+          <aside class="route-simple-side">
+            <div class="route-simple-side-title"><strong>当前两名人员</strong><span>${paths.filter((path) => path.person).length} 人</span></div>
+            <div class="route-simple-side-people">
+              ${paths.filter((path) => path.person).map((path) => `<span><i style="background:${path.color}"></i>${escapeHtml(routeSimplePersonLabel(path.person))}</span>`).join("")}
             </div>
-            <div class="route-timeline-ticks" style="grid-template-columns:repeat(${range.dates.length},minmax(0,1fr))">
-              ${range.dates.map((date) => `<span>${escapeHtml(date.slice(5))}</span>`).join("")}
-            </div>
-          ` : `<p class="route-timeline-single">${escapeHtml(range.dates[0] || "暂无日期")} · 当前任务只有一天记录</p>`}
+            <div class="route-side-heading"><strong>时间节点</strong><span data-simple-node-count>${nodes.length} 个</span></div>
+            <div class="route-simple-node-list" data-simple-node-list>${renderSimpleRouteNodes(data, nodes)}</div>
+            <p class="route-simple-side-note">点击节点定位地图；拖动上方时间轴筛选日期。</p>
+          </aside>
+          <div class="route-simple-stage">
+            <div id="routeMap" class="route-map-canvas route-simple-canvas"><div class="route-map-loading">正在加载高德地图…</div></div>
+            <div id="routeMapError" class="route-map-error" hidden></div>
+          </div>
         </div>
       </div>
     `;
@@ -5947,7 +6010,55 @@ li { margin-bottom: 8px; }
       </div>`;
   }
 
+  function toggleSimpleRouteReplay(button) {
+    if (routePlaybackTimer) {
+      clearRoutePlayback();
+      if (button) button.textContent = "▶ 重演";
+      toast("已停止路径重演");
+      return;
+    }
+    const task = currentTask();
+    const map = routeMapInstance;
+    if (!task || !map || !routeMapInfoWindow) {
+      toast("地图尚未加载，暂时不能重演路径");
+      return;
+    }
+    const data = movementRouteData(task);
+    const range = routeSimpleDateWindow(data);
+    const paths = routeSimplePaths(task, data, range);
+    const sequence = [];
+    paths.forEach((path) => {
+      if (!path.person) return;
+      path.stops.forEach((stop) => sequence.push({ stop, person: path.person }));
+    });
+    if (!sequence.length) {
+      toast("当前时间范围没有可重演的时间节点");
+      return;
+    }
+    let index = 0;
+    if (button) button.textContent = "■ 停止重演";
+    const showStop = () => {
+      if (!routeMapInstance || !routeMapInfoWindow) {
+        clearRoutePlayback();
+        return;
+      }
+      const item = sequence[index];
+      routeMapInfoWindow.setContent(`<div class="route-simple-info-shell">${routeSimpleInfoHtml(item.stop, item.person)}</div>`);
+      routeMapInfoWindow.open(routeMapInstance, [item.stop.lng, item.stop.lat]);
+      routeMapInstance.setZoomAndCenter(16, [item.stop.lng, item.stop.lat]);
+      index += 1;
+      if (index >= sequence.length) {
+        clearRoutePlayback();
+        if (button) button.textContent = "▶ 重演";
+        toast("路径重演完成");
+      }
+    };
+    showStop();
+    routePlaybackTimer = setInterval(showStop, 1800);
+  }
+
   function updateSimpleTimelineUi(data) {
+    const task = currentTask();
     const range = routeSimpleDateWindow(data);
     const readout = document.querySelector("[data-map-range-readout]");
     if (readout) readout.textContent = range.all ? "全部时间" : `${range.start.slice(5)} 至 ${range.end.slice(5)}`;
@@ -5963,6 +6074,24 @@ li { margin-bottom: 8px; }
       const endPercent = (range.endIndex / (range.dates.length - 1)) * 100;
       track.style.setProperty("--route-range-start", `${startPercent}%`);
       track.style.setProperty("--route-range-end", `${endPercent}%`);
+    }
+    if (task) {
+      const paths = routeSimplePaths(task, data, range);
+      const nodes = routeSimpleNodes(data, paths);
+      const nodeList = document.querySelector("[data-simple-node-list]");
+      if (nodeList) nodeList.innerHTML = renderSimpleRouteNodes(data, nodes);
+      const nodeCount = document.querySelector("[data-simple-node-count]");
+      if (nodeCount) nodeCount.textContent = `${nodes.length} 个`;
+      const replayButton = document.querySelector("[data-simple-route-replay]");
+      if (replayButton) replayButton.disabled = !paths.some((path) => path.stops.length);
+      const heatCaption = document.querySelector("[data-simple-heat-caption]");
+      if (heatCaption) {
+        const heatStops = data.stops.filter((stop) => routeSimpleInWindow(stop, range)
+          && stopOverlapsTime(stop, state.mapTimeFrom, state.mapTimeTo));
+        const heatPoints = buildHeatPoints(heatStops);
+        const heatScope = range.all ? "全部日期" : `${range.start.slice(5)} 至 ${range.end.slice(5)}`;
+        heatCaption.textContent = `热度峰值：${heatScope} ${heatStops.length} 条轨迹 · ${heatPoints.length} 个点位`;
+      }
     }
   }
 
@@ -6020,10 +6149,17 @@ li { margin-bottom: 8px; }
       const paths = routeSimplePaths(task, data, range);
       disposeRouteMap();
       container.innerHTML = "";
+      const use3D = state.map3D === true;
       routeMapInstance = new AMap.Map("routeMap", {
         zoom: 13,
         center: [120.1672, 30.2555],
         mapStyle: "amap://styles/light",
+        viewMode: use3D ? "3D" : "2D",
+        pitch: use3D ? 46 : 0,
+        rotation: use3D ? -10 : 0,
+        rotateEnable: use3D,
+        pitchEnable: use3D,
+        showBuildingBlock: use3D,
       });
       const map = routeMapInstance;
       container.dataset.caseHullPoints = String(regions.caseHull.length);
@@ -6031,6 +6167,12 @@ li { margin-bottom: 8px; }
       container.dataset.pathStops = String(paths.reduce((total, path) => total + path.stops.length, 0));
       container.dataset.dateStart = range.start;
       container.dataset.dateEnd = range.end;
+      container.dataset.viewMode = use3D ? "3D" : "2D";
+      container.dataset.heat = state.mapHeat ? "1" : "0";
+      container.dataset.heatPoints = "0";
+      if (typeof routeMapInstance.getPitch === "function") {
+        container.dataset.pitch = String(Math.round(routeMapInstance.getPitch()));
+      }
       routeMapInfoWindow = new AMap.InfoWindow({ isCustom: true, offset: new AMap.Pixel(0, -12) });
       map.on("click", () => {
         if (routeMapInfoWindow) routeMapInfoWindow.close();
@@ -6039,11 +6181,11 @@ li { margin-bottom: 8px; }
       if (regions.caseHull.length >= 3) {
         const polygon = new AMap.Polygon({
           path: regions.caseHull,
-          fillColor: "#3f7fb0",
-          fillOpacity: 0.17,
-          strokeColor: "#2b638c",
-          strokeWeight: 1.8,
-          strokeOpacity: 0.85,
+          fillColor: "#176fa8",
+          fillOpacity: 0.24,
+          strokeColor: "#0f5179",
+          strokeWeight: 2.2,
+          strokeOpacity: 0.9,
           strokeStyle: "solid",
           zIndex: 55,
         });
@@ -6053,16 +6195,51 @@ li { margin-bottom: 8px; }
       if (regions.contactHull.length >= 3) {
         const polygon = new AMap.Polygon({
           path: regions.contactHull,
-          fillColor: "#e7bd46",
-          fillOpacity: 0.13,
-          strokeColor: "#b79027",
-          strokeWeight: 1.8,
-          strokeOpacity: 0.8,
+          fillColor: "#f3c134",
+          fillOpacity: 0.26,
+          strokeColor: "#a66d00",
+          strokeWeight: 2.2,
+          strokeOpacity: 0.9,
           strokeStyle: "dashed",
           zIndex: 60,
         });
         map.add(polygon);
         overlays.push(polygon);
+      }
+      if (regions.caseHull.length >= 3) {
+        const outline = new AMap.Polygon({
+          path: regions.caseHull,
+          fillOpacity: 0,
+          strokeColor: "#0f5179",
+          strokeWeight: 2.6,
+          strokeOpacity: 0.95,
+          strokeStyle: "solid",
+          zIndex: 66,
+        });
+        map.add(outline);
+        overlays.push(outline);
+      }
+      if (state.mapHeat === true) {
+        if (typeof AMap.HeatMap !== "function") {
+          throw new Error("高德热力图插件未加载，不能显示热度峰值");
+        }
+        const heatStops = data.stops.filter((stop) => routeSimpleInWindow(stop, range)
+          && stopOverlapsTime(stop, state.mapTimeFrom, state.mapTimeTo));
+        const heatPoints = buildHeatPoints(heatStops);
+        if (heatPoints.length) {
+          container.dataset.heatPoints = String(heatPoints.length);
+          routeMapHeatmap = new AMap.HeatMap(map, {
+            radius: 42,
+            opacity: [0, 0.72],
+            zIndex: 65,
+            gradient: { 0.15: "#4b9bd8", 0.4: "#42c8b1", 0.65: "#ffd25a", 0.85: "#ff9351", 1: "#d9483b" },
+            ...(use3D ? { "3d": { heightScale: 1.4, heightMax: 80 } } : {}),
+          });
+          routeMapHeatmap.setDataSet({
+            max: Math.max(1, ...heatPoints.map((point) => point.count)),
+            data: heatPoints.map((point) => ({ lng: point.lng, lat: point.lat, count: point.count })),
+          });
+        }
       }
       paths.forEach((path, index) => {
         if (path.stops.length >= 2) {
@@ -7716,6 +7893,27 @@ li { margin-bottom: 8px; }
           updateSimpleTimelineUi(movementRouteData(task));
           scheduleSimpleRouteMapRefresh(0);
         }
+        return;
+      }
+      const simpleRouteNode = target.closest("[data-simple-route-node]");
+      if (simpleRouteNode) {
+        const task = currentTask();
+        if (task && routeMapInstance && routeMapInfoWindow) {
+          const data = movementRouteData(task);
+          const stop = data.stops[Number(simpleRouteNode.dataset.simpleRouteNode)];
+          if (stop) {
+            const person = data.persons[stop.person];
+            routeMapInfoWindow.setContent(`<div class="route-simple-info-shell">${routeSimpleInfoHtml(stop, person)}</div>`);
+            routeMapInfoWindow.open(routeMapInstance, [stop.lng, stop.lat]);
+            routeMapInstance.setZoomAndCenter(16, [stop.lng, stop.lat]);
+            document.querySelectorAll("[data-simple-route-node]").forEach((item) => item.classList.toggle("active", item === simpleRouteNode));
+          }
+        }
+        return;
+      }
+      const simpleReplayButton = target.closest("[data-simple-route-replay]");
+      if (simpleReplayButton) {
+        toggleSimpleRouteReplay(simpleReplayButton);
         return;
       }
       const mapDayButton = target.closest("[data-map-day]");
