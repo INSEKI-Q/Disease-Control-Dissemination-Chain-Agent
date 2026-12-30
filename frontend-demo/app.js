@@ -109,6 +109,7 @@
     TASK_MERGE: "合并候选链",
     TASK_STATUS_CHANGE: "更新任务状态",
     TASK_RERUN_AI_INFERENCE: "重新运行 AI 推理",
+    TASK_DISPOSITION_COMPLETED: "结束流调处置",
     TASK_COMPLETION: "更新任务完成状态",
     TASK_UPDATE_CONTACT_FOLLOW_UP: "更新密接随访",
     TASK_UPDATE_SAMPLE_TRACKING: "更新样本检测流转",
@@ -380,7 +381,15 @@
     { id: "initial", label: "初审", mode: "human", modeLabel: "人工确认", desc: "研判复核人员确认、修改、退回补充或驳回。" },
     { id: "final", label: "终审", mode: "human", modeLabel: "人工确认", desc: "领域专家终审；通过后才写入正式传播链。" },
     { id: "disposition", label: "流调处置", mode: "collab", modeLabel: "人工协同", desc: "密接随访、样本检测流转和多机构协作记录。" },
-    { id: "closure", label: "任务闭环", mode: "human", modeLabel: "人工确认", desc: "数据管理员确认任务完成并归档。" },
+    { id: "closure", label: "任务闭环", mode: "human", modeLabel: "人工确认", desc: "管理员确认任务完成并归档。" },
+  ];
+
+  const TASK_SORT_OPTIONS = [
+    { value: "updated_desc", label: "更新时间：从新到旧" },
+    { value: "updated_asc", label: "更新时间：从旧到新" },
+    { value: "score_desc", label: "风险分：从高到低" },
+    { value: "score_asc", label: "风险分：从低到高" },
+    { value: "title_asc", label: "任务名称：A → Z" },
   ];
 
   const TEMPLATE_GROUPS = [
@@ -441,6 +450,7 @@
     uploads: [],
     taskQuery: "",
     taskStatus: "all",
+    taskSort: "updated_desc",
     taskDateFrom: "",
     taskDateTo: "",
     caseQuery: "",
@@ -494,6 +504,8 @@
   let routeMapInfoWindow = null;
   let amapLoadPromise = null;
   let dashboardMotionFrame = null;
+  let dashboardMotionTimer = null;
+  let dashboardMotionAnimations = [];
   let usersLoadPromise = null;
   let auditRequestToken = 0;
 
@@ -540,6 +552,10 @@
 
   function canManage() {
     return hasAnyPerm("user:manage", "permission:manage", "data:import", "audit:read");
+  }
+
+  function canConfirmTaskClosure() {
+    return hasPerm("data:import") || hasGlobalTaskView();
   }
 
   function manageLabel() {
@@ -1021,7 +1037,7 @@
               <path d="M9.5 14h2.7l1.2-3.4 2.2 6.8 1.2-3.4h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
             <span>流调传播链智能研判</span>
-            <small class="login-version" title="界面资源版本">v17.1</small>
+            <small class="login-version" title="界面资源版本">v17.2</small>
           </div>
           <h1>登录</h1>
           <form class="login-form" data-form="login-form">
@@ -1206,6 +1222,7 @@
     const status = task.status || "";
     const confirmed = status === "CONFIRMED";
     const completed = task.taskCompleted === true;
+    const dispositionFinished = confirmed && Boolean(task.dispositionCompletedAt || task.taskCompleted === true);
     const terminal = ["REJECTED", "MERGED"].includes(status);
     const hadFinalPush = Boolean(pushItem("推送终审", "初审"));
     const dispositionUpdates = [
@@ -1227,9 +1244,10 @@
     else if (terminal) states.final = hadFinalPush ? "stopped" : "skipped";
     else states.final = "pending";
 
-    if (confirmed) states.disposition = completed ? "done" : "current";
+    if (confirmed) states.disposition = dispositionFinished ? "done" : "current";
     else states.disposition = terminal ? "skipped" : "pending";
     if (completed) states.closure = "done";
+    else if (dispositionFinished) states.closure = "current";
     else if (terminal) states.closure = "skipped";
     else states.closure = "pending";
 
@@ -1241,9 +1259,10 @@
     let currentLabel = currentStage ? currentStage.label : "待处理";
     if (status === "NEED_MORE_INFO") currentLabel = "待补充材料";
     else if (terminal) currentLabel = status === "REJECTED" ? "流程已驳回" : "流程已合并";
-    else if (completed && confirmed) currentLabel = "已完成";
+    else if (completed) currentLabel = "已完成";
     else if (status === "INITIAL_APPROVED") currentLabel = "终审";
-    else if (status === "CONFIRMED" && !completed) currentLabel = "流调处置";
+    else if (status === "CONFIRMED" && dispositionFinished) currentLabel = "任务闭环";
+    else if (status === "CONFIRMED") currentLabel = "流调处置";
     else if (status === "PENDING_REVIEW") currentLabel = "初审";
 
     const stages = TASK_CHAIN_STAGES.map((stage) => {
@@ -1293,12 +1312,12 @@
                 ? "初审阶段已终止，未进入终审。"
                 : "初审通过后进入终审。";
       } else if (stage.id === "disposition") {
-        time = dispositionUpdates.length
-          ? dispositionUpdates.slice(-1)[0]
-          : (completed ? (task.completedAt || "已完成") : (stateValue === "current" ? "待处理" : "—"));
+        time = task.dispositionCompletedAt
+          || (task.taskCompleted ? (task.completedAt || "已完成") : (dispositionUpdates.length ? dispositionUpdates.slice(-1)[0] : (stateValue === "current" ? "待处理" : "—")));
+        actor = task.dispositionCompletedBy || (task.taskCompleted ? task.completedBy : "") || "";
         detail = confirmed
-          ? (completed
-            ? "密接随访、样本检测流转与多机构协作已完成，任务已经确认闭环。"
+          ? (dispositionFinished
+            ? `流调处置已结束${task.dispositionCompletedBy ? `，结束人：${task.dispositionCompletedBy}` : ""}。${task.taskCompleted ? "任务已经确认闭环。" : "等待管理员确认任务闭环。"}`
             : (dispositionUpdates.length
               ? `已保存 ${dispositionUpdates.length} 条处置/协作记录，可继续更新随访、样本和协作信息。`
               : "终审通过后进入流调处置；请更新密接随访、样本流转或多机构协作记录。"))
@@ -1306,10 +1325,12 @@
             ? "流程已终止，不进入流调处置。"
             : "终审通过后进入流调处置。";
       } else if (stage.id === "closure") {
-        time = completed ? (task.completedAt || "已完成") : "—";
+        time = completed ? (task.completedAt || "已完成") : (stateValue === "current" ? "待处理" : "—");
         actor = completed ? (task.completedBy || "") : "";
         detail = completed
           ? "数据管理员已确认任务完成，任务链闭环。"
+          : stateValue === "current"
+            ? "流调处置已经结束，等待管理员确认任务闭环。"
           : terminal
             ? "流程已终止，无需任务闭环。"
             : "流调处置完成后，由数据管理员确认任务完成。";
@@ -1354,8 +1375,23 @@
   function renderTaskChainPanel(task) {
     const chain = buildTaskChain(task);
     const chainAction = (stage) => {
-      if (!stage || stage.state !== "current" || !canReview()) return "";
-      return `<button class="btn btn-small task-chain-action" type="button" data-ws-view="review">进入${escapeHtml(stage.label)}</button>`;
+      if (!stage || stage.state !== "current") return "";
+      if (stage.id === "initial" || stage.id === "final") {
+        return canReview()
+          ? `<button class="btn btn-small task-chain-action" type="button" data-ws-view="review">进入${escapeHtml(stage.label)}</button>`
+          : "";
+      }
+      if (stage.id === "disposition") {
+        return canUpdateDisposition()
+          ? '<button class="btn btn-small task-chain-action" type="button" data-complete-disposition>结束流调处置</button>'
+          : "";
+      }
+      if (stage.id === "closure") {
+        return canConfirmTaskClosure()
+          ? '<button class="btn btn-small task-chain-action" type="button" data-toggle-task-complete>确认任务闭环</button>'
+          : "";
+      }
+      return "";
     };
     return `
       <section class="task-chain-panel" id="taskChainPanel" data-chain-current="${escapeHtml(chain.currentLabel)}" data-chain-done="${chain.doneCount}">
@@ -1676,7 +1712,7 @@
     const max = Math.max(1, ...items.map((item) => item.value));
     return items.map((item) => {
       const width = Math.max(4, Math.round(item.value / max * 100));
-      return `<div class="dash-bar-row"><span>${escapeHtml(item.label)}</span><div class="dash-bar-track"><i data-bar-width="${width}" style="width:${width}%"></i></div><b>${item.value}</b></div>`;
+      return `<div class="dash-bar-row"><span>${escapeHtml(item.label)}</span><div class="dash-bar-track"><i data-bar-width="${width}" style="width:${width}%"></i></div><b data-count-to="${item.value}">${item.value}</b></div>`;
     }).join("");
   }
 
@@ -1742,10 +1778,10 @@
             <span class="dash-flow-packet p2" aria-hidden="true"></span>
             <span class="dash-flow-packet p3" aria-hidden="true"></span>
             <div class="dash-flow-steps">
-              ${flowSteps.map((step, index) => `<div class="dash-flow-step"><span class="dash-flow-index">0${index + 1}</span><strong>${escapeHtml(step.label)}</strong><b data-flow-value="${step.value}">${step.value}</b><small>${escapeHtml(step.hint)}</small></div>`).join("")}
+              ${flowSteps.map((step, index) => `<div class="dash-flow-step"><span class="dash-flow-index">0${index + 1}</span><strong>${escapeHtml(step.label)}</strong><b data-flow-value="${step.value}" data-count-to="${step.value}">${step.value}</b><small>${escapeHtml(step.hint)}</small></div>`).join("")}
             </div>
           </div>
-        </div>
+        </section>
         <div class="dashboard-kpis">
           ${kpi("任务总数", tasks.length, "当前可见")}
           ${kpi("报告病例", totalCases, "任务病例数合计")}
@@ -1762,7 +1798,7 @@
             <div class="dash-date-chart">
               ${dateItems.map(([date, value]) => {
                 const height = Math.max(8, Math.round(value / maxDate * 105));
-                return `<div class="dash-date-col"><span>${value}</span><i data-bar-height="${height}" style="height:${height}px"></i><small>${escapeHtml(date.slice(5))}</small></div>`;
+                return `<div class="dash-date-col"><span data-count-to="${value}">${value}</span><i data-bar-height="${height}" style="height:${height}px"></i><small>${escapeHtml(date.slice(5))}</small></div>`;
               }).join("")}
             </div>
           </section>
@@ -1774,12 +1810,12 @@
             <div class="dash-card-head"><h3>审核状态</h3><span>任务数</span></div>
             <div class="dash-bars">${statusItems.map((item) => {
               const width = Math.max(4, Math.round(item.value / statusMax * 100));
-              return `<div class="dash-bar-row"><span>${escapeHtml(item.label)}</span><div class="dash-bar-track"><i data-bar-width="${width}" style="width:${width}%"></i></div><b>${item.value}</b></div>`;
+              return `<div class="dash-bar-row"><span>${escapeHtml(item.label)}</span><div class="dash-bar-track"><i data-bar-width="${width}" style="width:${width}%"></i></div><b data-count-to="${item.value}">${item.value}</b></div>`;
             }).join("")}</div>
           </section>
           <section class="dash-card dash-wide">
             <div class="dash-card-head"><h3>重点场所</h3><span>病例数</span></div>
-            <div class="dash-venue-list">${venueItems.map((item) => `<div><span><b>${escapeHtml(item.label)}</b><small>${escapeHtml(item.type)} · ${item.value} 个任务</small></span><strong>${item.cases}</strong></div>`).join("")}</div>
+            <div class="dash-venue-list">${venueItems.map((item) => `<div><span><b>${escapeHtml(item.label)}</b><small>${escapeHtml(item.type)} · ${item.value} 个任务</small></span><strong data-count-to="${item.cases}">${item.cases}</strong></div>`).join("")}</div>
           </section>
           <section class="dash-card dash-wide">
             <div class="dash-card-head"><h3>活跃预警</h3><span>最多显示 5 条</span></div>
@@ -1791,10 +1827,18 @@
   }
 
   function clearDashboardMotion() {
+    if (dashboardMotionTimer) {
+      clearTimeout(dashboardMotionTimer);
+      dashboardMotionTimer = null;
+    }
     if (dashboardMotionFrame) {
       cancelAnimationFrame(dashboardMotionFrame);
       dashboardMotionFrame = null;
     }
+    dashboardMotionAnimations.forEach((animation) => {
+      try { animation.cancel(); } catch (error) { /* animation already finished */ }
+    });
+    dashboardMotionAnimations = [];
   }
 
   function initDashboardMotion() {
@@ -1802,35 +1846,55 @@
     const root = $(".dashboard-page");
     if (!root) return;
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const counters = $$("[data-count-to]", root);
+    const counters = $$("[data-count-to]", root).map((element, index) => ({
+      element,
+      target: Number(element.dataset.countTo) || 0,
+      suffix: element.dataset.countSuffix || "",
+      delay: index * 35,
+    }));
     const widthBars = $$("[data-bar-width]", root);
     const heightBars = $$("[data-bar-height]", root);
-    counters.forEach((element) => {
-      element.textContent = `0${element.dataset.countSuffix || ""}`;
+    counters.forEach((item) => {
+      item.element.textContent = `0${item.suffix}`;
     });
-    widthBars.forEach((element) => { element.style.width = "0%"; });
-    heightBars.forEach((element) => { element.style.height = "0px"; });
     root.classList.add("dashboard-energized");
-    dashboardMotionFrame = requestAnimationFrame(() => {
-      widthBars.forEach((element) => { element.style.width = `${element.dataset.barWidth}%`; });
-      heightBars.forEach((element) => { element.style.height = `${element.dataset.barHeight}px`; });
+    const animateBar = (element, finalValue, property) => {
+      element.style[property] = finalValue;
+      if (typeof element.animate !== "function") return;
+      const animation = element.animate(
+        [{ [property]: property === "width" ? "0%" : "0px" }, { [property]: finalValue }],
+        {
+          duration: 1500,
+          delay: 120 + (Number(element.dataset.barOrder) || 0) * 45,
+          easing: "cubic-bezier(0.22, 0.61, 0.36, 1)",
+          fill: "both",
+        },
+      );
+      dashboardMotionAnimations.push(animation);
+    };
+    widthBars.forEach((element, index) => {
+      element.dataset.barOrder = String(index);
+      animateBar(element, `${element.dataset.barWidth}%`, "width");
+    });
+    heightBars.forEach((element, index) => {
+      element.dataset.barOrder = String(index);
+      animateBar(element, `${element.dataset.barHeight}px`, "height");
+    });
+    dashboardMotionTimer = setTimeout(() => {
+      dashboardMotionTimer = null;
       const startedAt = performance.now();
-      const duration = 900;
       const tick = (now) => {
-        const progress = Math.min(1, (now - startedAt) / duration);
-        const eased = 1 - Math.pow(1 - progress, 3);
-        counters.forEach((element) => {
-          const target = Number(element.dataset.countTo) || 0;
-          element.textContent = `${Math.round(target * eased)}${element.dataset.countSuffix || ""}`;
+        let running = false;
+        counters.forEach((item) => {
+          const progress = Math.min(1, Math.max(0, (now - startedAt - item.delay) / 1400));
+          const eased = 1 - Math.pow(1 - progress, 3);
+          item.element.textContent = `${Math.round(item.target * eased)}${item.suffix}`;
+          if (progress < 1) running = true;
         });
-        if (progress < 1) {
-          dashboardMotionFrame = requestAnimationFrame(tick);
-        } else {
-          dashboardMotionFrame = null;
-        }
+        dashboardMotionFrame = running ? requestAnimationFrame(tick) : null;
       };
       dashboardMotionFrame = requestAnimationFrame(tick);
-    });
+    }, 120);
   }
 
   const CONTACT_FOLLOW_UP_STATUSES = ["待判定", "待采样", "采样中", "健康监测", "已解除", "失访"];
@@ -1869,6 +1933,75 @@
     return canReview() || hasPerm("data:import") || hasGlobalTaskView();
   }
 
+  function isDispositionFinished(task) {
+    return Boolean(task && (task.dispositionCompletedAt || task.taskCompleted === true));
+  }
+
+  function completeDisposition() {
+    const task = currentTask();
+    if (!task) return;
+    if (!canUpdateDisposition()) {
+      toast("当前角色不能结束流调处置");
+      return;
+    }
+    if (task.status !== "CONFIRMED") {
+      toast("终审通过后才能结束流调处置");
+      return;
+    }
+    if (isDispositionFinished(task)) {
+      toast("流调处置已经结束");
+      return;
+    }
+    showDialog(
+      "结束流调处置",
+      `<p>任务：<code>${escapeHtml(task.id)}</code> · ${escapeHtml(task.title)}</p>
+       <p>将结束当前任务的流调处置阶段，任务链进入“任务闭环”。</p>
+       <p>结束后由管理员确认任务闭环；已保存的随访、样本流转和协作记录都会保留。</p>`,
+      "确认结束",
+      null,
+      () => {
+        const time = nowLabel();
+        task.dispositionCompletedAt = time;
+        task.dispositionCompletedBy = currentRole().name;
+        task.dispositionCompletedByRole = state.role;
+        state.pushFeedback = {
+          taskId: task.id,
+          time,
+          message: "流调处置已结束，等待管理员确认任务闭环",
+        };
+        void persistTask(task);
+        renderWorkspaceDialog();
+        toast("流调处置已结束");
+        return true;
+      },
+    );
+  }
+
+  function dispositionClosureBar(task) {
+    if (task.status !== "CONFIRMED") {
+      if (["REJECTED", "MERGED"].includes(task.status)) {
+        return '<div class="disposition-closure-bar" data-tone="muted"><span>流程已终止，不进入流调处置。</span></div>';
+      }
+      return '<div class="disposition-closure-bar" data-tone="wait"><span>当前尚未终审确认；终审通过并写入正式传播链后，才能进入并结束流调处置。</span></div>';
+    }
+    if (task.taskCompleted) {
+      return `<div class="disposition-closure-bar" data-tone="done"><span><b>✓ 流调处置已结束，任务已闭环</b>${escapeHtml(task.completedBy || "数据管理员")} · ${escapeHtml(task.completedAt || "")}</span></div>`;
+    }
+    if (task.dispositionCompletedAt) {
+      return `<div class="disposition-closure-bar" data-tone="done">
+        <span><b>✓ 流调处置已结束</b>${escapeHtml(task.dispositionCompletedBy || "")} · ${escapeHtml(task.dispositionCompletedAt)} · 等待管理员确认任务闭环</span>
+        ${canConfirmTaskClosure() ? '<button class="btn btn-small btn-primary" type="button" data-toggle-task-complete>确认任务闭环</button>' : ""}
+      </div>`;
+    }
+    if (!canUpdateDisposition()) {
+      return '<div class="disposition-closure-bar" data-tone="wait"><span>当前角色只读查看，等待有权限的处置人员结束流调处置。</span></div>';
+    }
+    return `<div class="disposition-closure-bar" data-tone="active">
+      <span><b>流调处置进行中</b>完成随访、样本流转和协作记录后，点击右侧按钮结束本阶段。</span>
+      <button class="btn btn-small btn-primary" type="button" data-complete-disposition>结束流调处置</button>
+    </div>`;
+  }
+
   function dispositionOptionList(options, selected) {
     return options.map((option) => `<option value="${escapeHtml(option)}"${option === selected ? " selected" : ""}>${escapeHtml(option)}</option>`).join("");
   }
@@ -1892,6 +2025,7 @@
           </div>
           <span class="disposition-kind">${editable ? "可更新处置" : "只读"}</span>
         </div>
+        ${dispositionClosureBar(task)}
         ${renderTaskChainPanel(task)}
         <div class="disposition-kpis">
           <div><span>密接总数</span><strong>${contacts.length}</strong></div>
@@ -1961,6 +2095,7 @@
     if (!["tasks", "home"].includes(page)) {
       state.taskQuery = "";
       state.taskStatus = "all";
+      state.taskSort = "updated_desc";
     }
     withViewTransition(() => {
       render();
@@ -2034,6 +2169,41 @@
     `;
   }
 
+  function currentTaskSort() {
+    return TASK_SORT_OPTIONS.some((option) => option.value === state.taskSort) ? state.taskSort : "updated_desc";
+  }
+
+  function currentTaskSortLabel() {
+    return (TASK_SORT_OPTIONS.find((option) => option.value === currentTaskSort()) || TASK_SORT_OPTIONS[0]).label;
+  }
+
+  function taskSortSelectHtml() {
+    const current = currentTaskSort();
+    return `
+      <label class="field">
+        <span>排序</span>
+        <select name="sort">
+          ${TASK_SORT_OPTIONS.map((option) => `<option value="${option.value}"${current === option.value ? " selected" : ""}>${escapeHtml(option.label)}</option>`).join("")}
+        </select>
+      </label>`;
+  }
+
+  function taskUpdatedTime(task) {
+    if (task.updatedAt) {
+      const parsed = Date.parse(task.updatedAt);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    const updated = String(task.updated || "").trim();
+    if (updated === "刚刚") return Date.now();
+    const baseYear = Number(String(task.date || "").slice(0, 4)) || new Date().getFullYear();
+    const match = updated.match(/(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})/);
+    if (match) {
+      return new Date(baseYear, Number(match[1]) - 1, Number(match[2]), Number(match[3]), Number(match[4])).getTime();
+    }
+    const dateOnly = Date.parse(`${task.date || ""}T00:00:00`);
+    return Number.isFinite(dateOnly) ? dateOnly : 0;
+  }
+
   function renderHome() {
     const tasks = visibleTasks();
     const filtered = filteredTasks();
@@ -2071,6 +2241,7 @@
             ${Object.entries(STATUS_META).map(([code, meta]) => `<option value="${code}"${state.taskStatus === code ? " selected" : ""}>${escapeHtml(meta.label)}</option>`).join("")}
           </select>
         </label>
+        ${taskSortSelectHtml()}
         ${hasGlobalTaskView() ? `
           <label class="field"><span>开始日期</span><input name="dateFrom" type="date" value="${escapeHtml(state.taskDateFrom)}"></label>
           <label class="field"><span>结束日期</span><input name="dateTo" type="date" value="${escapeHtml(state.taskDateTo)}"></label>
@@ -2080,7 +2251,7 @@
       </form>
       <div class="home-layout">
         <section class="section">
-          <div class="section-header"><h2>${activeFilters ? "筛选结果" : "最近任务"}</h2><span>${activeFilters ? `命中 ${filtered.length} 条，显示前 ${Math.min(4, filtered.length)} 条` : "按更新时间排序"}</span></div>
+          <div class="section-header"><h2>${activeFilters ? "筛选结果" : (currentTaskSort() === "updated_desc" ? "最近任务" : "任务列表")}</h2><span>${activeFilters ? `命中 ${filtered.length} 条，显示前 ${Math.min(4, filtered.length)} 条 · ` : ""}${escapeHtml(currentTaskSortLabel())}</span></div>
           ${taskTable(filtered.slice(0, 4))}
         </section>
         <aside class="home-side">
@@ -2105,13 +2276,25 @@
 
   function filteredTasks() {
     const query = state.taskQuery.trim().toLowerCase();
-    return visibleTasks().filter((task) => {
+    const tasks = visibleTasks().filter((task) => {
       const matchQuery = !query || `${task.id} ${task.title} ${task.diseaseName} ${task.candidateNo}`.toLowerCase().includes(query);
       const matchStatus = state.taskStatus === "all" || task.status === state.taskStatus;
       const matchFrom = !hasGlobalTaskView() || !state.taskDateFrom || task.date >= state.taskDateFrom;
       const matchTo = !hasGlobalTaskView() || !state.taskDateTo || task.date <= state.taskDateTo;
       return matchQuery && matchStatus && matchFrom && matchTo;
     });
+    const sort = currentTaskSort();
+    tasks.sort((a, b) => {
+      if (sort === "updated_desc") return taskUpdatedTime(b) - taskUpdatedTime(a) || String(b.id).localeCompare(String(a.id), "zh-CN");
+      if (sort === "updated_asc") return taskUpdatedTime(a) - taskUpdatedTime(b) || String(a.id).localeCompare(String(b.id), "zh-CN");
+      if (sort === "score_desc" || sort === "score_asc") {
+        const diff = (Number(a.score) || 0) - (Number(b.score) || 0);
+        return (sort === "score_desc" ? -diff : diff) || taskUpdatedTime(b) - taskUpdatedTime(a);
+      }
+      if (sort === "title_asc") return String(a.title || "").localeCompare(String(b.title || ""), "zh-CN") || taskUpdatedTime(b) - taskUpdatedTime(a);
+      return 0;
+    });
+    return tasks;
   }
 
   function renderTasksPage() {
@@ -2137,6 +2320,7 @@
             ${Object.entries(STATUS_META).map(([code, meta]) => `<option value="${code}"${state.taskStatus === code ? " selected" : ""}>${escapeHtml(meta.label)}</option>`).join("")}
           </select>
         </label>
+        ${taskSortSelectHtml()}
         ${global ? `
           <label class="field"><span>开始日期</span><input name="dateFrom" type="date" value="${escapeHtml(state.taskDateFrom)}"></label>
           <label class="field"><span>结束日期</span><input name="dateTo" type="date" value="${escapeHtml(state.taskDateTo)}"></label>
@@ -2145,7 +2329,7 @@
         <button class="btn" type="button" data-reset-task-filter>重置</button>
       </form>
       <section class="section">
-        <div class="section-header"><h2>${tasks.length} 个任务</h2><span>点击任务标题打开工作区弹窗</span></div>
+        <div class="section-header"><h2>${tasks.length} 个任务</h2><span>${escapeHtml(currentTaskSortLabel())} · 点击任务标题打开工作区弹窗</span></div>
         ${taskTable(tasks)}
       </section>
     `;
@@ -3854,7 +4038,7 @@ li { margin-bottom: 8px; }
           <button class="btn btn-small workspace-chain-button" type="button" data-jump-chain title="查看完整任务链并进入流调处置">
             <span>任务链</span><i></i><b>${escapeHtml(chain.currentLabel)}</b>
           </button>
-          ${hasPerm("data:import") ? `<button class="btn btn-small complete-task-button" type="button" data-toggle-task-complete>${task.taskCompleted ? "取消已完成" : "标记为已完成"}</button>` : ""}
+          ${canConfirmTaskClosure() ? `<button class="btn btn-small complete-task-button" type="button" data-toggle-task-complete>${task.taskCompleted ? "取消已完成" : (task.status === "CONFIRMED" ? "确认任务闭环" : "标记为已完成")}</button>` : ""}
           ${canReview() ? `<button class="btn btn-small rerun-ai" type="button" data-rerun-ai title="初审 / 终审可对已推送的任务重新运行 AI 推理"${state.aiRerunPending ? " disabled" : ""}>${state.aiRerunPending ? "真实模型推理中…" : "重新 AI 推理"}</button>` : ""}
           ${state.progressHidden ? `<button class="pane-split workspace-progress-restore" type="button" data-toggle-progress title="显示推理进度" aria-label="显示推理进度">${splitPaneIcon()}</button>` : ""}
         </div>
@@ -4377,6 +4561,7 @@ li { margin-bottom: 8px; }
     main.className = "main-content";
     const visibleIds = topNavItems().filter((item) => item.visible).map((item) => item.id);
     if (!visibleIds.includes(state.page)) state.page = "home";
+    if (state.page === "manage") main.classList.add("manage-main");
     renderTopNav();
     renderHeaderUser();
     ensureManagementData();
@@ -4437,8 +4622,8 @@ li { margin-bottom: 8px; }
 
   function toggleTaskCompletion(taskId = state.taskId) {
     const task = taskId ? taskById(taskId) : currentTask();
-    if (!task || !hasPerm("data:import")) {
-      toast("只有数据管理员可以设置任务完成状态");
+    if (!task || !canConfirmTaskClosure()) {
+      toast("只有系统管理员和数据管理员可以设置任务完成状态");
       return;
     }
     task.taskCompleted = !task.taskCompleted;
@@ -4447,7 +4632,7 @@ li { margin-bottom: 8px; }
     state.pushFeedback = {
       taskId: task.id,
       time: nowLabel(),
-      message: task.taskCompleted ? "工作台任务已完成：数据管理员已确认完成" : "工作台任务已恢复为未完成",
+      message: task.taskCompleted ? `工作台任务已完成：${currentRole().name}已确认完成` : "工作台任务已恢复为未完成",
     };
     if (state.taskId === task.id) renderWorkspaceDialog();
     else render();
@@ -5168,6 +5353,7 @@ li { margin-bottom: 8px; }
       if (resetTaskFilter) {
         state.taskQuery = "";
         state.taskStatus = "all";
+        state.taskSort = "updated_desc";
         state.taskDateFrom = "";
         state.taskDateTo = "";
         withViewTransition(render);
@@ -5310,6 +5496,11 @@ li { margin-bottom: 8px; }
         toggleTaskCompletion(completeTaskButton.dataset.toggleTaskComplete || state.taskId);
         return;
       }
+      const completeDispositionButton = target.closest("[data-complete-disposition]");
+      if (completeDispositionButton) {
+        completeDisposition();
+        return;
+      }
       const removeFile = target.closest("[data-remove-file]");
       if (removeFile) {
         event.stopPropagation();
@@ -5411,6 +5602,7 @@ li { margin-bottom: 8px; }
       if (type === "task-filter") {
         state.taskQuery = String(data.get("query") || "");
         state.taskStatus = String(data.get("status") || "all");
+        state.taskSort = String(data.get("sort") || "updated_desc");
         state.taskDateFrom = String(data.get("dateFrom") || "");
         state.taskDateTo = String(data.get("dateTo") || "");
         render();

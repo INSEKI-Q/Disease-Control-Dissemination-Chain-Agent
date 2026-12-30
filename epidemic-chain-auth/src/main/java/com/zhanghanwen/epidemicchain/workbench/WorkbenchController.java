@@ -56,12 +56,19 @@ public class WorkbenchController {
     @GetMapping("/tasks")
     public Result<List<Map<String, Object>>> listTasks() throws Exception {
         LoginUser user = SecurityUtils.currentUser();
-        List<String> rows = jdbcTemplate.queryForList(
-                "SELECT task_json FROM workbench_task ORDER BY updated_at DESC", String.class
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT task_json, DATE_FORMAT(updated_at, '%Y-%m-%dT%H:%i:%s') AS updated_at_text "
+                        + "FROM workbench_task ORDER BY updated_at DESC"
         );
         List<Map<String, Object>> tasks = new ArrayList<>();
-        for (String row : rows) {
-            tasks.add(objectMapper.readValue(row, new TypeReference<Map<String, Object>>() {}));
+        for (Map<String, Object> row : rows) {
+            Map<String, Object> task = objectMapper.readValue(
+                    String.valueOf(row.get("task_json")), new TypeReference<Map<String, Object>>() {}
+            );
+            if (row.get("updated_at_text") != null) {
+                task.put("updatedAt", String.valueOf(row.get("updated_at_text")));
+            }
+            tasks.add(task);
         }
         if (!GLOBAL_VIEW_USERS.contains(user.getUsername())) {
             tasks.removeIf(task -> !user.getUsername().equals(String.valueOf(task.get("assignedTo"))));
@@ -315,6 +322,9 @@ public class WorkbenchController {
     ) {
         if (changed.contains("lastInference")) {
             return "TASK_RERUN_AI_INFERENCE";
+        }
+        if (changed.contains("dispositionCompletedAt")) {
+            return "TASK_DISPOSITION_COMPLETED";
         }
         if (changed.contains("status") || changed.contains("pushChain")) {
             String status = String.valueOf(after.get("status"));

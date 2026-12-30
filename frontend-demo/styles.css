@@ -231,6 +231,11 @@ svg {
   padding: 17px 20px 22px;
 }
 
+.main-content.manage-main {
+  max-width: 1320px;
+  padding: 22px 28px 44px;
+}
+
 .page-heading {
   display: flex;
   justify-content: space-between;
@@ -1759,6 +1764,84 @@ dialog.workspace-dialog {
   color: #6f8da1;
   background: #f6fafc;
   border-color: #dbe8f0;
+}
+
+/* v17.2: filter wrapping, disposition closure and dashboard entry staging. */
+.filter-bar {
+  flex-wrap: wrap;
+}
+
+.disposition-closure-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  margin: 10px 0 12px;
+  padding: 9px 12px;
+  color: #49677d;
+  background: #f4f9fc;
+  border: 1px solid #d3e4ef;
+  border-left: 3px solid #3e8ab2;
+  border-radius: 3px;
+  font-size: 10px;
+  line-height: 1.65;
+}
+
+.disposition-closure-bar > span {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.disposition-closure-bar b {
+  margin-right: 8px;
+  color: #2b5f7e;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.disposition-closure-bar[data-tone="done"] {
+  color: #356b53;
+  background: #f1f9f5;
+  border-color: #c9e1d2;
+  border-left-color: #3d916c;
+}
+
+.disposition-closure-bar[data-tone="done"] b { color: #2b7454; }
+
+.disposition-closure-bar[data-tone="wait"] {
+  color: #7c6437;
+  background: #fffbf2;
+  border-color: #e6d6b6;
+  border-left-color: #b68a3f;
+}
+
+.disposition-closure-bar[data-tone="wait"] b { color: #8b5f1e; }
+
+.disposition-closure-bar[data-tone="muted"] {
+  color: #7a8a97;
+  background: #f7f9fb;
+  border-color: #dde6ed;
+  border-left-color: #9aabb8;
+}
+
+.dashboard-energized .dash-flow-panel {
+  animation: dashboard-rise 0.45s ease both;
+}
+
+.dashboard-energized .dash-flow-step {
+  animation: dashboard-rise 0.5s ease both;
+}
+
+.dashboard-energized .dash-flow-step:nth-child(2) { animation-delay: 0.06s; }
+.dashboard-energized .dash-flow-step:nth-child(3) { animation-delay: 0.12s; }
+.dashboard-energized .dash-flow-step:nth-child(4) { animation-delay: 0.18s; }
+.dashboard-energized .dash-flow-step:nth-child(5) { animation-delay: 0.24s; }
+
+@media (max-width: 960px) {
+  .manage-sidebar {
+    min-height: 0;
+  }
 }
 
 .workspace-dialog-bar {
@@ -3859,11 +3942,11 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 8px;
-  color: #44657d;
-  background: #f4f9fc;
-  border: 1px solid #d4e4ee;
-  border-radius: 12px;
+  padding: 0;
+  color: #58738a;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   cursor: pointer;
   white-space: nowrap;
   font-size: 10px;
@@ -3872,10 +3955,12 @@ textarea {
 
 .task-chain-trigger:hover,
 .task-chain-trigger:focus-visible {
-  color: #173f5b;
-  background: #e3f1f9;
-  border-color: #86afc8;
-  box-shadow: 0 2px 7px rgba(47, 107, 145, 0.14);
+  color: #1c5375;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
   outline: none;
 }
 
@@ -3885,13 +3970,13 @@ textarea {
   flex: 0 0 6px;
   border-radius: 50%;
   background: #368db7;
-  box-shadow: 0 0 0 3px rgba(54, 141, 183, 0.12);
+  box-shadow: none;
 }
 
 .task-chain-trigger b {
-  color: #2c6789;
+  color: #8096a8;
   font-size: 9px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .task-chain-popover {
@@ -4581,11 +4666,11 @@ textarea {
 
 .manage-shell {
   display: grid;
-  grid-template-columns: 194px minmax(0, 1fr);
+  grid-template-columns: 204px minmax(0, 1fr);
   gap: 18px;
-  align-items: start;
-  max-width: 1120px;
-  margin: 0 auto;
+  align-items: stretch;
+  max-width: none;
+  margin: 0;
 }
 
 .manage-sidebar {
@@ -4595,26 +4680,30 @@ textarea {
   background: #fff;
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  min-height: max(540px, calc(100vh - 160px));
+  display: flex;
+  flex-direction: column;
 }
 
 .manage-sidebar-head {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 2px 7px 9px;
-  margin-bottom: 6px;
+  gap: 4px;
+  padding: 4px 7px 12px;
+  margin-bottom: 8px;
   border-bottom: 1px solid #e8eef3;
 }
 
 .manage-sidebar-head span {
   color: #3f596d;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .manage-sidebar-head small {
   color: #9aacbb;
-  font-size: 8px;
+  font-size: 9px;
   letter-spacing: 0.12em;
 }
 
@@ -4629,7 +4718,7 @@ textarea {
   align-items: center;
   gap: 9px;
   width: 100%;
-  padding: 9px 9px;
+  padding: 11px 9px;
   color: #536b7e;
   background: transparent;
   border: 1px solid transparent;
@@ -4694,7 +4783,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin-top: 12px;
+  margin-top: auto;
   padding: 10px 7px 2px;
   border-top: 1px solid #e8eef3;
 }

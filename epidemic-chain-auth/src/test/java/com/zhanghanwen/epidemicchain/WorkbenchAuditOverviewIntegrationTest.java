@@ -110,6 +110,15 @@ class WorkbenchAuditOverviewIntegrationTest {
         task.put("status", "INITIAL_APPROVED");
         saveTask(adminToken, task);
 
+        task.put("versionNo", 2);
+        task.put("status", "CONFIRMED");
+        saveTask(adminToken, task);
+
+        task.put("versionNo", 3);
+        task.put("dispositionCompletedAt", "12-30 11:40");
+        task.put("dispositionCompletedBy", "系统管理员");
+        saveTask(adminToken, task);
+
         MockMultipartFile file = new MockMultipartFile(
                 "file", "audit-test.txt", "text/plain", "audit file body".getBytes(StandardCharsets.UTF_8)
         );
@@ -133,7 +142,14 @@ class WorkbenchAuditOverviewIntegrationTest {
                         .orderByAsc(AuditLog::getId)
         );
         assertThat(logs).extracting(AuditLog::getAction)
-                .containsExactly("TASK_CREATE", "TASK_PUSH_FINAL_REVIEW", "TASK_ADD_FILE", "TASK_DELETE_FILE");
+                .containsExactly(
+                        "TASK_CREATE",
+                        "TASK_PUSH_FINAL_REVIEW",
+                        "TASK_FINAL_APPROVED",
+                        "TASK_DISPOSITION_COMPLETED",
+                        "TASK_ADD_FILE",
+                        "TASK_DELETE_FILE"
+                );
         AuditLog update = logs.get(1);
         JsonNode updateBefore = objectMapper.readTree(update.getBeforeJson());
         JsonNode updateAfter = objectMapper.readTree(update.getAfterJson());
@@ -141,12 +157,16 @@ class WorkbenchAuditOverviewIntegrationTest {
         assertThat(updateBefore.path("changedFields").isArray()).isTrue();
         assertThat(updateAfter.path("status").asText()).isEqualTo("INITIAL_APPROVED");
         assertThat(updateAfter.path("request").asText()).isEqualTo("POST /api/workbench/tasks");
-        AuditLog uploadLog = logs.get(2);
+        AuditLog dispositionLog = logs.get(3);
+        JsonNode dispositionAfter = objectMapper.readTree(dispositionLog.getAfterJson());
+        assertThat(dispositionAfter.path("dispositionCompletedAt").asText()).isEqualTo("12-30 11:40");
+        assertThat(dispositionAfter.path("changedFields").toString()).contains("dispositionCompletedAt");
+        AuditLog uploadLog = logs.get(4);
         assertThat(uploadLog.getBeforeJson()).isNull();
         JsonNode uploadAfter = objectMapper.readTree(uploadLog.getAfterJson());
         assertThat(uploadAfter.path("fileName").asText()).isEqualTo("audit-test.txt");
         assertThat(uploadAfter.path("sizeBytes").asLong()).isPositive();
-        AuditLog deleteLog = logs.get(3);
+        AuditLog deleteLog = logs.get(5);
         assertThat(objectMapper.readTree(deleteLog.getBeforeJson()).path("fileName").asText())
                 .isEqualTo("audit-test.txt");
         assertThat(objectMapper.readTree(deleteLog.getAfterJson()).path("deleted").asBoolean()).isTrue();
