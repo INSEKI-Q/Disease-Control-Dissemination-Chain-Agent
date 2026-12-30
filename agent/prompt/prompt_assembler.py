@@ -27,7 +27,7 @@ class PromptException(Exception):
 
 
 # 提示词是经过允许后按报告字段起草的，不是报告原文。
-PROMPT_VERSION = "agent-prompt-v1.0-draft"
+PROMPT_VERSION = "agent-prompt-v1.1-draft"
 
 # 人设的公共部分。
 BASE_PERSONA = (
@@ -79,6 +79,11 @@ result 必须符合以下结构：
 - 没有可生成的候选链或主链建议时返回空数组，不要为了凑数编造链路。
 - candidate_links 应去重后保留全部证据充分的候选链，不要只返回第一条；同一 target_case_no 在同一场所、同一暴露时段的重复候选只保留一条。
 - confirmed_links 只保留最可能的主导传播链建议，最多 3 条，供人工初审/终审主流程使用；不要把全部 candidate_links 重复复制进 confirmed_links。
+- relation_type 按暴露机制判定，不要把所有“有接触”的链路都写成 PERSON_TO_PERSON：
+  - PERSON_TO_PERSON：输入有家庭共同居住、照护或明确的人与人直接接触线索，可判断一名病例是另一名病例的可能感染来源；
+  - COMMON_EXPOSURE：两名病例在同一场所、同一暴露时段共同上课、排练、同室托管或参加同场活动，无法确定谁传给谁；
+  - COINCIDENCE：仅有场所/时间重合，但缺少流行病学关联；UNKNOWN：证据不足。
+  有 contacts 记录时，优先结合 contact_mode、relation 和 venue_type 判断；家庭住所内的共同居住/照护通常为 PERSON_TO_PERSON，学校、社区、托管等集体同室活动通常为 COMMON_EXPOSURE。候选链和主链建议必须使用同一判定口径。
 - model_reason 和 evidence_summary 要简洁准确，每条不超过 120 个汉字，不要复述大段输入或知识库原文。
 - 单次输出必须保持为完整、可解析的 JSON；如候选较多，优先压缩理由和证据文字，不要截断 JSON。
 """.strip()

@@ -290,4 +290,4 @@ python -m unittest discover -s tests -t . -v
 
 ## Prompt 来源
 
-提示词是经允许后按报告字段起草的，**不是报告原文**，当前版本 `agent-prompt-v1.0-draft`。详见 [docs/提示词来源.md](docs/提示词来源.md)。
+提示词是经允许后按报告字段起草的，**不是报告原文**，当前版本 `agent-prompt-v1.1-draft`。详见 [docs/提示词来源.md](docs/提示词来源.md)。

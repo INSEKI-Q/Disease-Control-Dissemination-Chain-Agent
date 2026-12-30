@@ -13,7 +13,7 @@ import json
 import uuid
 
 from llm.openai_client import call_llm
-from output.result import parse_json, validate_final_result
+from output.result import normalize_link_semantics, parse_json, validate_final_result
 from prompt.context_builder import build_context, tool_result_messages
 from tools.chain_confidence import (
     CONFIDENCE_TOOL_ID,
@@ -258,6 +258,7 @@ def run_agent(
         # 分支2：模型给 final -> 先不接受，强制进入“一轮模型调用评分工具”的步骤。
         if action == "final":
             result = decision.get("result")
+            normalize_link_semantics(result, input_data)
             validate_final_result(result, input_data)
             pending_result = result
             pending_holder["result"] = result

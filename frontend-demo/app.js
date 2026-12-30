@@ -1082,51 +1082,68 @@
 
   function renderLoginPage() {
     return `
-      <div class="login-wrap">
+      <div class="login-shell">
+        <aside class="login-visual" aria-label="登录页建筑照片">
+          <div class="login-visual-copy">
+            <span class="login-visual-kicker">公共卫生 · 流调与传播链研判</span>
+            <h2>让每一条传播链<br>清晰可溯</h2>
+            <p>汇聚多源流调数据，识别关键暴露与传播关联，为科学研判提供依据。</p>
+          </div>
+        </aside>
         <section class="login-panel">
-          <div class="login-brand">
-            <svg class="brand-logo" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-              <path d="M14 2.7 23.6 6.5v6.2c0 5.4-3.8 9-9.6 11.4C8.2 21.7 4.4 18.1 4.4 12.7V6.5L14 2.7Z" stroke="currentColor" stroke-width="1.7"/>
-              <path d="M9.5 14h2.7l1.2-3.4 2.2 6.8 1.2-3.4h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <span>流调传播链智能研判</span>
-            <small class="login-version" title="界面资源版本">v18.6</small>
-          </div>
-          <h1>登录</h1>
-          <form class="login-form" data-form="login-form">
-            <label class="field">
-              <span>用户名</span>
-              <div class="login-input-shell">
-                <svg class="login-input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.6"/>
-                  <path d="M4.8 20c.7-3.7 3.2-5.7 7.2-5.7s6.5 2 7.2 5.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          <div class="login-panel-inner">
+            <header class="login-panel-head">
+              <div class="login-brand">
+                <svg class="brand-logo" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+                  <path d="M14 2.7 23.6 6.5v6.2c0 5.4-3.8 9-9.6 11.4C8.2 21.7 4.4 18.1 4.4 12.7V6.5L14 2.7Z" stroke="currentColor" stroke-width="1.7"/>
+                  <path d="M9.5 14h2.7l1.2-3.4 2.2 6.8 1.2-3.4h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
-                <input id="loginUsername" name="username" autocomplete="username" placeholder="请输入用户名" value="${escapeHtml(state.loginPrefill || "")}" required autofocus>
+                <span>流调传播链智能研判</span>
               </div>
-            </label>
-            <label class="field">
-              <span>密码</span>
-              <div class="login-input-shell">
-                <svg class="login-input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <rect x="5" y="10" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.6"/>
-                  <path d="M8.2 10V7.7a3.8 3.8 0 0 1 7.6 0V10M12 14.2v2.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-                </svg>
-                <input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required>
-              </div>
-            </label>
-            ${state.loginError ? `<p class="login-error" role="alert">${escapeHtml(state.loginError)}</p>` : ""}
-            <button class="btn btn-primary login-submit" type="submit">登录</button>
-          </form>
-          <div class="login-help">
-            <span>演示账号</span>
-            <div class="login-accounts">
-              ${DEMO_ACCOUNTS.map((account) => {
-                const role = ROLES[account.role];
-                return `<button type="button" data-login-account="${account.role}"><strong>${escapeHtml(role.name)}</strong><span>${escapeHtml(role.username)} / ${escapeHtml(account.password)}</span></button>`;
-              }).join("")}
+              <small class="login-version" title="界面资源版本">v18.7</small>
+            </header>
+            <div class="login-intro">
+              <p class="login-eyebrow">WELCOME BACK</p>
+              <h1>登录工作台</h1>
+              <p>使用工作账号继续您的流调研判</p>
             </div>
+            <form class="login-form" data-form="login-form">
+              <label class="field">
+                <span>用户名</span>
+                <div class="login-input-shell">
+                  <svg class="login-input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.6"/>
+                    <path d="M4.8 20c.7-3.7 3.2-5.7 7.2-5.7s6.5 2 7.2 5.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                  </svg>
+                  <input id="loginUsername" name="username" autocomplete="username" placeholder="请输入用户名" value="${escapeHtml(state.loginPrefill || "")}" required autofocus>
+                </div>
+              </label>
+              <label class="field">
+                <span>密码</span>
+                <div class="login-input-shell">
+                  <svg class="login-input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="5" y="10" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.6"/>
+                    <path d="M8.2 10V7.7a3.8 3.8 0 0 1 7.6 0V10M12 14.2v2.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                  </svg>
+                  <input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required>
+                </div>
+              </label>
+              ${state.loginError ? `<p class="login-error" role="alert">${escapeHtml(state.loginError)}</p>` : ""}
+              <button class="btn btn-primary login-submit" type="submit">登录</button>
+            </form>
+            <details class="login-demo">
+              <summary><span>演示账号</span><em>点击展开 · 选择角色自动填充</em></summary>
+              <div class="login-help">
+                <div class="login-accounts">
+                  ${DEMO_ACCOUNTS.map((account) => {
+                    const role = ROLES[account.role];
+                    return `<button type="button" data-login-account="${account.role}" title="${escapeHtml(role.name)} · ${escapeHtml(role.username)} / ${escapeHtml(account.password)}"><strong>${escapeHtml(role.name)}</strong><span>${escapeHtml(role.username)} / ${escapeHtml(account.password)}</span></button>`;
+                  }).join("")}
+                </div>
+              </div>
+            </details>
+            <p class="login-footnote">登录由 Spring Boot 认证服务提供；如未启动 8080 服务，将提示连接失败。</p>
           </div>
-          <p class="login-footnote">登录调用 Spring Boot <code>POST /api/auth/login</code>；如果没有启动 8080，会提示连接失败。</p>
         </section>
       </div>
     `;
@@ -6266,10 +6283,9 @@ li { margin-bottom: 8px; }
           if (!path.person) return;
           const marker = new AMap.Marker({
             position: [stop.lng, stop.lat],
-            anchor: "bottom-center",
-            offset: new AMap.Pixel(index === 0 ? -14 : 14, -20 * (stop.samePlaceOrder || 0)),
+            anchor: "center",
             content: routeSimplePathMarkerHtml(stop, path.person, path.color),
-            zIndex: 140,
+            zIndex: 140 + index,
           });
           marker.on("click", () => {
             routeMapInfoWindow.setContent(`<div class="route-simple-info-shell">${routeSimpleInfoHtml(stop, path.person)}</div>`);
@@ -6334,7 +6350,21 @@ li { margin-bottom: 8px; }
               plannedLegs += 1;
               totalDistance += result.distance;
               totalTime += result.time;
-              result.path.forEach((point) => points.push(point));
+              const legPoints = result.path.map((point) => [Number(point[0]), Number(point[1])]);
+              const closeTo = (point, target) => (
+                Math.abs(point[0] - target[0]) < 1e-6 && Math.abs(point[1] - target[1]) < 1e-6
+              );
+              if (!legPoints.length) {
+                points.push([leg.from.lng, leg.from.lat], [leg.to.lng, leg.to.lat]);
+              } else {
+                if (!closeTo(legPoints[0], [leg.from.lng, leg.from.lat])) {
+                  legPoints.unshift([leg.from.lng, leg.from.lat]);
+                }
+                if (!closeTo(legPoints[legPoints.length - 1], [leg.to.lng, leg.to.lat])) {
+                  legPoints.push([leg.to.lng, leg.to.lat]);
+                }
+                legPoints.forEach((point) => points.push(point));
+              }
             } else {
               points.push([leg.from.lng, leg.from.lat], [leg.to.lng, leg.to.lat]);
             }
@@ -6359,6 +6389,17 @@ li { margin-bottom: 8px; }
       } else {
         map.setCenter([120.1672, 30.2555]);
       }
+      // Read-only geometry snapshot for verification: lets tests compare the
+      // rendered AMap polylines against the stop coordinates they must join.
+      container.__routeVerification = {
+        map,
+        mode: routeMode,
+        paths: paths.map((path) => ({
+          code: path.code,
+          color: path.color,
+          stops: path.stops.map((stop) => ({ lng: stop.lng, lat: stop.lat, order: stop.order, name: stop.name })),
+        })),
+      };
     } catch (error) {
       if (token !== routeMapGeneration) return;
       const message = error instanceof Error ? error.message : String(error);

@@ -48,7 +48,9 @@ class PromptAssemblerTests(unittest.TestCase):
         self.assertIn("confirmed_links", system)
         self.assertIn("PENDING_REVIEW", system)
         self.assertIn('"task_no": "T202612270001"', messages[1]["content"])
-        self.assertEqual(PROMPT_VERSION, "agent-prompt-v1.0-draft")
+        self.assertEqual(PROMPT_VERSION, "agent-prompt-v1.1-draft")
+        self.assertIn("COMMON_EXPOSURE", system)
+        self.assertIn("contact_mode", system)
 
     def test_knowledge_and_tool_sections_are_optional(self):
         no_extra = self.assembler.assemble("T1", "INITIAL", {"task_no": "T1"})
