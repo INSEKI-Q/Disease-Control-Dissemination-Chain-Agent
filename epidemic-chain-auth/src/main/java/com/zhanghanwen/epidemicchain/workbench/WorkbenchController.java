@@ -2,6 +2,7 @@ package com.zhanghanwen.epidemicchain.workbench;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zhanghanwen.epidemicchain.audit.service.AuditLogService;
 import com.zhanghanwen.epidemicchain.auth.security.LoginUser;
 import com.zhanghanwen.epidemicchain.auth.security.SecurityUtils;
 import com.zhanghanwen.epidemicchain.common.api.Result;
@@ -21,9 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -46,6 +49,9 @@ public class WorkbenchController {
 
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
+    private final AuditLogService auditLogService;
+
+    private static final Set<String> AUDIT_IGNORED_TASK_FIELDS = Set.of("versionNo", "files", "updated");
 
     @GetMapping("/tasks")
     public Result<List<Map<String, Object>>> listTasks() throws Exception {
@@ -72,6 +78,7 @@ public class WorkbenchController {
             throw new AuthException("WORKBENCH-4000", "任务缺少 id");
         }
         String taskId = String.valueOf(id);
+        Map<String, Object> beforeTask = null;
         List<String> existingRows = jdbcTemplate.queryForList(
                 "SELECT task_json FROM workbench_task WHERE id = ? FOR UPDATE", String.class, taskId
         );
@@ -79,6 +86,7 @@ public class WorkbenchController {
             Map<String, Object> existing = objectMapper.readValue(
                     existingRows.get(0), new TypeReference<Map<String, Object>>() {}
             );
+            beforeTask = existing;
             boolean globalUser = GLOBAL_VIEW_USERS.contains(user.getUsername());
             if (!globalUser && !user.getUsername().equals(String.valueOf(existing.get("assignedTo")))) {
                 throw new AuthException(AuthException.FORBIDDEN, "无权限修改未推送给自己的任务");
@@ -98,6 +106,11 @@ public class WorkbenchController {
                         + "ON DUPLICATE KEY UPDATE task_json = VALUES(task_json), updated_at = CURRENT_TIMESTAMP",
                 taskId, json, user.getUsername()
         );
+        if (beforeTask == null) {
+            recordTaskCreated(user, taskId, task);
+        } else {
+            recordTaskChanged(user, taskId, beforeTask, task);
+        }
         return Result.success(task);
     }
 
@@ -140,6 +153,7 @@ public class WorkbenchController {
     }
 
     @PostMapping(value = "/tasks/{taskId}/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Transactional
     public Result<Map<String, Object>> uploadTaskFile(
             @PathVariable String taskId,
             @RequestParam("file") MultipartFile file
@@ -171,10 +185,22 @@ public class WorkbenchController {
         result.put("label", "上传文件");
         result.put("sizeBytes", file.getSize());
         result.put("customText", "");
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("taskId", taskId);
+        after.put("fileId", id);
+        after.put("fileName", name);
+        after.put("kind", kind);
+        after.put("sizeBytes", file.getSize());
+        after.put("uploadedBy", user.getUsername());
+        auditLogService.appendInternal(
+                user, "TASK_FILE_UPLOADED", "TASK", "TASK_ADD_FILE",
+                "WORKBENCH_TASK", taskId, null, after, "SUCCESS"
+        );
         return Result.success(result);
     }
 
     @DeleteMapping("/tasks/{taskId}/files/{fileId}")
+    @Transactional
     public Result<Map<String, Object>> deleteTaskFile(
             @PathVariable String taskId,
             @PathVariable String fileId
@@ -183,9 +209,31 @@ public class WorkbenchController {
         if (!canEditTaskFiles(user)) {
             throw new AuthException(AuthException.FORBIDDEN, "只有数据管理员和初审/终审人员可以删除任务文件");
         }
+        List<Map<String, Object>> existingFiles = jdbcTemplate.queryForList(
+                "SELECT file_name, kind, size_bytes, uploaded_by FROM workbench_task_file WHERE id = ? AND task_id = ?",
+                fileId, taskId
+        );
         int deleted = jdbcTemplate.update(
                 "DELETE FROM workbench_task_file WHERE id = ? AND task_id = ?", fileId, taskId
         );
+        if (deleted > 0 && !existingFiles.isEmpty()) {
+            Map<String, Object> metadata = existingFiles.get(0);
+            Map<String, Object> before = new LinkedHashMap<>();
+            before.put("taskId", taskId);
+            before.put("fileId", fileId);
+            before.put("fileName", metadata.get("file_name"));
+            before.put("kind", metadata.get("kind"));
+            before.put("sizeBytes", metadata.get("size_bytes"));
+            before.put("uploadedBy", metadata.get("uploaded_by"));
+            Map<String, Object> after = new LinkedHashMap<>();
+            after.put("taskId", taskId);
+            after.put("fileId", fileId);
+            after.put("deleted", true);
+            auditLogService.appendInternal(
+                    user, "TASK_FILE_DELETED", "TASK", "TASK_DELETE_FILE",
+                    "WORKBENCH_TASK", taskId, before, after, "SUCCESS"
+            );
+        }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("deleted", deleted > 0);
         return Result.success(result);
@@ -193,6 +241,151 @@ public class WorkbenchController {
 
     private boolean canEditTaskFiles(LoginUser user) {
         return user.getPermissions().stream().anyMatch(FILE_EDITOR_PERMISSIONS::contains);
+    }
+
+    private void recordTaskCreated(LoginUser user, String taskId, Map<String, Object> task) {
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("taskId", taskId);
+        after.put("title", task.get("title"));
+        after.put("diseaseName", task.get("diseaseName"));
+        after.put("status", task.get("status"));
+        after.put("assignedTo", task.get("assignedTo"));
+        after.put("versionNo", task.get("versionNo"));
+        after.put("source", "前端任务工作区");
+        after.put("request", "POST /api/workbench/tasks");
+        auditLogService.appendInternal(
+                user, "TASK_CREATED", "TASK", "TASK_CREATE",
+                "WORKBENCH_TASK", taskId, null, after, "SUCCESS"
+        );
+    }
+
+    private void recordTaskChanged(
+            LoginUser user,
+            String taskId,
+            Map<String, Object> before,
+            Map<String, Object> after
+    ) {
+        LinkedHashSet<String> changed = new LinkedHashSet<>();
+        for (String key : before.keySet()) {
+            if (!AUDIT_IGNORED_TASK_FIELDS.contains(key)
+                    && !Objects.equals(before.get(key), after.get(key))) {
+                changed.add(key);
+            }
+        }
+        for (String key : after.keySet()) {
+            if (!AUDIT_IGNORED_TASK_FIELDS.contains(key)
+                    && !Objects.equals(before.get(key), after.get(key))) {
+                changed.add(key);
+            }
+        }
+        if (changed.isEmpty()) {
+            return;
+        }
+
+        Map<String, Object> auditBefore = new LinkedHashMap<>();
+        Map<String, Object> auditAfter = new LinkedHashMap<>();
+        auditBefore.put("taskId", taskId);
+        auditBefore.put("title", before.get("title"));
+        auditBefore.put("status", before.get("status"));
+        auditBefore.put("assignedTo", before.get("assignedTo"));
+        auditAfter.put("taskId", taskId);
+        auditAfter.put("title", after.get("title"));
+        auditAfter.put("status", after.get("status"));
+        auditAfter.put("assignedTo", after.get("assignedTo"));
+        auditBefore.put("changedFields", new ArrayList<>(changed));
+        auditAfter.put("changedFields", new ArrayList<>(changed));
+        for (String key : changed) {
+            auditBefore.put(key, summarizeAuditValue(before.get(key)));
+            auditAfter.put(key, summarizeAuditValue(after.get(key)));
+        }
+        auditAfter.put("versionNo", after.get("versionNo"));
+        auditAfter.put("source", "前端任务工作区");
+        auditAfter.put("request", "POST /api/workbench/tasks");
+        String action = inferTaskAction(before, after, changed);
+        auditLogService.appendInternal(
+                user, "TASK_UPDATED", "TASK", action,
+                "WORKBENCH_TASK", taskId, auditBefore, auditAfter, "SUCCESS"
+        );
+    }
+
+    private String inferTaskAction(
+            Map<String, Object> before,
+            Map<String, Object> after,
+            Set<String> changed
+    ) {
+        if (changed.contains("lastInference")) {
+            return "TASK_RERUN_AI_INFERENCE";
+        }
+        if (changed.contains("status") || changed.contains("pushChain")) {
+            String status = String.valueOf(after.get("status"));
+            String lastStage = lastPushStage(after);
+            if ("INITIAL_APPROVED".equals(status)) {
+                return "TASK_PUSH_FINAL_REVIEW";
+            }
+            if ("CONFIRMED".equals(status)) {
+                return "TASK_FINAL_APPROVED";
+            }
+            if ("NEED_MORE_INFO".equals(status)) {
+                return "TASK_RETURN_FOR_MORE_INFO";
+            }
+            if ("PENDING_REVIEW".equals(status) && "打回初审".equals(lastStage)) {
+                return "TASK_RETURN_TO_INITIAL";
+            }
+            if ("PENDING_REVIEW".equals(status)) {
+                return "TASK_INITIAL_REVIEW_OPEN";
+            }
+            if ("REJECTED".equals(status)) {
+                return "TASK_REJECT";
+            }
+            if ("MERGED".equals(status)) {
+                return "TASK_MERGE";
+            }
+            if (!Objects.equals(before.get("status"), after.get("status"))) {
+                return "TASK_STATUS_CHANGE";
+            }
+        }
+        if (changed.contains("taskCompleted")) {
+            return "TASK_COMPLETION";
+        }
+        if (changed.contains("contactFollowUps")) {
+            return "TASK_UPDATE_CONTACT_FOLLOW_UP";
+        }
+        if (changed.contains("sampleTracking")) {
+            return "TASK_UPDATE_SAMPLE_TRACKING";
+        }
+        if (changed.contains("collaborationLogs")) {
+            return "TASK_ADD_COLLABORATION";
+        }
+        return "TASK_MODIFY";
+    }
+
+    private String lastPushStage(Map<String, Object> task) {
+        Object value = task.get("pushChain");
+        if (!(value instanceof List<?> chain)) {
+            return "";
+        }
+        for (int index = chain.size() - 1; index >= 0; index -= 1) {
+            if (chain.get(index) instanceof Map<?, ?> item && item.get("stage") != null) {
+                return String.valueOf(item.get("stage"));
+            }
+        }
+        return "";
+    }
+
+    private Object summarizeAuditValue(Object value) {
+        if (value == null) {
+            return null;
+        }
+        String serialized;
+        try {
+            serialized = objectMapper.writeValueAsString(value);
+        } catch (Exception exception) {
+            serialized = String.valueOf(value);
+        }
+        if (serialized.length() <= 2400) {
+            return value;
+        }
+        return serialized.substring(0, 2400) + "…（已截断，原始长度 " + serialized.length() + " 字符）";
     }
 
     private int versionOf(Map<String, Object> task) {

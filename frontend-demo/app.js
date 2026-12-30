@@ -10,7 +10,7 @@
     data_admin: {
       username: "data_admin",
       name: "数据管理员",
-      perms: ["data:import", "query:read"],
+      perms: ["data:import", "query:read", "audit:read"],
     },
     reviewer: {
       username: "reviewer",
@@ -48,6 +48,81 @@
     CONFIRMED: { label: "已确认", tone: "green" },
     REJECTED: { label: "已驳回", tone: "red" },
     MERGED: { label: "已合并", tone: "muted" },
+  };
+
+  const ROLE_CODE_TO_VIEW = {
+    "系统管理员": "admin",
+    "数据管理员": "data_admin",
+    "研判复核人员": "reviewer",
+    "专家/科室负责人": "expert",
+    "审计人员": "auditor",
+  };
+
+  const ROLE_OPTIONS = [
+    { code: "研判复核人员", label: "研判复核人员", permissions: ["link:initial_review", "query:read"] },
+    { code: "专家/科室负责人", label: "专家/科室负责人", permissions: ["link:final_approve", "query:read"] },
+    { code: "数据管理员", label: "数据管理员", permissions: ["data:import", "query:read", "audit:read"] },
+    { code: "审计人员", label: "审计人员", permissions: ["audit:read", "query:read"] },
+    { code: "系统管理员", label: "系统管理员", permissions: ["user:manage", "permission:manage", "audit:read", "query:read"] },
+  ];
+
+  const PERMISSION_LABELS = {
+    "user:manage": "用户管理",
+    "permission:manage": "权限管理",
+    "audit:read": "审计日志",
+    "query:read": "综合查询",
+    "data:import": "数据导入",
+    "link:initial_review": "初审",
+    "link:final_approve": "终审",
+  };
+
+  const AUDIT_MODULE_LABELS = {
+    AUTH: "登录认证",
+    TASK: "任务流转",
+    REVIEW: "审核",
+    USER_MGMT: "用户与权限",
+    IMPORT: "数据导入",
+    REPORT: "报告导出",
+  };
+
+  const AUDIT_ACTION_LABELS = {
+    LOGIN: "登录",
+    LOGOUT: "退出登录",
+    CREATE_USER: "创建用户",
+    ASSIGN_ROLE: "调整角色与数据范围",
+    IMPORT_UPLOAD: "导入并解析文件",
+    EXPORT_REPORT: "导出报告",
+    DISPATCH_VERIFICATION_TASK: "派发核查任务",
+    TASK_DISPATCHED: "派发核查任务",
+    WRITE_CONFIRMED_LINK: "写入正式传播链",
+    TASK_CREATE: "创建任务",
+    TASK_MODIFY: "修改任务",
+    TASK_ADD_FILE: "添加文件",
+    TASK_DELETE_FILE: "删除文件",
+    TASK_REPORT_EXPORT: "导出任务报告",
+    TASK_PUSH_FINAL_REVIEW: "初审通过并推送终审",
+    TASK_FINAL_APPROVED: "终审通过",
+    TASK_RETURN_FOR_MORE_INFO: "退回补充材料",
+    TASK_RETURN_TO_INITIAL: "打回初审",
+    TASK_INITIAL_REVIEW_OPEN: "重新打开初审",
+    TASK_REJECT: "驳回候选链",
+    TASK_MERGE: "合并候选链",
+    TASK_STATUS_CHANGE: "更新任务状态",
+    TASK_RERUN_AI_INFERENCE: "重新运行 AI 推理",
+    TASK_COMPLETION: "更新任务完成状态",
+    TASK_UPDATE_CONTACT_FOLLOW_UP: "更新密接随访",
+    TASK_UPDATE_SAMPLE_TRACKING: "更新样本检测流转",
+    TASK_ADD_COLLABORATION: "添加多机构协作记录",
+    REVIEW_INITIAL_CONFIRM: "初审通过",
+    REVIEW_INITIAL_MODIFY: "初审修改后通过",
+    REVIEW_INITIAL_NEED_MORE_INFO: "初审退回补充",
+    REVIEW_INITIAL_REJECT: "初审驳回",
+    REVIEW_INITIAL_MERGE: "初审合并",
+    REVIEW_INITIAL_APPROVE: "初审通过",
+    REVIEW_EXPERT_APPROVE: "终审通过",
+    REVIEW_EXPERT_RETURN: "终审退回初审",
+    REVIEW_EXPERT_REJECT: "终审驳回",
+    REVIEW_BAD_STAGE_CONFIRM: "越级审核（已拦截）",
   };
 
   const LEADERS = {
@@ -278,15 +353,6 @@
     { caseNo: "C20261228-001B", name: "续发病例", caseType: "确诊病例", severity: "轻型", current: "现症", onset: "2026-12-25 16:20", candidateCount: 1, confirmedCount: 1, taskId: "T20261228-001" },
   ];
 
-  const MOCK_AUDIT = [
-    { time: "12-28 10:42:11", userId: 3, username: "reviewer", module: "REVIEW", action: "SUBMIT_REVIEW", object: "CAND-20261228-004-01", result: "SUCCESS" },
-    { time: "12-28 10:21:37", userId: 3, username: "reviewer", module: "TASK", action: "DISPATCH_VERIFICATION_TASK", object: "VT-20261228-004", result: "SUCCESS" },
-    { time: "12-27 16:15:05", userId: 3, username: "reviewer", module: "REVIEW", action: "SUBMIT_REVIEW", object: "CAND-20261228-003-01", result: "SUCCESS" },
-    { time: "12-27 16:20:20", userId: 4, username: "expert", module: "TASK", action: "PUSH_NEXT_STAGE", object: "T20261228-003", result: "SUCCESS" },
-    { time: "12-25 11:02:20", userId: 4, username: "expert_other", module: "REVIEW", action: "SUBMIT_REVIEW", object: "CAND-20261228-001-01", result: "SUCCESS" },
-    { time: "12-25 08:50:07", userId: 2, username: "data_admin", module: "IMPORT", action: "IMPORT_UPLOAD", object: "IB-20261228-004", result: "SUCCESS" },
-  ];
-
   const NOTIFICATIONS_BY_ROLE = {
     reviewer: [
       { title: "待初审：某学校流感样病例聚集性疫情", content: "任务 T20261228-004 已生成候选链，请进入初审。", time: "12-28 10:42", read: false },
@@ -306,6 +372,15 @@
     { id: "preprocess", title: "文件预处理", desc: "清洗、格式转换、完整度评分" },
     { id: "llm", title: "大模型推理", desc: "工具调用、多轮推理、可信度评分" },
     { id: "review", title: "人工复核", desc: "等待初审 / 终审" },
+  ];
+
+  const TASK_CHAIN_STAGES = [
+    { id: "upload", label: "上传导入", mode: "auto", modeLabel: "自动", desc: "数据管理员上传文件并解析任务材料。" },
+    { id: "inference", label: "智能研判", mode: "ai", modeLabel: "AI 自动", desc: "系统生成候选传播链、证据引用与风险评分。" },
+    { id: "initial", label: "初审", mode: "human", modeLabel: "人工确认", desc: "研判复核人员确认、修改、退回补充或驳回。" },
+    { id: "final", label: "终审", mode: "human", modeLabel: "人工确认", desc: "领域专家终审；通过后才写入正式传播链。" },
+    { id: "disposition", label: "流调处置", mode: "collab", modeLabel: "人工协同", desc: "密接随访、样本检测流转和多机构协作记录。" },
+    { id: "closure", label: "任务闭环", mode: "human", modeLabel: "人工确认", desc: "数据管理员确认任务完成并归档。" },
   ];
 
   const TEMPLATE_GROUPS = [
@@ -347,6 +422,8 @@
 
   const state = {
     role: "reviewer",
+    accountUsername: "",
+    userId: null,
     loggedIn: false,
     token: null,
     loginError: "",
@@ -377,6 +454,29 @@
     mapTimeTo: "",
     alertFilter: "all",
     graphScope: "all",
+    manageSection: null,
+    manageFeedback: null,
+    showUserForm: false,
+    userQuery: "",
+    users: [],
+    roleCatalog: [],
+    usersLoaded: false,
+    usersLoading: false,
+    usersError: "",
+    auditLogs: [],
+    auditTotal: 0,
+    auditPage: 1,
+    auditPageSize: 20,
+    auditModule: "all",
+    auditUserId: "",
+    auditDateFrom: "",
+    auditDateTo: "",
+    auditLoaded: false,
+    auditLoading: false,
+    auditError: "",
+    auditExpandedId: null,
+    chainExpandedStage: null,
+    dashboardPulse: 0,
   };
 
   let toastTimer = null;
@@ -393,6 +493,9 @@
   let routeMapMarkers = [];
   let routeMapInfoWindow = null;
   let amapLoadPromise = null;
+  let dashboardMotionFrame = null;
+  let usersLoadPromise = null;
+  let auditRequestToken = 0;
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -457,7 +560,12 @@
 
   function rememberAuth() {
     try {
-      sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ role: state.role, token: state.token }));
+      sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
+        role: state.role,
+        token: state.token,
+        accountUsername: state.accountUsername,
+        userId: state.userId,
+      }));
     } catch (error) {
       // file:// or a browser with disabled storage still works in-memory.
     }
@@ -567,6 +675,318 @@
     }
   }
 
+  function formatApiTime(value) {
+    if (!value) return "—";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value).replace("T", " ").slice(0, 19);
+    return date.toLocaleString("zh-CN", { hour12: false });
+  }
+
+  function prettyJson(value) {
+    if (value === null || value === undefined) return "—";
+    try {
+      return JSON.stringify(value, null, 2);
+    } catch (error) {
+      return String(value);
+    }
+  }
+
+  async function loadUsersFromBackend(force = false) {
+    if (!hasAnyPerm("user:manage", "permission:manage")) return;
+    if (!state.token) {
+      if (!state.usersLoaded) {
+        state.usersError = "预览模式未登录，无法读取后端账号数据。请退出后用系统管理员账号登录。";
+        state.usersLoaded = true;
+      }
+      return;
+    }
+    if (state.usersLoading && usersLoadPromise) return usersLoadPromise;
+    if (state.usersLoaded && !force) return;
+    state.usersLoading = true;
+    state.usersError = "";
+    usersLoadPromise = (async () => {
+      try {
+        const response = await fetch(`${API_BASE}/api/admin/users/overview`, { headers: authHeaders() });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || payload.code !== 200 || !payload.data) {
+          throw new Error(payload.message || `HTTP ${response.status}`);
+        }
+        state.users = Array.isArray(payload.data.users) ? payload.data.users : [];
+        state.roleCatalog = Array.isArray(payload.data.roles) ? payload.data.roles : [];
+        state.usersLoaded = true;
+      } catch (error) {
+        state.usersError = error instanceof Error ? error.message : String(error);
+        state.usersLoaded = true;
+      } finally {
+        state.usersLoading = false;
+        usersLoadPromise = null;
+        if (state.loggedIn && state.page === "manage") render();
+      }
+    })();
+    return usersLoadPromise;
+  }
+
+  async function loadAuditFromBackend() {
+    if (!hasPerm("audit:read")) return;
+    if (!state.token) {
+      if (!state.auditLoaded) {
+        state.auditError = "预览模式未登录，无法读取后端操作记录。请退出后用系统管理员、数据管理员或审计人员账号登录。";
+        state.auditLoaded = true;
+      }
+      return;
+    }
+    if (state.auditLoading) return;
+    const requestToken = ++auditRequestToken;
+    state.auditLoading = true;
+    state.auditError = "";
+    const payloadRequest = auditQueryPayload(Math.max(1, state.auditPage), state.auditPageSize);
+    try {
+      const response = await fetch(`${API_BASE}/api/audit/logs/query`, {
+        method: "POST",
+        headers: authHeaders(true),
+        body: JSON.stringify(payloadRequest),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (requestToken !== auditRequestToken) return;
+      if (!response.ok || payload.code !== 200 || !payload.data) {
+        throw new Error(payload.message || `HTTP ${response.status}`);
+      }
+      state.auditLogs = Array.isArray(payload.data.records) ? payload.data.records : [];
+      state.auditTotal = Number(payload.data.total) || 0;
+      state.auditLoaded = true;
+      state.auditExpandedId = null;
+    } catch (error) {
+      if (requestToken !== auditRequestToken) return;
+      state.auditError = error instanceof Error ? error.message : String(error);
+      state.auditLoaded = true;
+    } finally {
+      if (requestToken === auditRequestToken) {
+        state.auditLoading = false;
+        if (state.loggedIn && state.page === "manage") render();
+      }
+    }
+  }
+
+  function ensureManagementData() {
+    if (!state.loggedIn || state.page !== "manage") return;
+    const sections = manageSections();
+    if (!sections.some((section) => section.id === state.manageSection)) {
+      state.manageSection = sections[0]?.id || null;
+    }
+    if (hasAnyPerm("user:manage", "permission:manage")) void loadUsersFromBackend(false);
+    if (hasPerm("audit:read") && !state.auditLoaded) void loadAuditFromBackend();
+  }
+
+  function auditQueryPayload(page, size) {
+    const payload = { page, size };
+    if (state.auditModule && state.auditModule !== "all") payload.module = state.auditModule;
+    if (String(state.auditUserId).trim()) {
+      const id = Number(String(state.auditUserId).trim());
+      if (Number.isFinite(id) && id > 0) payload.userId = Math.round(id);
+    }
+    if (state.auditDateFrom) payload.startTime = `${state.auditDateFrom}T00:00:00`;
+    if (state.auditDateTo) payload.endTime = `${state.auditDateTo}T23:59:59`;
+    return payload;
+  }
+
+  function setManageFeedback(tone, message) {
+    state.manageFeedback = { tone, message };
+  }
+
+  function downloadManageExport(filename, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function appendClientAudit(action, objectType, objectId, after) {
+    if (!state.loggedIn || !state.token || !state.userId) return;
+    try {
+      const eventId = `UI-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+      await fetch(`${API_BASE}/api/audit/logs`, {
+        method: "POST",
+        headers: authHeaders(true),
+        body: JSON.stringify({
+          eventId,
+          eventType: "FRONTEND_ACTION",
+          module: "TASK",
+          action,
+          objectType,
+          objectId,
+          beforeJson: null,
+          afterJson: { ...after, source: "前端界面操作", request: "前端事件 → POST /api/audit/logs" },
+          operatorId: Number(state.userId),
+          result: "SUCCESS",
+        }),
+      });
+    } catch (error) {
+      // 审计补齐失败不打断当前前端操作；任务状态和文件操作仍由后端自动审计。
+    }
+  }
+
+  function csvCell(value) {
+    const text = value === null || value === undefined ? "" : typeof value === "string" ? value : JSON.stringify(value);
+    return `"${String(text).replace(/"/g, '""')}"`;
+  }
+
+  async function handleCreateUser(form) {
+    if (!state.token) {
+      setManageFeedback("error", "预览模式未登录，请先退出并用系统管理员账号登录。");
+      render();
+      return;
+    }
+    const data = new FormData(form);
+    const payload = {
+      username: String(data.get("username") || "").trim(),
+      realName: String(data.get("realName") || "").trim(),
+      orgCode: String(data.get("orgCode") || "").trim(),
+      initialPassword: String(data.get("initialPassword") || ""),
+      roleCode: String(data.get("roleCode") || ""),
+      dataScope: String(data.get("dataScope") || "").trim(),
+    };
+    try {
+      const response = await fetch(`${API_BASE}/api/admin/users`, {
+        method: "POST",
+        headers: authHeaders(true),
+        body: JSON.stringify(payload),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || body.code !== 200 || !body.data) throw new Error(body.message || `HTTP ${response.status}`);
+      state.showUserForm = false;
+      state.userQuery = "";
+      state.auditLoaded = false;
+      setManageFeedback("ok", `用户 ${payload.username} 已创建，初始角色：${payload.roleCode}，数据范围：${payload.dataScope}。`);
+      await loadUsersFromBackend(true);
+      toast("用户已创建");
+    } catch (error) {
+      setManageFeedback("error", `创建用户失败：${error instanceof Error ? error.message : String(error)}`);
+      render();
+    }
+  }
+
+  async function handleAssignRole(form) {
+    if (!state.token) {
+      setManageFeedback("error", "预览模式未登录，请先退出并用系统管理员账号登录。");
+      render();
+      return;
+    }
+    const data = new FormData(form);
+    const userId = String(data.get("userId") || "").trim();
+    const roleCode = String(data.get("roleCode") || "").trim();
+    const dataScope = String(data.get("dataScope") || "").trim();
+    if (!userId) {
+      setManageFeedback("error", "请选择要调整授权的用户。");
+      render();
+      return;
+    }
+    try {
+      const response = await fetch(`${API_BASE}/api/admin/users/${encodeURIComponent(userId)}/role`, {
+        method: "PUT",
+        headers: authHeaders(true),
+        body: JSON.stringify({ roleCode, dataScope }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || body.code !== 200 || !body.data) throw new Error(body.message || `HTTP ${response.status}`);
+      state.auditLoaded = false;
+      setManageFeedback("ok", `已更新用户 #${userId} 的角色为「${roleCode}」，数据范围为「${dataScope}」。`);
+      await loadUsersFromBackend(true);
+      toast("角色与权限已更新");
+    } catch (error) {
+      setManageFeedback("error", `调整授权失败：${error instanceof Error ? error.message : String(error)}`);
+      render();
+    }
+  }
+
+  async function fetchAllAuditForExport() {
+    const all = [];
+    let page = 1;
+    let total = Infinity;
+    while (all.length < total) {
+      const response = await fetch(`${API_BASE}/api/audit/logs/query`, {
+        method: "POST",
+        headers: authHeaders(true),
+        body: JSON.stringify(auditQueryPayload(page, 100)),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.code !== 200 || !payload.data) {
+        throw new Error(payload.message || `HTTP ${response.status}`);
+      }
+      const records = Array.isArray(payload.data.records) ? payload.data.records : [];
+      total = Number(payload.data.total) || 0;
+      all.push(...records);
+      if (records.length === 0 || records.length < 100) break;
+      page += 1;
+    }
+    return all;
+  }
+
+  async function exportAuditLogs(format) {
+    if (!state.token) {
+      toast("请先登录后再导出操作记录");
+      return;
+    }
+    toast("正在按当前筛选条件导出全部操作记录…");
+    try {
+      const records = await fetchAllAuditForExport();
+      const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..+$/, "").replace("T", "-");
+      if (format === "json") {
+        downloadManageExport(
+          `audit-logs-${stamp}.json`,
+          JSON.stringify({
+            exportedAt: new Date().toISOString(),
+            filters: auditQueryPayload(1, 100),
+            total: records.length,
+            records,
+          }, null, 2),
+          "application/json;charset=utf-8",
+        );
+      } else {
+        const header = ["时间", "操作人ID", "操作人", "模块", "模块名称", "动作", "动作名称", "对象类型", "对象ID", "结果", "事件ID", "事件类型", "操作前JSON", "操作后JSON"];
+        const lines = [header.map(csvCell).join(",")];
+        records.forEach((record) => {
+          lines.push([
+            record.createdAt,
+            record.userId,
+            record.username,
+            record.module,
+            AUDIT_MODULE_LABELS[record.module] || record.module,
+            record.action,
+            AUDIT_ACTION_LABELS[record.action] || record.action,
+            record.objectType,
+            record.objectId,
+            record.result,
+            record.eventId,
+            record.eventType,
+            record.beforeJson,
+            record.afterJson,
+          ].map(csvCell).join(","));
+        });
+        downloadManageExport(`audit-logs-${stamp}.csv`, `\ufeff${lines.join("\r\n")}`, "text/csv;charset=utf-8");
+      }
+      setManageFeedback("ok", `已导出当前筛选条件下全部 ${records.length} 条操作记录（${format.toUpperCase()}）。`);
+      render();
+      toast(`操作记录已导出：${records.length} 条`);
+    } catch (error) {
+      setManageFeedback("error", `导出操作记录失败：${error instanceof Error ? error.message : String(error)}`);
+      render();
+      toast("导出操作记录失败");
+    }
+  }
+
+  function reloadAuditNow() {
+    auditRequestToken += 1;
+    state.auditLoading = false;
+    state.auditLoaded = true;
+    void loadAuditFromBackend();
+    render();
+  }
+
   async function uploadTaskFileToBackend(taskId, file) {
     if (!state.token) return null;
     const formData = new FormData();
@@ -606,11 +1026,23 @@
           <form class="login-form" data-form="login-form">
             <label class="field">
               <span>用户名</span>
-              <input id="loginUsername" name="username" autocomplete="username" value="${escapeHtml(state.loginPrefill || "")}" required autofocus>
+              <div class="login-input-shell">
+                <svg class="login-input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.6"/>
+                  <path d="M4.8 20c.7-3.7 3.2-5.7 7.2-5.7s6.5 2 7.2 5.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+                <input id="loginUsername" name="username" autocomplete="username" placeholder="请输入用户名" value="${escapeHtml(state.loginPrefill || "")}" required autofocus>
+              </div>
             </label>
             <label class="field">
               <span>密码</span>
-              <input id="loginPassword" name="password" type="password" autocomplete="current-password" required>
+              <div class="login-input-shell">
+                <svg class="login-input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <rect x="5" y="10" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.6"/>
+                  <path d="M8.2 10V7.7a3.8 3.8 0 0 1 7.6 0V10M12 14.2v2.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+                <input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required>
+              </div>
             </label>
             ${state.loginError ? `<p class="login-error" role="alert">${escapeHtml(state.loginError)}</p>` : ""}
             <button class="btn btn-primary login-submit" type="submit">登录</button>
@@ -644,18 +1076,27 @@
         return;
       }
       const user = payload.data;
-      const role = ROLES[user.username] ? user.username : null;
+      const role = ROLES[user.username] ? user.username : ROLE_CODE_TO_VIEW[user.roleCode] || null;
       if (!role) {
-        state.loginError = "该账号没有对应的前端样例视图";
+        state.loginError = "该账号角色没有对应的前端工作台视图";
         render();
         return;
       }
       state.role = role;
+      state.accountUsername = user.username;
+      state.userId = user.userId ?? null;
       state.token = user.token;
       state.loggedIn = true;
       state.loginError = "";
       state.loginPrefill = "";
       state.page = "home";
+      state.users = [];
+      state.roleCatalog = [];
+      state.usersLoaded = false;
+      state.auditLogs = [];
+      state.auditTotal = 0;
+      state.auditLoaded = false;
+      state.manageSection = null;
       await loadWorkbenchFromBackend();
       rememberAuth();
       withViewTransition(render);
@@ -685,6 +1126,8 @@
     state.loggedIn = false;
     state.token = null;
     state.role = "reviewer";
+    state.accountUsername = "";
+    state.userId = null;
     state.page = "home";
     routeMapGeneration += 1;
     disposeRouteMap();
@@ -692,6 +1135,12 @@
     state.pushFeedback = null;
     state.aiRerunPending = false;
     state.loginError = "";
+    state.users = [];
+    state.roleCatalog = [];
+    state.usersLoaded = false;
+    state.auditLogs = [];
+    state.auditLoaded = false;
+    state.manageSection = null;
     if ($("#workspaceDialog").open) $("#workspaceDialog").close();
     withViewTransition(render);
     toast("已退出登录");
@@ -730,6 +1179,241 @@
   function pushChainText(task) {
     if (!task.pushChain || task.pushChain.length === 0) return "—";
     return task.pushChain.map((item) => `${item.stage} ${item.name}`).join(" → ");
+  }
+
+  function chainStateLabel(stateValue) {
+    return {
+      done: "已完成",
+      current: "进行中",
+      blocked: "待补充",
+      stopped: "已终止",
+      skipped: "未进入",
+      pending: "待处理",
+    }[stateValue] || stateValue;
+  }
+
+  function buildTaskChain(task) {
+    const pushChain = Array.isArray(task.pushChain) ? task.pushChain : [];
+    const pushItem = (...names) => {
+      for (let index = pushChain.length - 1; index >= 0; index -= 1) {
+        if (names.includes(pushChain[index].stage)) return pushChain[index];
+      }
+      return null;
+    };
+    const hasCandidate = Boolean(task.candidateNo || task.lastInference);
+    const hasUpload = pushChain.some((item) => item.stage === "上传") || hasCandidate;
+    const status = task.status || "";
+    const confirmed = status === "CONFIRMED";
+    const completed = task.taskCompleted === true;
+    const terminal = ["REJECTED", "MERGED"].includes(status);
+    const hadFinalPush = Boolean(pushItem("推送终审", "初审"));
+    const dispositionUpdates = [
+      ...(Array.isArray(task.contactFollowUps) ? task.contactFollowUps : []).map((item) => item.lastFollowUpAt),
+      ...(Array.isArray(task.sampleTracking) ? task.sampleTracking : []).map((item) => item.updatedAt),
+      ...(Array.isArray(task.collaborationLogs) ? task.collaborationLogs : []).map((item) => item.at),
+    ].filter(Boolean);
+
+    const states = {};
+    states.upload = hasUpload ? "done" : "pending";
+    states.inference = hasCandidate ? "done" : "pending";
+    if (status === "NEED_MORE_INFO") states.initial = "blocked";
+    else if (status === "PENDING_REVIEW") states.initial = "current";
+    else if (["INITIAL_APPROVED", "CONFIRMED", "REJECTED", "MERGED"].includes(status)) states.initial = "done";
+    else states.initial = "pending";
+
+    if (status === "INITIAL_APPROVED") states.final = "current";
+    else if (confirmed) states.final = "done";
+    else if (terminal) states.final = hadFinalPush ? "stopped" : "skipped";
+    else states.final = "pending";
+
+    if (confirmed) states.disposition = completed ? "done" : "current";
+    else states.disposition = terminal ? "skipped" : "pending";
+    if (completed) states.closure = "done";
+    else if (terminal) states.closure = "skipped";
+    else states.closure = "pending";
+
+    const reopened = status === "PENDING_REVIEW" && Boolean(pushItem("打回初审"));
+    const finalEntry = pushItem("终审通过", "确认");
+    const initialEntry = pushItem("推送终审", "初审");
+    const currentStage = TASK_CHAIN_STAGES.find((stage) => states[stage.id] === "current") || null;
+    const doneCount = TASK_CHAIN_STAGES.filter((stage) => states[stage.id] === "done").length;
+    let currentLabel = currentStage ? currentStage.label : "待处理";
+    if (status === "NEED_MORE_INFO") currentLabel = "待补充材料";
+    else if (terminal) currentLabel = status === "REJECTED" ? "流程已驳回" : "流程已合并";
+    else if (completed && confirmed) currentLabel = "已完成";
+    else if (status === "INITIAL_APPROVED") currentLabel = "终审";
+    else if (status === "CONFIRMED" && !completed) currentLabel = "流调处置";
+    else if (status === "PENDING_REVIEW") currentLabel = "初审";
+
+    const stages = TASK_CHAIN_STAGES.map((stage) => {
+      const stateValue = states[stage.id] || "pending";
+      let time = "";
+      let detail = stage.desc;
+      let actor = "";
+      if (stage.id === "upload") {
+        time = pushItem("上传")?.time || "—";
+        actor = pushItem("上传")?.name || "";
+        detail = "上传的原始材料已进入任务，等待解析和结构化。";
+      } else if (stage.id === "inference") {
+        time = task.lastInference?.at || "—";
+        detail = task.lastInference?.status === "error"
+          ? "最近一次 AI 推理失败，已保留原候选链，等待人工重试。"
+          : "已生成候选传播链、证据引用和可信度评分；候选链不等同于正式结论。";
+      } else if (stage.id === "initial") {
+        time = status === "PENDING_REVIEW"
+          ? "等待处理"
+          : status === "NEED_MORE_INFO"
+            ? (task.updated || "—")
+            : stateValue === "done"
+              ? (initialEntry?.time || task.updated || "—")
+              : "—";
+        actor = initialEntry?.name || "";
+        detail = status === "NEED_MORE_INFO"
+          ? "初审已退回，等待补充材料后重新进入初审。"
+          : status === "PENDING_REVIEW"
+            ? (reopened ? "专家已打回初审，等待研判复核人员重新处理。" : "等待研判复核人员确认、修改或退回。")
+            : "初审已完成。";
+      } else if (stage.id === "final") {
+        time = status === "INITIAL_APPROVED"
+          ? "等待处理"
+          : stateValue === "done"
+            ? (finalEntry?.time || task.updated || "—")
+            : stateValue === "stopped"
+              ? (task.updated || "—")
+              : "—";
+        actor = finalEntry?.name || "";
+        detail = status === "INITIAL_APPROVED"
+          ? "等待负责本领域的专家进行终审。"
+          : confirmed
+            ? "终审通过，正式传播链已经写入。"
+            : terminal && hadFinalPush
+              ? "流程在终审环节终止。"
+              : terminal
+                ? "初审阶段已终止，未进入终审。"
+                : "初审通过后进入终审。";
+      } else if (stage.id === "disposition") {
+        time = dispositionUpdates.length
+          ? dispositionUpdates.slice(-1)[0]
+          : (completed ? (task.completedAt || "已完成") : (stateValue === "current" ? "待处理" : "—"));
+        detail = confirmed
+          ? (completed
+            ? "密接随访、样本检测流转与多机构协作已完成，任务已经确认闭环。"
+            : (dispositionUpdates.length
+              ? `已保存 ${dispositionUpdates.length} 条处置/协作记录，可继续更新随访、样本和协作信息。`
+              : "终审通过后进入流调处置；请更新密接随访、样本流转或多机构协作记录。"))
+          : terminal
+            ? "流程已终止，不进入流调处置。"
+            : "终审通过后进入流调处置。";
+      } else if (stage.id === "closure") {
+        time = completed ? (task.completedAt || "已完成") : "—";
+        actor = completed ? (task.completedBy || "") : "";
+        detail = completed
+          ? "数据管理员已确认任务完成，任务链闭环。"
+          : terminal
+            ? "流程已终止，无需任务闭环。"
+            : "流调处置完成后，由数据管理员确认任务完成。";
+      }
+      return {
+        ...stage,
+        state: stateValue,
+        stateLabel: chainStateLabel(stateValue),
+        time,
+        actor,
+        detail,
+      };
+    });
+    return {
+      stages,
+      doneCount,
+      progress: Math.round(doneCount / TASK_CHAIN_STAGES.length * 100),
+      currentStageId: currentStage?.id || null,
+      currentLabel,
+      terminal,
+    };
+  }
+
+  function taskChainMiniHtml(task) {
+    const chain = buildTaskChain(task);
+    return `
+      <span class="task-chain-progress">
+        <button class="task-chain-trigger" type="button" data-open-task="${escapeHtml(task.id)}" data-open-tab="disposition" data-chain-jump title="悬停查看任务链，点击进入流调处置并查看完整流程">
+          <i></i><span>流程：${escapeHtml(chain.currentLabel)}</span><b>${chain.doneCount}/${TASK_CHAIN_STAGES.length}</b>
+        </button>
+        <span class="task-chain-popover" role="tooltip">
+          <span class="task-chain-popover-head"><strong>任务链</strong><em>${chain.doneCount}/${TASK_CHAIN_STAGES.length} 已完成</em></span>
+          <span class="task-chain-popover-list">
+            ${chain.stages.map((stage) => `<span class="task-chain-popover-row" data-chain-state="${stage.state}"><i></i><b>${escapeHtml(stage.label)}</b><em>${escapeHtml(stage.stateLabel)}</em></span>`).join("")}
+          </span>
+          <span class="task-chain-popover-foot">点击进入流调处置查看完整任务链</span>
+        </span>
+      </span>
+    `;
+  }
+
+  function renderTaskChainPanel(task) {
+    const chain = buildTaskChain(task);
+    const chainAction = (stage) => {
+      if (!stage || stage.state !== "current" || !canReview()) return "";
+      return `<button class="btn btn-small task-chain-action" type="button" data-ws-view="review">进入${escapeHtml(stage.label)}</button>`;
+    };
+    return `
+      <section class="task-chain-panel" id="taskChainPanel" data-chain-current="${escapeHtml(chain.currentLabel)}" data-chain-done="${chain.doneCount}">
+        <div class="task-chain-panel-head">
+          <div>
+            <span class="task-chain-kicker">TASK LIFECYCLE</span>
+            <h3>任务链 · 业务处理进度</h3>
+            <p>这里是任务从上传、研判、审核、处置到闭环的处理进度，不是 AI 推理阶段进度。</p>
+          </div>
+          <div class="task-chain-panel-meta">
+            <span class="task-chain-current">当前：<b>${escapeHtml(chain.currentLabel)}</b></span>
+            <span class="task-chain-count">${chain.doneCount}/${TASK_CHAIN_STAGES.length} 已完成</span>
+          </div>
+        </div>
+        <div class="task-chain-progress-bar" aria-hidden="true"><i style="width:${chain.progress}%"></i></div>
+        <ol class="task-chain-list">
+          ${chain.stages.map((stage) => {
+            const expanded = state.chainExpandedStage === stage.id;
+            return `
+              <li class="task-chain-step" data-chain-state="${stage.state}" data-chain-stage-id="${stage.id}">
+                <button class="task-chain-step-button" type="button" data-chain-stage="${stage.id}" aria-expanded="${expanded}">
+                  <span class="task-chain-step-icon">${stage.state === "done" ? "✓" : stage.state === "current" ? "›" : stage.state === "blocked" ? "!" : stage.state === "stopped" ? "×" : stage.state === "skipped" ? "–" : "·"}</span>
+                  <span class="task-chain-step-copy">
+                    <span class="task-chain-step-title"><strong>${escapeHtml(stage.label)}</strong><span class="task-chain-mode ${stage.mode}">${escapeHtml(stage.modeLabel)}</span></span>
+                    <small>${escapeHtml(stage.desc)}</small>
+                  </span>
+                  <span class="task-chain-step-state"><b>${escapeHtml(stage.stateLabel)}</b><small>${escapeHtml(stage.time || "—")}</small></span>
+                </button>
+                ${expanded ? `
+                  <div class="task-chain-step-detail">
+                    <p>${escapeHtml(stage.detail)}</p>
+                    <dl>
+                      <div><dt>当前状态</dt><dd>${escapeHtml(stage.stateLabel)}</dd></div>
+                      <div><dt>更新时间</dt><dd>${escapeHtml(stage.time || "—")}</dd></div>
+                      ${stage.actor ? `<div><dt>处理人</dt><dd>${escapeHtml(stage.actor)}</dd></div>` : ""}
+                    </dl>
+                    ${chainAction(stage)}
+                  </div>` : ""}
+              </li>`;
+          }).join("")}
+        </ol>
+        <div class="task-chain-legend">
+          <span><i class="legend-dot auto"></i>自动 / AI 辅助</span>
+          <span><i class="legend-dot human"></i>人工确认</span>
+          <span><i class="legend-dot blocked"></i>待补充 / 异常</span>
+          <span><i class="legend-dot stopped"></i>已终止</span>
+        </div>
+      </section>
+    `;
+  }
+
+  function scrollToTaskChain() {
+    window.setTimeout(() => {
+      const panel = $("#taskChainPanel");
+      if (!panel) return;
+      panel.scrollIntoView({ block: "start", behavior: "smooth" });
+      panel.classList.add("is-focused");
+      window.setTimeout(() => panel.classList.remove("is-focused"), 1200);
+    }, 80);
   }
 
   const ALERT_LEVEL_META = {
@@ -989,7 +1673,10 @@
 
   function dashboardBarRows(items, total) {
     const max = Math.max(1, ...items.map((item) => item.value));
-    return items.map((item) => `<div class="dash-bar-row"><span>${escapeHtml(item.label)}</span><div class="dash-bar-track"><i style="width:${Math.max(4, Math.round(item.value / max * 100))}%"></i></div><b>${item.value}</b></div>`).join("");
+    return items.map((item) => {
+      const width = Math.max(4, Math.round(item.value / max * 100));
+      return `<div class="dash-bar-row"><span>${escapeHtml(item.label)}</span><div class="dash-bar-track"><i data-bar-width="${width}" style="width:${width}%"></i></div><b>${item.value}</b></div>`;
+    }).join("");
   }
 
   function renderEpidemicDashboard(currentTask) {
@@ -1023,12 +1710,40 @@
     const statusItems = statusOrder.map((code) => ({ code, label: STATUS_META[code]?.label || code, value: tasks.filter((task) => task.status === code).length })).filter((item) => item.value > 0);
     const statusMax = Math.max(1, ...statusItems.map((item) => item.value));
     const alertList = alerts.slice(0, 5);
-    const kpi = (label, value, hint, tone = "") => `<div class="dash-kpi ${tone}"><span>${label}</span><strong>${value}</strong><small>${hint}</small></div>`;
+    const completionPercent = Math.round(completed / tasks.length * 100);
+    const candidateReady = tasks.filter((task) => task.candidateNo || task.lastInference).length;
+    const reviewed = tasks.filter((task) => ["INITIAL_APPROVED", "CONFIRMED"].includes(task.status)).length;
+    const flowSteps = [
+      { label: "材料上传", value: tasks.length, hint: "可见任务" },
+      { label: "研判输出", value: candidateReady, hint: "已有候选链" },
+      { label: "审核推进", value: reviewed, hint: "已过初审" },
+      { label: "确认进处置", value: confirmed, hint: "已确认传播链" },
+      { label: "任务闭环", value: completed, hint: "已完成" },
+    ];
+    const kpi = (label, value, hint, tone = "", countValue = value, suffix = "") => `<div class="dash-kpi ${tone}"><span>${label}</span><strong data-count-to="${countValue}" data-count-suffix="${suffix}">${countValue}${suffix}</strong><small>${hint}</small></div>`;
     return `
-      <div class="subpage dashboard-page">
+      <div class="subpage dashboard-page" data-dashboard-pulse="${state.dashboardPulse}">
         <div class="dashboard-hero">
           <div><span class="dashboard-kicker">EPIDEMIC SITUATION · COMMAND VIEW</span><h2>疫情态势大屏</h2><p>当前角色可见任务 · 传播链研判全链路态势</p></div>
-          <span class="dashboard-live"><i></i>实时快照 · 任务 ${tasks.length} 条</span>
+          <div class="dashboard-live-group">
+            <button class="dashboard-refresh" type="button" data-dashboard-refresh title="重新播放当前快照的数据流动">刷新数据流</button>
+            <span class="dashboard-live"><i></i>当前快照 · 任务 ${tasks.length} 条</span>
+          </div>
+        </div>
+        <section class="dash-flow-panel" aria-label="当前任务数据流">
+          <div class="dash-flow-head">
+            <div><h3>数据流动视图</h3><span>当前可见任务从材料上传到任务闭环的处理流转</span></div>
+            <small>可视化动效基于当前任务快照，不表示外部实时数据${state.dashboardPulse ? ` · 已刷新 ${state.dashboardPulse} 次` : ""}</small>
+          </div>
+          <div class="dash-flow-track">
+            <span class="dash-flow-line" aria-hidden="true"><i></i></span>
+            <span class="dash-flow-packet p1" aria-hidden="true"></span>
+            <span class="dash-flow-packet p2" aria-hidden="true"></span>
+            <span class="dash-flow-packet p3" aria-hidden="true"></span>
+            <div class="dash-flow-steps">
+              ${flowSteps.map((step, index) => `<div class="dash-flow-step"><span class="dash-flow-index">0${index + 1}</span><strong>${escapeHtml(step.label)}</strong><b data-flow-value="${step.value}">${step.value}</b><small>${escapeHtml(step.hint)}</small></div>`).join("")}
+            </div>
+          </div>
         </div>
         <div class="dashboard-kpis">
           ${kpi("任务总数", tasks.length, "当前可见")}
@@ -1038,13 +1753,16 @@
           ${kpi("高风险任务", highRisk, "风险等级 HIGH", "red")}
           ${kpi("活跃预警", alerts.length, "规则派生，可进入预警中心", "amber")}
           ${kpi("平均风险分", avgScore, "当前任务平均分")}
-          ${kpi("工作台完成率", `${Math.round(completed / tasks.length * 100)}%`, `${completed} / ${tasks.length} 已完成`, "green")}
+          ${kpi("工作台完成率", `${completionPercent}%`, `${completed} / ${tasks.length} 已完成`, "green", completionPercent, "%")}
         </div>
         <div class="dashboard-main">
           <section class="dash-card dash-wide">
             <div class="dash-card-head"><h3>任务日期分布</h3><span>${dateItems.length} 个日期</span></div>
             <div class="dash-date-chart">
-              ${dateItems.map(([date, value]) => `<div class="dash-date-col"><span>${value}</span><i style="height:${Math.max(8, Math.round(value / maxDate * 105))}px"></i><small>${escapeHtml(date.slice(5))}</small></div>`).join("")}
+              ${dateItems.map(([date, value]) => {
+                const height = Math.max(8, Math.round(value / maxDate * 105));
+                return `<div class="dash-date-col"><span>${value}</span><i data-bar-height="${height}" style="height:${height}px"></i><small>${escapeHtml(date.slice(5))}</small></div>`;
+              }).join("")}
             </div>
           </section>
           <section class="dash-card">
@@ -1053,7 +1771,10 @@
           </section>
           <section class="dash-card">
             <div class="dash-card-head"><h3>审核状态</h3><span>任务数</span></div>
-            <div class="dash-bars">${statusItems.map((item) => `<div class="dash-bar-row"><span>${escapeHtml(item.label)}</span><div class="dash-bar-track"><i style="width:${Math.max(4, Math.round(item.value / statusMax * 100))}%"></i></div><b>${item.value}</b></div>`).join("")}</div>
+            <div class="dash-bars">${statusItems.map((item) => {
+              const width = Math.max(4, Math.round(item.value / statusMax * 100));
+              return `<div class="dash-bar-row"><span>${escapeHtml(item.label)}</span><div class="dash-bar-track"><i data-bar-width="${width}" style="width:${width}%"></i></div><b>${item.value}</b></div>`;
+            }).join("")}</div>
           </section>
           <section class="dash-card dash-wide">
             <div class="dash-card-head"><h3>重点场所</h3><span>病例数</span></div>
@@ -1064,8 +1785,51 @@
             <div class="dash-alert-list">${alertList.length ? alertList.map((item) => `<button type="button" data-open-task="${escapeHtml(item.taskId)}"><span class="dash-alert-level ${item.severity}">${escapeHtml(ALERT_LEVEL_META[item.severity]?.label || item.severity)}</span><span><b>${escapeHtml(item.title)}</b><small>${escapeHtml(item.taskId)} · ${escapeHtml(item.category)}</small></span></button>`).join("") : '<div class="dashboard-empty-line">暂无活跃预警</div>'}</div>
           </section>
         </div>
-        <p class="dashboard-note">数据仅统计当前登录角色可见任务；疫情大屏为分析展示，不替代正式传染病报告、网络直报或人工审核结论。</p>
+        <p class="dashboard-note">数据仅统计当前登录角色可见任务；数字和流动视图来自同一任务快照。疫情大屏为分析展示，不替代正式传染病报告、网络直报或人工审核结论。</p>
       </div>`;
+  }
+
+  function clearDashboardMotion() {
+    if (dashboardMotionFrame) {
+      cancelAnimationFrame(dashboardMotionFrame);
+      dashboardMotionFrame = null;
+    }
+  }
+
+  function initDashboardMotion() {
+    clearDashboardMotion();
+    const root = $(".dashboard-page");
+    if (!root) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const counters = $$("[data-count-to]", root);
+    const widthBars = $$("[data-bar-width]", root);
+    const heightBars = $$("[data-bar-height]", root);
+    counters.forEach((element) => {
+      element.textContent = `0${element.dataset.countSuffix || ""}`;
+    });
+    widthBars.forEach((element) => { element.style.width = "0%"; });
+    heightBars.forEach((element) => { element.style.height = "0px"; });
+    root.classList.add("dashboard-energized");
+    dashboardMotionFrame = requestAnimationFrame(() => {
+      widthBars.forEach((element) => { element.style.width = `${element.dataset.barWidth}%`; });
+      heightBars.forEach((element) => { element.style.height = `${element.dataset.barHeight}px`; });
+      const startedAt = performance.now();
+      const duration = 900;
+      const tick = (now) => {
+        const progress = Math.min(1, (now - startedAt) / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        counters.forEach((element) => {
+          const target = Number(element.dataset.countTo) || 0;
+          element.textContent = `${Math.round(target * eased)}${element.dataset.countSuffix || ""}`;
+        });
+        if (progress < 1) {
+          dashboardMotionFrame = requestAnimationFrame(tick);
+        } else {
+          dashboardMotionFrame = null;
+        }
+      };
+      dashboardMotionFrame = requestAnimationFrame(tick);
+    });
   }
 
   const CONTACT_FOLLOW_UP_STATUSES = ["待判定", "待采样", "采样中", "健康监测", "已解除", "失访"];
@@ -1127,6 +1891,7 @@
           </div>
           <span class="disposition-kind">${editable ? "可更新处置" : "只读"}</span>
         </div>
+        ${renderTaskChainPanel(task)}
         <div class="disposition-kpis">
           <div><span>密接总数</span><strong>${contacts.length}</strong></div>
           <div><span>未解除</span><strong>${activeContacts}</strong></div>
@@ -1224,9 +1989,10 @@
 
   function renderHeaderUser() {
     const role = currentRole();
-    $("#userName").textContent = role.username;
+    const displayName = state.accountUsername || role.username;
+    $("#userName").textContent = displayName;
     $("#userRole").textContent = role.name;
-    document.title = `流调传播链智能研判 · ${role.username}`;
+    document.title = `流调传播链智能研判 · ${displayName}`;
   }
 
   function todoTasks() {
@@ -1246,13 +2012,16 @@
     return `
       <table class="task-table">
         <thead>
-          <tr><th>任务</th><th>状态</th><th>病种</th><th>更新时间</th>${showPushChain ? "<th>推送链</th>" : ""}<th></th></tr>
+          <tr><th>任务</th><th>状态 / 进度</th><th>病种</th><th>更新时间</th>${showPushChain ? "<th>推送链</th>" : ""}<th></th></tr>
         </thead>
         <tbody>
           ${tasks.map((task) => `
             <tr>
               <td><button class="task-title-button" type="button" data-open-task="${escapeHtml(task.id)}">${escapeHtml(task.title)}<span class="task-subline">${escapeHtml(task.id)}</span></button></td>
-              <td>${statusLabel(task.status)} ${taskCompletionBadge(task, true)}</td>
+              <td class="task-status-cell">
+                <div class="task-status-line">${statusLabel(task.status)} ${taskCompletionBadge(task, true)}</div>
+                ${taskChainMiniHtml(task)}
+              </td>
               <td>${escapeHtml(task.diseaseName)}</td>
               <td class="task-subline" style="margin-top:0;font-family:inherit;">${escapeHtml(task.updated)}</td>
               ${showPushChain ? `<td><span class="push-chain">${escapeHtml(pushChainText(task))}</span></td>` : ""}
@@ -1272,9 +2041,9 @@
     const todos = todoTasks();
     const shortcuts = [{ nav: "tasks", label: "全部任务", meta: String(tasks.length) }];
     if (hasPerm("query:read")) shortcuts.push({ nav: "query", label: "综合查询", meta: "" });
-    if (hasPerm("data:import")) shortcuts.push({ nav: "manage", label: "数据导入", meta: "" });
-    if (hasPerm("audit:read")) shortcuts.push({ nav: "manage", label: "审计日志", meta: "" });
-    if (hasAnyPerm("user:manage", "permission:manage")) shortcuts.push({ nav: "manage", label: "用户与授权", meta: "" });
+    if (hasPerm("data:import")) shortcuts.push({ nav: "manage", label: "数据导入", meta: "", section: "data" });
+    if (hasPerm("audit:read")) shortcuts.push({ nav: "manage", label: "审计日志", meta: "", section: "audit" });
+    if (hasAnyPerm("user:manage", "permission:manage")) shortcuts.push({ nav: "manage", label: "用户与授权", meta: "", section: hasPerm("user:manage") ? "users" : "permissions" });
     shortcuts.push({ nav: "templates", label: "模板下载", meta: "" });
     shortcuts.push({ nav: "help", label: "使用帮助", meta: "" });
     return `
@@ -1325,7 +2094,7 @@
           <section class="side-block">
             <h2>快捷入口</h2>
             <div class="side-links">
-              ${shortcuts.map((item) => `<button class="side-link" type="button" data-nav="${item.nav}">${escapeHtml(item.label)}<small>${item.meta}</small></button>`).join("")}
+              ${shortcuts.map((item) => `<button class="side-link" type="button" data-nav="${item.nav}"${item.section ? ` data-manage-target="${item.section}"` : ""}>${escapeHtml(item.label)}<small>${item.meta}</small></button>`).join("")}
             </div>
           </section>
         </aside>
@@ -2405,6 +3174,7 @@ li { margin-bottom: 8px; }
     const targetNo = String(data.get("targetNo") || task.candidateNo);
     const html = reportHtml(task, reportType, targetNo);
     const baseName = `report-${task.id}-${reportType}`;
+    let exported = false;
     try {
       if (format === "PDF") {
         const win = window.open("about:blank", "_blank");
@@ -2412,6 +3182,9 @@ li { margin-bottom: 8px; }
           downloadReportBlob(`${baseName}-print.html`, html, "text/html;charset=utf-8");
           state.reportFeedback = { ok: true, message: "浏览器拦截了打印窗口，已改为下载可打印的 HTML；用浏览器打开后打印为 PDF。" };
           toast("已下载可打印报告");
+          void appendClientAudit("TASK_REPORT_EXPORT", "WORKBENCH_TASK", task.id, {
+            taskId: task.id, reportType, format: "PDF(打印HTML)", targetNo,
+          });
           render();
           return;
         }
@@ -2422,14 +3195,22 @@ li { margin-bottom: 8px; }
         setTimeout(() => win.print(), 500);
         state.reportFeedback = { ok: true, message: "已打开 PDF 打印窗口：选择“另存为 PDF”即可保存报告。" };
         toast("已打开 PDF 打印窗口");
+        exported = true;
       } else if (format === "EXCEL") {
         downloadReportBlob(`${baseName}.xls`, html, "application/vnd.ms-excel;charset=utf-8");
         state.reportFeedback = { ok: true, message: `已生成并下载 ${baseName}.xls（Excel 可直接打开）` };
         toast("报告已导出为 Excel");
+        exported = true;
       } else {
         downloadReportBlob(`${baseName}.doc`, html, "application/msword;charset=utf-8");
         state.reportFeedback = { ok: true, message: `已生成并下载 ${baseName}.doc（Word 可直接打开）` };
         toast("报告已导出为 Word");
+        exported = true;
+      }
+      if (exported) {
+        void appendClientAudit("TASK_REPORT_EXPORT", "WORKBENCH_TASK", task.id, {
+          taskId: task.id, reportType, format, targetNo,
+        });
       }
       render();
     } catch (error) {
@@ -3048,6 +3829,7 @@ li { margin-bottom: 8px; }
   function renderWorkspaceContent(task) {
     if (state.wsView === "review" && !canReview()) state.wsView = "workspace";
     const reviewTabLabel = hasPerm("link:final_approve") && !hasPerm("link:initial_review") ? "终审" : "初审";
+    const chain = buildTaskChain(task);
     return `
       <div class="workspace-bar">
         <div>
@@ -3068,6 +3850,9 @@ li { margin-bottom: 8px; }
           ${hasGlobalTaskView() ? `<div class="push-chain-line">推送链：${escapeHtml(pushChainText(task))}</div>` : ""}
         </div>
         <div class="workspace-actions">
+          <button class="btn btn-small workspace-chain-button" type="button" data-jump-chain title="查看完整任务链并进入流调处置">
+            <span>任务链</span><i></i><b>${escapeHtml(chain.currentLabel)}</b>
+          </button>
           ${hasPerm("data:import") ? `<button class="btn btn-small complete-task-button" type="button" data-toggle-task-complete>${task.taskCompleted ? "取消已完成" : "标记为已完成"}</button>` : ""}
           ${canReview() ? `<button class="btn btn-small rerun-ai" type="button" data-rerun-ai title="初审 / 终审可对已推送的任务重新运行 AI 推理"${state.aiRerunPending ? " disabled" : ""}>${state.aiRerunPending ? "真实模型推理中…" : "重新 AI 推理"}</button>` : ""}
           ${state.progressHidden ? `<button class="pane-split workspace-progress-restore" type="button" data-toggle-progress title="显示推理进度" aria-label="显示推理进度">${splitPaneIcon()}</button>` : ""}
@@ -3097,11 +3882,13 @@ li { margin-bottom: 8px; }
   function renderWorkspaceDialog() {
     const task = currentTask();
     if (!task) return;
+    clearDashboardMotion();
     routeMapGeneration += 1;
     disposeRouteMap();
     $("#workspaceDialogTitle").textContent = "任务工作区";
     $("#workspaceDialogBody").innerHTML = renderWorkspaceContent(task);
     if (state.wsView === "map") void mountRouteMap(task);
+    if (state.wsView === "dashboard") initDashboardMotion();
   }
 
   function openTask(taskId, options = {}) {
@@ -3120,6 +3907,8 @@ li { margin-bottom: 8px; }
     state.mapTimeFrom = "";
     state.mapTimeTo = "";
     state.graphScope = "all";
+    state.chainExpandedStage = buildTaskChain(task).currentStageId || "upload";
+    state.dashboardPulse = 0;
     state.pushFeedback = null;
     state.inputFiles = (Array.isArray(task.files) && task.files.length ? task.files : DEFAULT_INPUT_FILES).map((file) => ({ ...file }));
     state.uploads = [];
@@ -3133,6 +3922,7 @@ li { margin-bottom: 8px; }
   }
 
   function closeWorkspace() {
+    clearDashboardMotion();
     progressToken += 1;
     uploadToken += 1;
     routeMapGeneration += 1;
@@ -3214,83 +4004,350 @@ li { margin-bottom: 8px; }
     `;
   }
 
-  function renderManagePage() {
-    if (!canManage()) return '<div class="empty-line">没有可用的管理入口。</div>';
-    const blocks = [];
-    if (hasPerm("data:import")) {
-      blocks.push(`
-        <section class="manage-block">
-          <h2>数据导入</h2>
-          <p>上传数据文件，解析后生成导入批次。</p>
-          <div class="upload-box" data-pick-import-file><strong>选择数据文件</strong><span>支持 xlsx、csv、docx、pdf、txt；点击此区域选择文件，表格文件需使用“模板下载”中的固定模板</span></div>
-          <form class="manage-form" data-form="import-demo">
-            <label class="field"><span>输入文件 file</span><input id="importFile" name="file" type="file" required accept=".xlsx,.csv,.docx,.pdf,.txt"></label>
-            <label class="field"><span>来源机构 sourceOrg</span><input name="sourceOrg" value="CDC3301"></label>
-            <label class="field"><span>病种代码 diseaseCode</span><select name="diseaseCode"><option value="INFLUENZA">INFLUENZA</option><option value="NOROVIRUS">NOROVIRUS</option><option value="DENGUE">DENGUE</option><option value="CHIKUNGUNYA">CHIKUNGUNYA</option></select></label>
-            <label class="field"><span>数据日期 dataDate</span><input name="dataDate" type="date" value="2026-12-28"></label>
-            <label class="field"><span>请求号 requestId</span><input name="requestId" value="REQ-20261228-004"></label>
-            <div class="report-actions"><button class="btn btn-primary" type="submit">上传并解析</button></div>
-          </form>
-          <div id="importFeedback" class="import-feedback ${state.importFeedback ? (state.importFeedback.ok ? "ok" : "error") : ""}">
-            ${state.importFeedback ? escapeHtml(state.importFeedback.message) : "选择文件后点击“上传并解析”，将真实提交到 Spring Boot /api/import/upload。"}
+  function manageSections() {
+    const sections = [];
+    if (hasPerm("user:manage")) sections.push({ id: "users", label: "用户管理", hint: "全部账号与角色" });
+    if (hasPerm("permission:manage")) sections.push({ id: "permissions", label: "权限管理", hint: "角色权限与授权" });
+    if (hasPerm("audit:read")) sections.push({ id: "audit", label: "审计日志", hint: "操作留痕与导出" });
+    if (hasPerm("data:import")) sections.push({ id: "data", label: "数据导入", hint: "上传与解析批次" });
+    return sections;
+  }
+
+  function manageSectionIcon(id) {
+    const paths = {
+      users: '<circle cx="7" cy="7" r="2.2"/><circle cx="14" cy="8" r="1.8"/><path d="M3.2 16c.5-2.6 2.1-4 4.3-4s3.8 1.4 4.3 4M12.4 12.3c2.2-.3 3.7.9 4.2 3.2"/>',
+      permissions: '<circle cx="7" cy="10" r="3"/><path d="M10 10h6.5M13.5 10v2.2M16 10v1.7M14.6 7.5v2.5"/>',
+      audit: '<rect x="4" y="3" width="12" height="14" rx="1.5"/><path d="M7 7h6M7 10h6M7 13h4"/>',
+      data: '<path d="M10 11V4M6.5 7.5 10 4l3.5 3.5M4 12v3.5h12V12"/>',
+    };
+    return `<svg viewBox="0 0 20 20" fill="none" aria-hidden="true">${paths[id] || ""}</svg>`;
+  }
+
+  function userStatusMeta(status) {
+    return {
+      ACTIVE: { label: "正常", tone: "ok" },
+      DISABLED: { label: "已停用", tone: "muted" },
+      LOCKED: { label: "已锁定", tone: "warn" },
+    }[status] || { label: status || "—", tone: "muted" };
+  }
+
+  function roleChipList(roleCodes) {
+    if (!Array.isArray(roleCodes) || roleCodes.length === 0) return '<span class="manage-empty-value">未分配角色</span>';
+    return roleCodes.map((code) => `<span class="role-chip">${escapeHtml(code)}</span>`).join("");
+  }
+
+  function permissionChipList(permissions) {
+    if (!Array.isArray(permissions) || permissions.length === 0) return '<span class="manage-empty-value">无权限</span>';
+    return permissions.map((code) => `<span class="permission-chip" title="${escapeHtml(code)}">${escapeHtml(PERMISSION_LABELS[code] || code)}</span>`).join("");
+  }
+
+  function renderUserCreateForm() {
+    if (!state.showUserForm) return "";
+    return `
+      <form class="manage-form manage-create-form" data-form="user-create">
+        <label class="field"><span>用户名</span><input name="username" placeholder="例如 new_reviewer" required autocomplete="off"></label>
+        <label class="field"><span>姓名</span><input name="realName" placeholder="真实姓名或显示名" required autocomplete="off"></label>
+        <label class="field"><span>机构编码</span><input name="orgCode" value="CDC3301" required></label>
+        <label class="field"><span>初始密码</span><input name="initialPassword" type="password" placeholder="8–64 位，至少含字母和数字" required autocomplete="new-password"></label>
+        <label class="field"><span>角色</span><select name="roleCode">${ROLE_OPTIONS.map((role) => `<option value="${escapeHtml(role.code)}">${escapeHtml(role.label)}</option>`).join("")}</select></label>
+        <label class="field"><span>数据范围</span><input name="dataScope" value="330100" placeholder="例如 330100 / CDC3301 / 全部" required></label>
+        <div class="manage-form-actions">
+          <button class="btn btn-primary" type="submit">创建用户</button>
+          <button class="btn" type="button" data-toggle-user-form>取消</button>
+        </div>
+      </form>`;
+  }
+
+  function renderDataImportSection() {
+    return `
+      <section class="manage-panel" data-manage-panel="data">
+        <div class="manage-panel-head">
+          <div><h2>数据导入</h2><p>上传数据文件，解析后生成导入批次；导入操作会写入审计日志。</p></div>
+        </div>
+        <div class="upload-box" data-pick-import-file><strong>选择数据文件</strong><span>支持 xlsx、csv、docx、pdf、txt；点击此区域选择文件，表格文件需使用“模板下载”中的固定模板</span></div>
+        <form class="manage-form" data-form="import-demo">
+          <label class="field"><span>输入文件 file</span><input id="importFile" name="file" type="file" required accept=".xlsx,.csv,.docx,.pdf,.txt"></label>
+          <label class="field"><span>来源机构 sourceOrg</span><input name="sourceOrg" value="CDC3301"></label>
+          <label class="field"><span>病种代码 diseaseCode</span><select name="diseaseCode"><option value="INFLUENZA">INFLUENZA</option><option value="NOROVIRUS">NOROVIRUS</option><option value="DENGUE">DENGUE</option><option value="CHIKUNGUNYA">CHIKUNGUNYA</option></select></label>
+          <label class="field"><span>数据日期 dataDate</span><input name="dataDate" type="date" value="2026-12-28"></label>
+          <label class="field"><span>请求号 requestId</span><input name="requestId" value="REQ-20261228-004"></label>
+          <div class="report-actions"><button class="btn btn-primary" type="submit">上传并解析</button></div>
+        </form>
+        <div id="importFeedback" class="import-feedback ${state.importFeedback ? (state.importFeedback.ok ? "ok" : "error") : ""}">
+          ${state.importFeedback ? escapeHtml(state.importFeedback.message) : "选择文件后点击“上传并解析”，将真实提交到 Spring Boot /api/import/upload。"}
+        </div>
+      </section>`;
+  }
+
+  function renderUsersManageSection() {
+    const loading = state.usersLoading && state.users.length === 0;
+    const query = state.userQuery.trim().toLowerCase();
+    const filtered = state.users.filter((user) => {
+      if (!query) return true;
+      return [
+        user.username, user.realName, user.orgCode, user.regionCode, user.status,
+        ...(user.roleCodes || []), ...(user.permissions || []), ...(user.dataScopes || []),
+      ].join(" ").toLowerCase().includes(query);
+    });
+    const activeCount = state.users.filter((user) => user.status === "ACTIVE").length;
+    const inactiveCount = state.users.length - activeCount;
+    const body = loading
+      ? '<div class="manage-loading">正在读取全部人员信息…</div>'
+      : state.usersError
+        ? `<div class="manage-error"><strong>人员数据读取失败</strong><span>${escapeHtml(state.usersError)}</span></div>`
+        : filtered.length === 0
+          ? '<div class="manage-empty">没有符合条件的人员。</div>'
+          : `
+            <div class="manage-table-wrap user-table-wrap">
+              <table class="manage-table user-table">
+                <thead><tr><th>ID</th><th>账号 / 姓名</th><th>机构 / 区域</th><th>角色</th><th>数据范围</th><th>权限</th><th>状态</th><th>最近登录</th></tr></thead>
+                <tbody>
+                  ${filtered.map((user) => {
+                    const meta = userStatusMeta(user.status);
+                    return `<tr>
+                      <td class="mono">#${escapeHtml(user.id)}</td>
+                      <td><strong>${escapeHtml(user.username)}</strong><small>${escapeHtml(user.realName || "—")}</small></td>
+                      <td><span>${escapeHtml(user.orgCode || "—")}</span><small>${escapeHtml(user.regionCode || "—")}</small></td>
+                      <td><div class="manage-chip-list">${roleChipList(user.roleCodes)}</div></td>
+                      <td>${Array.isArray(user.dataScopes) && user.dataScopes.length ? escapeHtml(user.dataScopes.join(" / ")) : '<span class="manage-empty-value">—</span>'}</td>
+                      <td><div class="manage-chip-list">${permissionChipList(user.permissions)}</div></td>
+                      <td><span class="user-status-chip" data-tone="${meta.tone}">${escapeHtml(meta.label)}</span></td>
+                      <td class="manage-time">${escapeHtml(formatApiTime(user.lastLoginAt))}</td>
+                    </tr>`;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>`;
+    return `
+      <section class="manage-panel" data-manage-panel="users">
+        <div class="manage-panel-head">
+          <div><h2>用户管理</h2><p>展示后端全部人员账号、角色、数据范围与权限；不包含密码或联系方式密文。</p></div>
+          <div class="manage-panel-actions">
+            <button class="btn btn-small" type="button" data-refresh-users ${state.usersLoading ? "disabled" : ""}>刷新人员</button>
+            ${hasPerm("user:manage") ? `<button class="btn btn-small btn-primary" type="button" data-toggle-user-form>${state.showUserForm ? "收起新建" : "＋ 新建用户"}</button>` : ""}
+          </div>
+        </div>
+        <div class="manage-stats">
+          <div><span>全部人员</span><strong>${state.users.length}</strong></div>
+          <div><span>正常账号</span><strong>${activeCount}</strong></div>
+          <div><span>停用 / 锁定</span><strong>${inactiveCount}</strong></div>
+          <div><span>角色类型</span><strong>${state.roleCatalog.length || ROLE_OPTIONS.length}</strong></div>
+        </div>
+        ${renderUserCreateForm()}
+        <form class="filter-bar manage-filter" data-form="user-filter">
+          <label class="field grow"><span>搜索人员</span><input name="query" type="search" value="${escapeHtml(state.userQuery)}" placeholder="账号、姓名、角色、机构或权限"></label>
+          <button class="btn btn-primary" type="submit">搜索</button>
+          <button class="btn" type="button" data-reset-user-filter>重置</button>
+        </form>
+        ${body}
+      </section>`;
+  }
+
+  function renderPermissionsManageSection() {
+    const loading = state.usersLoading && state.users.length === 0;
+    const roles = state.roleCatalog.length ? state.roleCatalog : ROLE_OPTIONS.map((role) => ({ roleCode: role.code, permissions: role.permissions, userCount: 0 }));
+    const permissionKeys = Object.keys(PERMISSION_LABELS);
+    const activeUsers = state.users.filter((user) => user.status === "ACTIVE");
+    return `
+      <section class="manage-panel" data-manage-panel="permissions">
+        <div class="manage-panel-head">
+          <div><h2>权限管理</h2><p>查看五类角色默认权限、全部人员的实际授权和数据范围；列出的账号均来自后端 sys_user / user_permission。</p></div>
+          <div class="manage-panel-actions"><button class="btn btn-small" type="button" data-refresh-users ${state.usersLoading ? "disabled" : ""}>刷新权限</button></div>
+        </div>
+        ${state.usersError ? `<div class="manage-error"><strong>人员与权限数据读取失败</strong><span>${escapeHtml(state.usersError)}</span></div>` : ""}
+        <section class="manage-subpanel">
+          <div class="manage-subpanel-head"><h3>角色权限矩阵</h3><span>✓ 表示该角色默认拥有此权限</span></div>
+          <div class="manage-table-wrap">
+            <table class="manage-table permission-matrix">
+              <thead><tr><th>角色</th>${permissionKeys.map((key) => `<th title="${escapeHtml(key)}">${escapeHtml(PERMISSION_LABELS[key])}</th>`).join("")}<th>账号数</th></tr></thead>
+              <tbody>
+                ${roles.map((role) => `<tr>
+                  <td><strong>${escapeHtml(role.roleCode)}</strong></td>
+                  ${permissionKeys.map((key) => `<td class="matrix-cell">${(role.permissions || []).includes(key) ? '<span class="matrix-yes">✓</span>' : '<span class="matrix-no">—</span>'}</td>`).join("")}
+                  <td>${escapeHtml(String(role.userCount ?? 0))}</td>
+                </tr>`).join("")}
+              </tbody>
+            </table>
           </div>
         </section>
-      `);
-    }
-    if (hasPerm("user:manage")) {
-      blocks.push(`
-        <section class="manage-block">
-          <h2>用户管理</h2>
-          <p>创建账号并写入角色默认权限。</p>
-          <form class="manage-form" data-form="user-demo">
-            <label class="field"><span>用户名</span><input value="new_reviewer"></label>
-            <label class="field"><span>姓名</span><input value="新复核人员"></label>
-            <label class="field"><span>机构编码</span><input value="CDC3301"></label>
-            <label class="field"><span>初始密码</span><input type="password" value="Input@12345"></label>
-            <label class="field"><span>角色</span><select><option>研判复核人员</option><option>专家/科室负责人</option><option>数据管理员</option><option>审计人员</option><option>系统管理员</option></select></label>
-            <label class="field"><span>数据范围</span><select><option>330100</option><option>CDC3301</option><option>全部</option></select></label>
-            <div class="report-actions"><button class="btn btn-primary" type="submit">创建用户</button></div>
-          </form>
+        ${hasPerm("permission:manage") ? `
+          <section class="manage-subpanel">
+            <div class="manage-subpanel-head"><h3>调整用户授权</h3><span>变更角色与数据范围会写入审计日志，并替换该用户当前有效权限</span></div>
+            <form class="manage-form role-assign-form" data-form="role-assign">
+              <label class="field full"><span>选择用户</span><select name="userId" required>
+                <option value="" selected disabled>请选择要调整授权的用户</option>
+                ${state.users.length ? state.users.map((user) => `<option value="${escapeHtml(user.id)}"${user.status !== "ACTIVE" ? " disabled" : ""}>#${escapeHtml(user.id)} · ${escapeHtml(user.username)} · ${escapeHtml(user.realName || "—")}${user.status !== "ACTIVE" ? "（不可调整）" : ""}</option>`).join("") : '<option value="">暂无已加载用户</option>'}
+              </select></label>
+              <label class="field"><span>角色</span><select name="roleCode">${ROLE_OPTIONS.map((role) => `<option value="${escapeHtml(role.code)}">${escapeHtml(role.label)}</option>`).join("")}</select></label>
+              <label class="field"><span>数据范围</span><input name="dataScope" value="330100" placeholder="例如 330100 / CDC3301 / 全部" required></label>
+              <div class="manage-form-actions"><button class="btn btn-primary" type="submit" disabled>先选择用户再更新授权</button></div>
+            </form>
+          </section>` : ""}
+        <section class="manage-subpanel">
+          <div class="manage-subpanel-head"><h3>人员权限明细</h3><span>全部 ${state.users.length} 个账号，其中正常 ${activeUsers.length} 个</span></div>
+          ${loading
+            ? '<div class="manage-loading">正在读取人员权限…</div>'
+            : state.usersError
+              ? '<div class="manage-error"><span>无法显示人员权限明细。</span></div>'
+              : state.users.length === 0
+                ? '<div class="manage-empty">暂无人员数据。</div>'
+                : `<div class="manage-table-wrap permission-user-wrap">
+                    <table class="manage-table permission-user-table">
+                      <thead><tr><th>ID</th><th>账号 / 姓名</th><th>角色</th><th>数据范围</th><th>权限明细</th><th>状态</th></tr></thead>
+                      <tbody>
+                        ${state.users.map((user) => `<tr>
+                          <td class="mono">#${escapeHtml(user.id)}</td>
+                          <td><strong>${escapeHtml(user.username)}</strong><small>${escapeHtml(user.realName || "—")}</small></td>
+                          <td><div class="manage-chip-list">${roleChipList(user.roleCodes)}</div></td>
+                          <td>${Array.isArray(user.dataScopes) && user.dataScopes.length ? escapeHtml(user.dataScopes.join(" / ")) : "—"}</td>
+                          <td><div class="manage-chip-list">${permissionChipList(user.permissions)}</div></td>
+                          <td><span class="user-status-chip" data-tone="${userStatusMeta(user.status).tone}">${escapeHtml(userStatusMeta(user.status).label)}</span></td>
+                        </tr>`).join("")}
+                      </tbody>
+                    </table>
+                  </div>`}
         </section>
-      `);
-    }
-    if (hasPerm("permission:manage")) {
-      blocks.push(`
-        <section class="manage-block">
-          <h2>角色授权</h2>
-          <p>调整用户角色和数据范围。</p>
-          <form class="manage-form" data-form="role-demo">
-            <label class="field"><span>用户 ID</span><input value="8"></label>
-            <label class="field"><span>角色</span><select><option>研判复核人员</option><option>专家/科室负责人</option><option>数据管理员</option><option>审计人员</option><option>系统管理员</option></select></label>
-            <label class="field full"><span>数据范围</span><input value="330100"></label>
-            <div class="report-actions"><button class="btn btn-primary" type="submit">更新角色</button></div>
-          </form>
-        </section>
-      `);
-    }
-    if (hasPerm("audit:read")) {
-      blocks.push(`
-        <section class="manage-block">
-          <h2>审计日志</h2>
-          <p>按用户、模块和时间查询系统操作留痕。</p>
-          <form class="filter-bar" style="margin-bottom:12px;" data-form="audit-demo">
-            <label class="field"><span>用户 ID</span><input placeholder="例如 3"></label>
-            <label class="field"><span>模块</span><input placeholder="REVIEW / TASK / REPORT"></label>
-            <button class="btn btn-primary" type="submit">查询</button>
-          </form>
-          <table class="audit-table">
-            <thead><tr><th>时间</th><th>用户</th><th>模块</th><th>动作</th><th>对象</th><th>结果</th></tr></thead>
+      </section>`;
+  }
+
+  function auditDetailHtml(record) {
+    const before = record.beforeJson;
+    const after = record.afterJson;
+    const changed = after && Array.isArray(after.changedFields) ? after.changedFields : [];
+    return `
+      <tr class="audit-detail-row">
+        <td colspan="7">
+          <div class="audit-detail">
+            <div class="audit-detail-meta">
+              <div><span>事件 ID</span><code>${escapeHtml(record.eventId || "—")}</code></div>
+              <div><span>事件类型</span><code>${escapeHtml(record.eventType || "—")}</code></div>
+              <div><span>操作人 ID</span><code>${escapeHtml(record.userId ?? "—")}</code></div>
+              <div><span>对象类型 / ID</span><code>${escapeHtml(record.objectType || "—")} / ${escapeHtml(record.objectId || "—")}</code></div>
+              <div><span>操作时间</span><code>${escapeHtml(formatApiTime(record.createdAt))}</code></div>
+              <div><span>结果</span><code>${escapeHtml(record.result || "—")}</code></div>
+            </div>
+            ${changed.length ? `<div class="audit-changed-fields"><span>涉及字段</span>${changed.map((field) => `<code>${escapeHtml(field)}</code>`).join("")}</div>` : ""}
+            ${after?.request ? `<div class="audit-request-line"><span>来源 / 请求</span><code>${escapeHtml(after.source || "—")} · ${escapeHtml(after.request)}</code></div>` : ""}
+            <div class="audit-json-grid">
+              <div><h4>操作前 beforeJson</h4><pre class="audit-json">${escapeHtml(prettyJson(before))}</pre></div>
+              <div><h4>操作后 afterJson</h4><pre class="audit-json">${escapeHtml(prettyJson(after))}</pre></div>
+            </div>
+            <p class="audit-detail-note">展开内容来自后端 audit_log 的 before_json / after_json；密码、令牌和联系方式密文不会写入审计。</p>
+          </div>
+        </td>
+      </tr>`;
+  }
+
+  function renderAuditManageSection() {
+    const loading = state.auditLoading;
+    const totalPages = Math.max(1, Math.ceil(state.auditTotal / state.auditPageSize));
+    const moduleOptions = `<option value="all">全部模块</option>${Object.entries(AUDIT_MODULE_LABELS).map(([code, label]) => `<option value="${code}"${state.auditModule === code ? " selected" : ""}>${escapeHtml(label)}</option>`).join("")}`;
+    let tableBody;
+    if (loading && state.auditLogs.length === 0) {
+      tableBody = '<div class="manage-loading">正在读取后端操作记录…</div>';
+    } else if (state.auditError) {
+      tableBody = `<div class="manage-error"><strong>操作记录读取失败</strong><span>${escapeHtml(state.auditError)}</span></div>`;
+    } else if (state.auditLogs.length === 0) {
+      tableBody = '<div class="manage-empty">当前筛选条件下没有操作记录。</div>';
+    } else {
+      tableBody = `
+        <div class="manage-table-wrap audit-table-wrap">
+          <table class="manage-table audit-table">
+            <thead><tr><th>时间</th><th>操作人</th><th>模块</th><th>动作</th><th>对象</th><th>结果</th><th>详情</th></tr></thead>
             <tbody>
-              ${MOCK_AUDIT.map((row) => `<tr><td>${escapeHtml(row.time)}</td><td>${escapeHtml(row.username)} <span style="color:#9aa4b1;">#${row.userId}</span></td><td>${escapeHtml(row.module)}</td><td class="mono">${escapeHtml(row.action)}</td><td class="mono">${escapeHtml(row.object)}</td><td>${escapeHtml(row.result)}</td></tr>`).join("")}
+              ${state.auditLogs.map((record) => {
+                const expanded = String(state.auditExpandedId) === String(record.id);
+                return `<tr class="audit-row ${expanded ? "is-expanded" : ""}">
+                  <td class="manage-time">${escapeHtml(formatApiTime(record.createdAt))}</td>
+                  <td><strong>${escapeHtml(record.username || "—")}</strong><small>#${escapeHtml(record.userId ?? "—")}</small></td>
+                  <td><span class="audit-module">${escapeHtml(AUDIT_MODULE_LABELS[record.module] || record.module || "—")}</span><small>${escapeHtml(record.module || "")}</small></td>
+                  <td><span class="audit-action">${escapeHtml(AUDIT_ACTION_LABELS[record.action] || record.action || "—")}</span><small>${escapeHtml(record.action || "")}</small></td>
+                  <td><span class="audit-object">${escapeHtml(record.objectId || "—")}</span><small>${escapeHtml(record.objectType || "")}</small></td>
+                  <td><span class="audit-result" data-tone="${record.result === "SUCCESS" ? "ok" : "fail"}">${record.result === "SUCCESS" ? "成功" : record.result === "FAIL" ? "失败" : escapeHtml(record.result || "—")}</span></td>
+                  <td><button class="audit-expand-button" type="button" data-audit-toggle="${escapeHtml(record.id)}" aria-expanded="${expanded}">${expanded ? "收起详情" : "展开详情"}<i>${expanded ? "▴" : "▾"}</i></button></td>
+                </tr>${expanded ? auditDetailHtml(record) : ""}`;
+              }).join("")}
             </tbody>
           </table>
-        </section>
-      `);
+        </div>`;
     }
     return `
-      <div class="page-heading"><div><h1>${escapeHtml(manageLabel())}</h1><p>当前身份可用的管理功能。</p></div></div>
-      <div class="manage-layout">${blocks.join("")}</div>
-    `;
+      <section class="manage-panel" data-manage-panel="audit">
+        <div class="manage-panel-head">
+          <div><h2>审计日志</h2><p>操作记录来自后端 audit_log，覆盖任务创建与修改、添加/删除文件、AI 重推理、审核流转、密接随访、样本检测、协作记录、用户创建与授权、登录等操作。</p></div>
+          <div class="manage-panel-actions">
+            <button class="btn btn-small" type="button" data-refresh-audit ${loading ? "disabled" : ""}>刷新日志</button>
+            <button class="btn btn-small" type="button" data-export-audit="csv" ${loading ? "disabled" : ""}>导出 CSV</button>
+            <button class="btn btn-small" type="button" data-export-audit="json" ${loading ? "disabled" : ""}>导出 JSON</button>
+          </div>
+        </div>
+        <div class="audit-scope-note"><span class="audit-scope-dot"></span>当前身份可查看全部操作记录；导出范围与当前筛选条件一致，不限于当前页。</div>
+        <form class="filter-bar audit-filter" data-form="audit-filter">
+          <label class="field"><span>用户 ID</span><input name="userId" type="number" min="1" value="${escapeHtml(state.auditUserId)}" placeholder="全部"></label>
+          <label class="field"><span>模块</span><select name="module">${moduleOptions}</select></label>
+          <label class="field"><span>开始日期</span><input name="dateFrom" type="date" value="${escapeHtml(state.auditDateFrom)}"></label>
+          <label class="field"><span>结束日期</span><input name="dateTo" type="date" value="${escapeHtml(state.auditDateTo)}"></label>
+          <button class="btn btn-primary" type="submit">查询</button>
+          <button class="btn" type="button" data-reset-audit-filter>重置</button>
+        </form>
+        <div class="audit-summary">
+          <span>共 <b>${state.auditTotal}</b> 条记录</span>
+          <span>第 <b>${state.auditPage}</b> / ${totalPages} 页</span>
+          <span>每页 ${state.auditPageSize} 条</span>
+          ${loading ? '<span class="audit-loading-text">正在加载…</span>' : ""}
+        </div>
+        ${tableBody}
+        <div class="audit-pagination">
+          <button class="btn btn-small" type="button" data-audit-page="${state.auditPage - 1}" ${state.auditPage <= 1 || loading ? "disabled" : ""}>上一页</button>
+          <span>第 ${state.auditPage} / ${totalPages} 页</span>
+          <button class="btn btn-small" type="button" data-audit-page="${state.auditPage + 1}" ${state.auditPage >= totalPages || loading ? "disabled" : ""}>下一页</button>
+        </div>
+      </section>`;
+  }
+
+  function renderManagePage() {
+    if (!canManage()) return '<div class="empty-line">没有可用的管理入口。</div>';
+    const sections = manageSections();
+    if (!sections.some((section) => section.id === state.manageSection)) {
+      state.manageSection = sections[0]?.id || null;
+    }
+    const current = sections.find((section) => section.id === state.manageSection);
+    if (!current) return '<div class="empty-line">没有可用的管理入口。</div>';
+    const renderers = {
+      users: renderUsersManageSection,
+      permissions: renderPermissionsManageSection,
+      audit: renderAuditManageSection,
+      data: renderDataImportSection,
+    };
+    return `
+      <div class="page-heading">
+        <div>
+          <h1>${escapeHtml(manageLabel())}</h1>
+          <p>左侧为管理导航；当前角色可访问 ${sections.length} 个管理分区，页面数据从后端实时读取。</p>
+        </div>
+        <span class="manage-role-badge">${escapeHtml(currentRole().name)} · ${escapeHtml(state.accountUsername || currentRole().username)}</span>
+      </div>
+      <div class="manage-shell">
+        <aside class="manage-sidebar" aria-label="管理分区导航">
+          <div class="manage-sidebar-head"><span>管理导航</span><small>MANAGEMENT</small></div>
+          <nav class="manage-sidebar-nav">
+            ${sections.map((section) => `
+              <button class="manage-nav-button ${state.manageSection === section.id ? "active" : ""}" type="button" data-manage-section="${section.id}" aria-current="${state.manageSection === section.id ? "page" : "false"}">
+                <span class="manage-nav-icon">${manageSectionIcon(section.id)}</span>
+                <span class="manage-nav-copy"><b>${escapeHtml(section.label)}</b><small>${escapeHtml(section.hint)}</small></span>
+              </button>`).join("")}
+          </nav>
+          <div class="manage-sidebar-foot">
+            <span>当前账号</span>
+            <strong>${escapeHtml(state.accountUsername || currentRole().username)}</strong>
+            <small>${hasPerm("audit:read") ? "审计日志只追加、不修改、不删除" : "按当前角色显示管理入口"}</small>
+          </div>
+        </aside>
+        <div class="manage-content">
+          ${state.manageFeedback ? `<div class="manage-feedback" data-tone="${escapeHtml(state.manageFeedback.tone || "ok")}">${escapeHtml(state.manageFeedback.message)}</div>` : ""}
+          ${(renderers[state.manageSection] || renderDataImportSection)()}
+        </div>
+      </div>`;
   }
 
   function renderPage() {
@@ -3321,6 +4378,7 @@ li { margin-bottom: 8px; }
     if (!visibleIds.includes(state.page)) state.page = "home";
     renderTopNav();
     renderHeaderUser();
+    ensureManagementData();
     renderPage();
     const unread = (NOTIFICATIONS_BY_ROLE[state.role] || []).filter((item) => !item.read).length;
     const badge = $("#notificationBadge");
@@ -4019,19 +5077,42 @@ li { margin-bottom: 8px; }
           progressToken += 1;
           $("#workspaceDialog").close();
         }
+        if (nav.dataset.manageTarget) state.manageSection = nav.dataset.manageTarget;
         navigate(nav.dataset.nav);
         return;
       }
       const open = target.closest("[data-open-task]");
       if (open) {
         event.preventDefault();
-        openTask(open.dataset.openTask);
+        openTask(open.dataset.openTask, open.dataset.openTab ? { tab: open.dataset.openTab } : {});
+        if (open.dataset.openTab === "disposition") scrollToTaskChain();
         return;
       }
       const wsView = target.closest("[data-ws-view]");
       if (wsView) {
         state.wsView = wsView.dataset.wsView;
         withViewTransition(renderWorkspaceDialog);
+        return;
+      }
+      const jumpChain = target.closest("[data-jump-chain]");
+      if (jumpChain) {
+        state.wsView = "disposition";
+        state.chainExpandedStage = buildTaskChain(currentTask()).currentStageId || state.chainExpandedStage;
+        withViewTransition(renderWorkspaceDialog);
+        scrollToTaskChain();
+        return;
+      }
+      const chainStageButton = target.closest("[data-chain-stage]");
+      if (chainStageButton) {
+        const stageId = chainStageButton.dataset.chainStage;
+        state.chainExpandedStage = state.chainExpandedStage === stageId ? null : stageId;
+        withViewTransition(renderWorkspaceDialog);
+        return;
+      }
+      const dashboardRefresh = target.closest("[data-dashboard-refresh]");
+      if (dashboardRefresh) {
+        state.dashboardPulse = (Number(state.dashboardPulse) || 0) + 1;
+        renderWorkspaceDialog();
         return;
       }
       const mapDayButton = target.closest("[data-map-day]");
@@ -4089,6 +5170,68 @@ li { margin-bottom: 8px; }
         state.taskDateFrom = "";
         state.taskDateTo = "";
         withViewTransition(render);
+        return;
+      }
+      const manageSectionButton = target.closest("[data-manage-section]");
+      if (manageSectionButton) {
+        state.manageSection = manageSectionButton.dataset.manageSection;
+        state.manageFeedback = null;
+        withViewTransition(render);
+        return;
+      }
+      const refreshUsersButton = target.closest("[data-refresh-users]");
+      if (refreshUsersButton) {
+        setManageFeedback("ok", "正在从后端刷新全部人员与权限信息…");
+        render();
+        void loadUsersFromBackend(true);
+        return;
+      }
+      const toggleUserFormButton = target.closest("[data-toggle-user-form]");
+      if (toggleUserFormButton) {
+        state.showUserForm = !state.showUserForm;
+        render();
+        return;
+      }
+      const resetUserFilterButton = target.closest("[data-reset-user-filter]");
+      if (resetUserFilterButton) {
+        state.userQuery = "";
+        render();
+        return;
+      }
+      const refreshAuditButton = target.closest("[data-refresh-audit]");
+      if (refreshAuditButton) {
+        reloadAuditNow();
+        return;
+      }
+      const auditToggleButton = target.closest("[data-audit-toggle]");
+      if (auditToggleButton) {
+        const auditId = auditToggleButton.dataset.auditToggle;
+        state.auditExpandedId = String(state.auditExpandedId) === String(auditId) ? null : auditId;
+        render();
+        return;
+      }
+      const auditPageButton = target.closest("[data-audit-page]");
+      if (auditPageButton && !auditPageButton.disabled) {
+        const page = Number(auditPageButton.dataset.auditPage);
+        if (Number.isFinite(page) && page > 0) {
+          state.auditPage = page;
+          reloadAuditNow();
+        }
+        return;
+      }
+      const resetAuditFilterButton = target.closest("[data-reset-audit-filter]");
+      if (resetAuditFilterButton) {
+        state.auditModule = "all";
+        state.auditUserId = "";
+        state.auditDateFrom = "";
+        state.auditDateTo = "";
+        state.auditPage = 1;
+        reloadAuditNow();
+        return;
+      }
+      const exportAuditButton = target.closest("[data-export-audit]");
+      if (exportAuditButton) {
+        void exportAuditLogs(exportAuditButton.dataset.exportAudit === "json" ? "json" : "csv");
         return;
       }
       const graphScopeButton = target.closest("[data-graph-scope]");
@@ -4272,6 +5415,34 @@ li { margin-bottom: 8px; }
         render();
         return;
       }
+      if (type === "user-filter") {
+        state.userQuery = String(data.get("query") || "");
+        render();
+        return;
+      }
+      if (type === "user-create") {
+        void handleCreateUser(form);
+        return;
+      }
+      if (type === "role-assign") {
+        void handleAssignRole(form);
+        return;
+      }
+      if (type === "audit-filter") {
+        const dateFrom = String(data.get("dateFrom") || "");
+        const dateTo = String(data.get("dateTo") || "");
+        if (dateFrom && dateTo && dateFrom > dateTo) {
+          toast("开始日期不能晚于结束日期");
+          return;
+        }
+        state.auditUserId = String(data.get("userId") || "");
+        state.auditModule = String(data.get("module") || "all");
+        state.auditDateFrom = dateFrom;
+        state.auditDateTo = dateTo;
+        state.auditPage = 1;
+        reloadAuditNow();
+        return;
+      }
       if (type === "map-time-filter") {
         const from = String(data.get("timeFrom") || "");
         const to = String(data.get("timeTo") || "");
@@ -4293,6 +5464,33 @@ li { margin-bottom: 8px; }
         return;
       }
       toast("样例：表单未连接后端，请求未发送。");
+    });
+
+    document.addEventListener("change", (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      const userSelect = target.closest('form[data-form="role-assign"] select[name="userId"]');
+      if (!userSelect) return;
+      const form = userSelect.closest("form");
+      const submit = form?.querySelector('button[type="submit"]');
+      const user = state.users.find((item) => String(item.id) === String(userSelect.value));
+      if (!form || !user) {
+        if (submit) submit.disabled = true;
+        return;
+      }
+      const roleSelect = form.querySelector('select[name="roleCode"]');
+      const currentRole = Array.isArray(user.roleCodes) ? user.roleCodes[0] : "";
+      if (roleSelect && currentRole && [...roleSelect.options].some((option) => option.value === currentRole)) {
+        roleSelect.value = currentRole;
+      }
+      const scopeInput = form.querySelector('input[name="dataScope"]');
+      if (scopeInput) {
+        scopeInput.value = (Array.isArray(user.dataScopes) && user.dataScopes[0]) || user.regionCode || user.orgCode || "全部";
+      }
+      if (submit) {
+        submit.disabled = false;
+        submit.textContent = "更新角色与权限";
+      }
     });
 
     $("#filePicker").addEventListener("change", (event) => {
@@ -4341,8 +5539,9 @@ li { margin-bottom: 8px; }
       if (current.toastText) toast(current.toastText);
     });
 
-    $("#workspaceExit").addEventListener("click", closeWorkspace);
+  $("#workspaceExit").addEventListener("click", closeWorkspace);
   $("#workspaceDialog").addEventListener("close", () => {
+    clearDashboardMotion();
     if (state.taskId) {
       progressToken += 1;
       routeMapGeneration += 1;
@@ -4372,6 +5571,8 @@ li { margin-bottom: 8px; }
       state.loggedIn = true;
     } else if (saved) {
       state.role = saved.role;
+      state.accountUsername = saved.accountUsername || "";
+      state.userId = saved.userId ?? null;
       state.token = saved.token || null;
       state.loggedIn = true;
     } else {

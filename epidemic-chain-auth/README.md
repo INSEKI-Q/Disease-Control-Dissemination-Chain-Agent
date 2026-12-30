@@ -333,12 +333,14 @@ Authorization: Bearer <登录返回的 token>
 | roleCode | permission_code |
 |---|---|
 | 系统管理员 | user:manage、permission:manage、audit:read、query:read |
-| 数据管理员 | data:import、query:read |
+| 数据管理员 | data:import、query:read、audit:read |
 | 研判复核人员 | link:initial_review、query:read |
 | 专家/科室负责人 | link:final_approve、query:read |
 | 审计人员 | audit:read、query:read |
 
-`query:read` 是模块16引入的只读权限码；已有种子账号的该权限行由 `data.sql` 补齐，`create_user`/`assign_role` 也会按角色写入。
+`query:read` 是模块16引入的只读权限码；`audit:read` 让数据管理员可以查看任务操作留痕。已有种子账号的权限行由 `data.sql` 补齐，`create_user`/`assign_role` 也会按角色写入。
+
+`GET /api/admin/users/overview`，需要 `user:manage` 或 `permission:manage`：返回 `users[]{id,username,realName,orgCode,regionCode,status,lastLoginAt,createdAt,roleCodes,permissions,dataScopes}` 与 `roles[]{roleCode,permissions,userCount}`，不返回密码哈希、手机号密文或 token。供管理系统左侧导航中的“用户管理/权限管理”展示全部人员及实际授权。
 
 ### 7.6 上传并解析 upload_import_file
 
@@ -568,6 +570,8 @@ Authorization: Bearer <登录返回的 token>
 
 `POST /api/audit/logs`：追加当前登录用户的审计（`operatorId` 必须等于当前用户 id）；字段 `eventId(可空)/eventType/module/action/objectType/objectId/beforeJson/afterJson/operatorId/result`；返回 `{auditId}`。`eventId` 非空按 `audit_event.event_id` 幂等，重复提交返回已有 auditId。字段不完整/非法 `AUDIT-4002`，写入失败 `AUDIT-5002`；查询参数错误 `AUDIT-4001`，查询失败 `AUDIT-5001`；无权限 `AUTH-4031`。
 
+前端任务工作区的 `POST /api/workbench/tasks` 会在同一事务内比较修改前/后任务 JSON，写入 `module=TASK` 审计（`TASK_CREATE`、`TASK_PUSH_FINAL_REVIEW`、`TASK_FINAL_APPROVED`、`TASK_RERUN_AI_INFERENCE`、`TASK_UPDATE_CONTACT_FOLLOW_UP` 等），并在 afterJson 中保留 changedFields、来源/请求、版本号和被修改字段的前后值（大对象会截断）；任务文件上传/删除分别写 `TASK_ADD_FILE` / `TASK_DELETE_FILE`。
+
 ## 8. 认证与权限处理
 
 1. `login` 先在 `AuthService` 校验密码格式，再交给 `AuthenticationManager`。
@@ -656,7 +660,7 @@ mvn test
 21. `export_report` 支持 CASE/BATCH/CHAIN/OVERVIEW 四类；`report_record.approved_by` 留 null（没有文档定义的正式报告审批接口）；文件写入和 DB 记录失败时删除半成品并抛 REPORT-5001。生成中锁是单实例内存锁（课程单机范围），不是分布式锁。
 22. 模块14的通知落库表 `task_notification` 是实现补表，文档对应表只列了 suspicion_item、verification_task；超时提醒由 `list_notifications` 查询前惰性刷新（无独立调度器），read 初始 false 且本轮没有自增标记已读接口。
 23. 模块15新增 `audit_event` 幂等索引表（event_id/event_type/audit_id），未改已有 audit_log 字段；`append_audit_log` 只允许为当前登录用户追加（operatorId 必须等于 token 用户），按 eventId 幂等。
-24. 模块13—15的后端权限沿用现有权限码：图谱/报告 `query:read`，派发任务 `link:initial_review` 或 `link:final_approve`，审计查询 `audit:read`；通知仅要求登录且只查当前用户。未新增角色默认权限，避免破坏既有角色权限映射。
+24. 模块13—15的后端权限沿用现有权限码：图谱/报告 `query:read`，派发任务 `link:initial_review` 或 `link:final_approve`，审计查询 `audit:read`；通知仅要求登录且只查当前用户。v17 为满足数据管理员查看任务操作记录，给数据管理员角色补充 `audit:read`，其余角色映射不变。
 25. 本轮没有改模块16的接口和实现；新增的 `CaseAccessService` 抽取/复用了模块16的数据范围规则供图谱、报告、任务共享，全量回归覆盖模块16的4个既有测试。
 
 ## 12. 验证样式

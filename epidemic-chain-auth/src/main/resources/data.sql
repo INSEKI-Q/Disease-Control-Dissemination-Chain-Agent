@@ -24,6 +24,7 @@ VALUES
     (1, '系统管理员', 'query:read', '全部', 1, NOW(), 'ACTIVE'),
     (2, '数据管理员', 'data:import', 'CDC3301', 1, NOW(), 'ACTIVE'),
     (2, '数据管理员', 'query:read', 'CDC3301', 1, NOW(), 'ACTIVE'),
+    (2, '数据管理员', 'audit:read', 'CDC3301', 1, NOW(), 'ACTIVE'),
     (3, '研判复核人员', 'link:initial_review', '330100', 1, NOW(), 'ACTIVE'),
     (3, '研判复核人员', 'query:read', '330100', 1, NOW(), 'ACTIVE'),
     (4, '专家/科室负责人', 'link:final_approve', '330100', 1, NOW(), 'ACTIVE'),

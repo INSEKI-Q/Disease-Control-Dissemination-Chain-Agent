@@ -10,11 +10,13 @@ import com.zhanghanwen.epidemicchain.auth.security.SecurityUtils;
 import com.zhanghanwen.epidemicchain.auth.service.AuditService;
 import com.zhanghanwen.epidemicchain.auth.service.PermissionChecker;
 import com.zhanghanwen.epidemicchain.common.PasswordPolicy;
+import com.zhanghanwen.epidemicchain.common.exception.AuthException;
 import com.zhanghanwen.epidemicchain.common.exception.UserMgmtException;
 import com.zhanghanwen.epidemicchain.usermgmt.dto.AssignRoleRequest;
 import com.zhanghanwen.epidemicchain.usermgmt.dto.AssignRoleResponse;
 import com.zhanghanwen.epidemicchain.usermgmt.dto.CreateUserRequest;
 import com.zhanghanwen.epidemicchain.usermgmt.dto.CreateUserResponse;
+import com.zhanghanwen.epidemicchain.usermgmt.dto.UserOverviewResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -22,7 +24,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -38,6 +43,74 @@ public class UserManagementService {
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
     private final PermissionChecker permissionChecker;
+
+    /**
+     * 用户管理 / 权限管理页总览：全部账号、角色及权限。不返回任何密码或联系方式密文。
+     */
+    public UserOverviewResponse getUserOverview() {
+        if (!permissionChecker.hasPermission("user:manage")
+                && !permissionChecker.hasPermission("permission:manage")) {
+            throw new AuthException(AuthException.FORBIDDEN, "无权限");
+        }
+        List<SysUser> users = sysUserMapper.selectList(
+                Wrappers.<SysUser>lambdaQuery().orderByAsc(SysUser::getId)
+        );
+        List<UserPermission> rows = userPermissionMapper.selectList(
+                Wrappers.<UserPermission>lambdaQuery()
+                        .eq(UserPermission::getStatus, "ACTIVE")
+                        .orderByAsc(UserPermission::getId)
+        );
+        Map<Long, List<UserPermission>> rowsByUser = new HashMap<>();
+        for (UserPermission permission : rows) {
+            rowsByUser.computeIfAbsent(permission.getUserId(), ignored -> new ArrayList<>()).add(permission);
+        }
+
+        List<UserOverviewResponse.UserItem> items = new ArrayList<>();
+        Map<String, Long> roleUserCounts = new HashMap<>();
+        for (SysUser user : users) {
+            List<UserPermission> userRows = rowsByUser.getOrDefault(user.getId(), List.of());
+            LinkedHashSet<String> roleCodes = new LinkedHashSet<>();
+            LinkedHashSet<String> permissions = new LinkedHashSet<>();
+            LinkedHashSet<String> dataScopes = new LinkedHashSet<>();
+            for (UserPermission row : userRows) {
+                if (row.getRoleCode() != null && !row.getRoleCode().isBlank()) {
+                    roleCodes.add(row.getRoleCode());
+                }
+                if (row.getPermissionCode() != null && !row.getPermissionCode().isBlank()) {
+                    permissions.add(row.getPermissionCode());
+                }
+                if (row.getDataScope() != null && !row.getDataScope().isBlank()) {
+                    dataScopes.add(row.getDataScope());
+                }
+            }
+            for (String roleCode : roleCodes) {
+                roleUserCounts.merge(roleCode, 1L, Long::sum);
+            }
+            items.add(new UserOverviewResponse.UserItem(
+                    user.getId(),
+                    user.getUsername(),
+                    user.getRealName(),
+                    user.getOrgCode(),
+                    user.getRegionCode(),
+                    user.getStatus(),
+                    user.getLastLoginAt(),
+                    user.getCreatedAt(),
+                    new ArrayList<>(roleCodes),
+                    new ArrayList<>(permissions),
+                    new ArrayList<>(dataScopes)
+            ));
+        }
+
+        List<UserOverviewResponse.RoleItem> roleItems = new ArrayList<>();
+        for (RoleDefinition role : RoleDefinition.values()) {
+            roleItems.add(new UserOverviewResponse.RoleItem(
+                    role.roleCode(),
+                    role.permissions(),
+                    roleUserCounts.getOrDefault(role.roleCode(), 0L)
+            ));
+        }
+        return new UserOverviewResponse(items, roleItems);
+    }
 
     /**
      * create_user：创建 sys_user、按角色写入 user_permission、写审计日志，事务内完成。
