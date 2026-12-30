@@ -1,0 +1,2997 @@
+{
+  "schema_version": "agent-input-v0.2",
+  "task_no": "T20261230-FLU-001",
+  "batch_id": "IB-20261230-FLU-001",
+  "disease_code": "INFLUENZA",
+  "analysis_window": {
+    "start_at": "2026-12-01T00:00:00+08:00",
+    "end_at": "2026-12-31T23:59:59+08:00"
+  },
+  "persons": [
+    {
+      "person_code": "P20260401",
+      "sex": "M",
+      "age": 9,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260402",
+      "sex": "F",
+      "age": 10,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260403",
+      "sex": "M",
+      "age": 9,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260404",
+      "sex": "F",
+      "age": 11,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260405",
+      "sex": "M",
+      "age": 10,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260406",
+      "sex": "F",
+      "age": 10,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260407",
+      "sex": "F",
+      "age": 38,
+      "occupation": "公司职员",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260408",
+      "sex": "M",
+      "age": 6,
+      "occupation": "幼托儿童",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260409",
+      "sex": "M",
+      "age": 41,
+      "occupation": "公司职员",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260410",
+      "sex": "F",
+      "age": 12,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260411",
+      "sex": "F",
+      "age": 40,
+      "occupation": "公司职员",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260412",
+      "sex": "M",
+      "age": 68,
+      "occupation": "退休人员",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260413",
+      "sex": "F",
+      "age": 65,
+      "occupation": "退休人员",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260414",
+      "sex": "M",
+      "age": 13,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260415",
+      "sex": "F",
+      "age": 10,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260416",
+      "sex": "F",
+      "age": 34,
+      "occupation": "教师",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260417",
+      "sex": "M",
+      "age": 10,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260418",
+      "sex": "F",
+      "age": 10,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260419",
+      "sex": "M",
+      "age": 11,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260420",
+      "sex": "F",
+      "age": 9,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260421",
+      "sex": "M",
+      "age": 12,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260422",
+      "sex": "F",
+      "age": 9,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260423",
+      "sex": "M",
+      "age": 10,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260424",
+      "sex": "F",
+      "age": 10,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260425",
+      "sex": "F",
+      "age": 58,
+      "occupation": "退休人员",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260426",
+      "sex": "M",
+      "age": 62,
+      "occupation": "退休人员",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260427",
+      "sex": "F",
+      "age": 55,
+      "occupation": "退休人员",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260428",
+      "sex": "M",
+      "age": 66,
+      "occupation": "退休人员",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260429",
+      "sex": "F",
+      "age": 60,
+      "occupation": "家务",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260430",
+      "sex": "F",
+      "age": 57,
+      "occupation": "退休人员",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260431",
+      "sex": "M",
+      "age": 12,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260432",
+      "sex": "F",
+      "age": 13,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260433",
+      "sex": "M",
+      "age": 11,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260434",
+      "sex": "F",
+      "age": 14,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260435",
+      "sex": "M",
+      "age": 12,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260436",
+      "sex": "F",
+      "age": 13,
+      "occupation": "学生",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260437",
+      "sex": "M",
+      "age": 40,
+      "occupation": "公司职员",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260438",
+      "sex": "F",
+      "age": 38,
+      "occupation": "公司职员",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260439",
+      "sex": "M",
+      "age": 62,
+      "occupation": "退休人员",
+      "region_code": "330102"
+    },
+    {
+      "person_code": "P20260440",
+      "sex": "F",
+      "age": 60,
+      "occupation": "退休人员",
+      "region_code": "330102"
+    }
+  ],
+  "cases": [
+    {
+      "case_no": "C20260401",
+      "case_type": "CONFIRMED",
+      "clinical_severity": "MODERATE",
+      "onset_at": "2026-12-10T08:00:00+08:00",
+      "diagnosis_at": "2026-12-11T09:00:00+08:00",
+      "isolation_start_at": "2026-12-11T10:00:00+08:00",
+      "current_status": "ISOLATED"
+    },
+    {
+      "case_no": "C20260402",
+      "case_type": "CONFIRMED",
+      "clinical_severity": "MILD",
+      "onset_at": "2026-12-12T08:00:00+08:00",
+      "diagnosis_at": "2026-12-12T14:00:00+08:00",
+      "isolation_start_at": "2026-12-12T15:00:00+08:00",
+      "current_status": "ISOLATED"
+    },
+    {
+      "case_no": "C20260403",
+      "case_type": "CONFIRMED",
+      "clinical_severity": "MILD",
+      "onset_at": "2026-12-12T14:00:00+08:00",
+      "diagnosis_at": "2026-12-13T09:00:00+08:00",
+      "isolation_start_at": "2026-12-13T10:00:00+08:00",
+      "current_status": "ISOLATED"
+    },
+    {
+      "case_no": "C20260404",
+      "case_type": "CONFIRMED",
+      "clinical_severity": "MILD",
+      "onset_at": "2026-12-13T09:00:00+08:00",
+      "diagnosis_at": "2026-12-13T15:00:00+08:00",
+      "isolation_start_at": "2026-12-13T16:00:00+08:00",
+      "current_status": "ISOLATED"
+    },
+    {
+      "case_no": "C20260405",
+      "case_type": "CONFIRMED",
+      "clinical_severity": "MILD",
+      "onset_at": "2026-12-13T16:00:00+08:00",
+      "diagnosis_at": "2026-12-14T09:00:00+08:00",
+      "isolation_start_at": "2026-12-14T10:00:00+08:00",
+      "current_status": "ISOLATED"
+    },
+    {
+      "case_no": "C20260406",
+      "case_type": "CONFIRMED",
+      "clinical_severity": "MILD",
+      "onset_at": "2026-12-13T18:00:00+08:00",
+      "diagnosis_at": "2026-12-14T10:00:00+08:00",
+      "isolation_start_at": "2026-12-14T11:00:00+08:00",
+      "current_status": "ISOLATED"
+    },
+    {
+      "case_no": "C20260407",
+      "case_type": "CONFIRMED",
+      "clinical_severity": "MILD",
+      "onset_at": "2026-12-14T10:00:00+08:00",
+      "diagnosis_at": "2026-12-14T16:00:00+08:00",
+      "isolation_start_at": "2026-12-14T17:00:00+08:00",
+      "current_status": "ISOLATED"
+    },
+    {
+      "case_no": "C20260408",
+      "case_type": "CONFIRMED",
+      "clinical_severity": "MILD",
+      "onset_at": "2026-12-15T08:00:00+08:00",
+      "diagnosis_at": "2026-12-15T14:00:00+08:00",
+      "isolation_start_at": "2026-12-15T15:00:00+08:00",
+      "current_status": "ISOLATED"
+    },
+    {
+      "case_no": "C20260409",
+      "case_type": "CONFIRMED",
+      "clinical_severity": "MODERATE",
+      "onset_at": "2026-12-15T18:00:00+08:00",
+      "diagnosis_at": "2026-12-16T09:00:00+08:00",
+      "isolation_start_at": "2026-12-16T10:00:00+08:00",
+      "current_status": "ISOLATED"
+    },
+    {
+      "case_no": "C20260410",
+      "case_type": "CONFIRMED",
+      "clinical_severity": "MILD",
+      "onset_at": "2026-12-15T09:00:00+08:00",
+      "diagnosis_at": "2026-12-15T15:00:00+08:00",
+      "isolation_start_at": "2026-12-15T16:00:00+08:00",
+      "current_status": "ISOLATED"
+    },
+    {
+      "case_no": "C20260411",
+      "case_type": "CONFIRMED",
+      "clinical_severity": "MILD",
+      "onset_at": "2026-12-17T10:00:00+08:00",
+      "diagnosis_at": "2026-12-17T16:00:00+08:00",
+      "isolation_start_at": "2026-12-17T17:00:00+08:00",
+      "current_status": "ISOLATED"
+    },
+    {
+      "case_no": "C20260412",
+      "case_type": "CONFIRMED",
+      "clinical_severity": "MODERATE",
+      "onset_at": "2026-12-12T18:00:00+08:00",
+      "diagnosis_at": "2026-12-13T10:00:00+08:00",
+      "isolation_start_at": "2026-12-13T11:00:00+08:00",
+      "current_status": "ISOLATED"
+    },
+    {
+      "case_no": "C20260413",
+      "case_type": "CONFIRMED",
+      "clinical_severity": "MILD",
+      "onset_at": "2026-12-14T09:00:00+08:00",
+      "diagnosis_at": "2026-12-14T16:00:00+08:00",
+      "isolation_start_at": "2026-12-14T17:00:00+08:00",
+      "current_status": "ISOLATED"
+    },
+    {
+      "case_no": "C20260414",
+      "case_type": "CONFIRMED",
+      "clinical_severity": "MILD",
+      "onset_at": "2026-12-17T15:00:00+08:00",
+      "diagnosis_at": "2026-12-18T09:00:00+08:00",
+      "isolation_start_at": "2026-12-18T10:00:00+08:00",
+      "current_status": "ISOLATED"
+    },
+    {
+      "case_no": "C20260415",
+      "case_type": "CONFIRMED",
+      "clinical_severity": "MILD",
+      "onset_at": "2026-12-09T08:00:00+08:00",
+      "diagnosis_at": "2026-12-09T15:00:00+08:00",
+      "isolation_start_at": "2026-12-09T16:00:00+08:00",
+      "current_status": "ISOLATED"
+    },
+    {
+      "case_no": "C20260416",
+      "case_type": "CONFIRMED",
+      "clinical_severity": "MILD",
+      "onset_at": "2026-12-12T12:00:00+08:00",
+      "diagnosis_at": "2026-12-13T08:00:00+08:00",
+      "isolation_start_at": "2026-12-13T09:00:00+08:00",
+      "current_status": "ISOLATED"
+    }
+  ],
+  "venues": [
+    {
+      "venue_code": "V001",
+      "venue_name": "家庭住所（指示病例家庭）",
+      "venue_type": "RESIDENCE",
+      "address": "杭州市上城区湖滨街道某小区3幢",
+      "indoor_outdoor": "INDOOR",
+      "area_sqm": 92.0,
+      "ventilation": "GOOD"
+    },
+    {
+      "venue_code": "V002",
+      "venue_name": "家庭住所（C002家庭）",
+      "venue_type": "RESIDENCE",
+      "address": "杭州市上城区小营街道某小区5幢",
+      "indoor_outdoor": "INDOOR",
+      "area_sqm": 88.0,
+      "ventilation": "GOOD"
+    },
+    {
+      "venue_code": "V003",
+      "venue_name": "清波街道社区活动中心",
+      "venue_type": "COMMUNITY",
+      "address": "杭州市上城区清波街道光复路24号",
+      "indoor_outdoor": "INDOOR",
+      "area_sqm": 220.0,
+      "ventilation": "POOR"
+    },
+    {
+      "venue_code": "V004",
+      "venue_name": "校外托管机构小教室",
+      "venue_type": "CLOSED_SPACE",
+      "address": "杭州市上城区解放路某托管点",
+      "indoor_outdoor": "INDOOR",
+      "area_sqm": 45.0,
+      "ventilation": "POOR"
+    },
+    {
+      "venue_code": "V005",
+      "venue_name": "学校合唱排练厅",
+      "venue_type": "SCHOOL",
+      "address": "杭州市上城区某小学综合楼3层",
+      "indoor_outdoor": "INDOOR",
+      "area_sqm": 180.0,
+      "ventilation": "MIXED"
+    },
+    {
+      "venue_code": "V006",
+      "venue_name": "家庭住所（C003家庭）",
+      "venue_type": "RESIDENCE",
+      "address": "杭州市上城区小营街道某小区8幢",
+      "indoor_outdoor": "INDOOR",
+      "area_sqm": 85.0,
+      "ventilation": "GOOD"
+    },
+    {
+      "venue_code": "V007",
+      "venue_name": "家庭住所（C004家庭）",
+      "venue_type": "RESIDENCE",
+      "address": "杭州市上城区望江街道某小区2幢",
+      "indoor_outdoor": "INDOOR",
+      "area_sqm": 90.0,
+      "ventilation": "GOOD"
+    },
+    {
+      "venue_code": "V008",
+      "venue_name": "家庭住所（C010家庭）",
+      "venue_type": "RESIDENCE",
+      "address": "杭州市上城区湖滨街道某小区6幢",
+      "indoor_outdoor": "INDOOR",
+      "area_sqm": 95.0,
+      "ventilation": "GOOD"
+    },
+    {
+      "venue_code": "V009",
+      "venue_name": "学校食堂",
+      "venue_type": "RESTAURANT",
+      "address": "杭州市上城区某小学食堂",
+      "indoor_outdoor": "INDOOR",
+      "area_sqm": 300.0,
+      "ventilation": "MIXED"
+    },
+    {
+      "venue_code": "V010",
+      "venue_name": "社区卫生服务中心采样点",
+      "venue_type": "HOSPITAL",
+      "address": "杭州市上城区湖滨街道社区卫生服务中心",
+      "indoor_outdoor": "INDOOR",
+      "area_sqm": 120.0,
+      "ventilation": "GOOD"
+    }
+  ],
+  "tracks": [
+    {
+      "track_no": "TRK-202612-001",
+      "person_code": "P20260401",
+      "person_role": "CASE",
+      "start_at": "2026-12-08T15:30:00+08:00",
+      "end_at": "2026-12-08T17:30:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V005",
+      "activity": "参加学校合唱排练",
+      "mask_status": "NO",
+      "companions": [
+        "P20260402",
+        "P20260403",
+        "P20260404",
+        "P20260405",
+        "P20260406",
+        "P20260416",
+        "P20260417",
+        "P20260418",
+        "P20260419",
+        "P20260420",
+        "P20260421",
+        "P20260422"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-002",
+      "person_code": "P20260401",
+      "person_role": "CASE",
+      "start_at": "2026-12-09T14:00:00+08:00",
+      "end_at": "2026-12-09T16:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V003",
+      "activity": "参加社区合唱交流",
+      "mask_status": "NO",
+      "companions": [
+        "P20260412",
+        "P20260425",
+        "P20260426",
+        "P20260427"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-003",
+      "person_code": "P20260401",
+      "person_role": "CASE",
+      "start_at": "2026-12-10T08:00:00+08:00",
+      "end_at": "2026-12-10T17:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V001",
+      "activity": "居家休息，18时出现发热",
+      "mask_status": "—",
+      "companions": [],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-004",
+      "person_code": "P20260401",
+      "person_role": "CASE",
+      "start_at": "2026-12-11T09:00:00+08:00",
+      "end_at": "2026-12-11T10:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V010",
+      "activity": "咽拭子采样",
+      "mask_status": "YES",
+      "companions": [],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-005",
+      "person_code": "P20260402",
+      "person_role": "CASE",
+      "start_at": "2026-12-08T15:45:00+08:00",
+      "end_at": "2026-12-08T17:30:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V005",
+      "activity": "参加学校合唱排练",
+      "mask_status": "NO",
+      "companions": [
+        "P20260401",
+        "P20260416"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-006",
+      "person_code": "P20260402",
+      "person_role": "CASE",
+      "start_at": "2026-12-12T08:00:00+08:00",
+      "end_at": "2026-12-12T14:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V002",
+      "activity": "居家休息，母亲P007照护",
+      "mask_status": "NO",
+      "companions": [
+        "P20260407"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-007",
+      "person_code": "P20260402",
+      "person_role": "CASE",
+      "start_at": "2026-12-12T14:30:00+08:00",
+      "end_at": "2026-12-12T15:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V010",
+      "activity": "咽拭子采样",
+      "mask_status": "YES",
+      "companions": [],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-008",
+      "person_code": "P20260403",
+      "person_role": "CASE",
+      "start_at": "2026-12-08T15:30:00+08:00",
+      "end_at": "2026-12-08T17:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V005",
+      "activity": "参加学校合唱排练",
+      "mask_status": "NO",
+      "companions": [
+        "P20260401",
+        "P20260416"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-009",
+      "person_code": "P20260403",
+      "person_role": "CASE",
+      "start_at": "2026-12-11T18:00:00+08:00",
+      "end_at": "2026-12-12T08:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V006",
+      "activity": "居家，与弟弟P008同住一室",
+      "mask_status": "NO",
+      "companions": [
+        "P20260408"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-010",
+      "person_code": "P20260403",
+      "person_role": "CASE",
+      "start_at": "2026-12-12T14:00:00+08:00",
+      "end_at": "2026-12-13T08:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V006",
+      "activity": "居家休息，与弟弟P008接触",
+      "mask_status": "NO",
+      "companions": [
+        "P20260408"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-011",
+      "person_code": "P20260403",
+      "person_role": "CASE",
+      "start_at": "2026-12-13T09:00:00+08:00",
+      "end_at": "2026-12-13T10:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V010",
+      "activity": "咽拭子采样",
+      "mask_status": "YES",
+      "companions": [],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-012",
+      "person_code": "P20260404",
+      "person_role": "CASE",
+      "start_at": "2026-12-08T16:00:00+08:00",
+      "end_at": "2026-12-08T17:30:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V005",
+      "activity": "参加学校合唱排练",
+      "mask_status": "NO",
+      "companions": [
+        "P20260401",
+        "P20260416"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-013",
+      "person_code": "P20260404",
+      "person_role": "CASE",
+      "start_at": "2026-12-11T18:30:00+08:00",
+      "end_at": "2026-12-11T20:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V004",
+      "activity": "校外托管小教室自习",
+      "mask_status": "NO",
+      "companions": [
+        "P20260410",
+        "P20260431",
+        "P20260432",
+        "P20260433"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-014",
+      "person_code": "P20260404",
+      "person_role": "CASE",
+      "start_at": "2026-12-12T18:00:00+08:00",
+      "end_at": "2026-12-13T08:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V007",
+      "activity": "居家，与父亲P009同住",
+      "mask_status": "NO",
+      "companions": [
+        "P20260409"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-015",
+      "person_code": "P20260404",
+      "person_role": "CASE",
+      "start_at": "2026-12-13T09:00:00+08:00",
+      "end_at": "2026-12-13T15:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V007",
+      "activity": "居家休息，与父亲P009接触",
+      "mask_status": "NO",
+      "companions": [
+        "P20260409"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-016",
+      "person_code": "P20260404",
+      "person_role": "CASE",
+      "start_at": "2026-12-13T15:30:00+08:00",
+      "end_at": "2026-12-13T16:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V010",
+      "activity": "咽拭子采样",
+      "mask_status": "YES",
+      "companions": [],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-017",
+      "person_code": "P20260405",
+      "person_role": "CASE",
+      "start_at": "2026-12-08T15:30:00+08:00",
+      "end_at": "2026-12-08T17:15:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V005",
+      "activity": "参加学校合唱排练",
+      "mask_status": "NO",
+      "companions": [
+        "P20260401",
+        "P20260416"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-018",
+      "person_code": "P20260405",
+      "person_role": "CASE",
+      "start_at": "2026-12-14T09:00:00+08:00",
+      "end_at": "2026-12-14T10:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V010",
+      "activity": "咽拭子采样",
+      "mask_status": "YES",
+      "companions": [],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-019",
+      "person_code": "P20260406",
+      "person_role": "CASE",
+      "start_at": "2026-12-08T15:45:00+08:00",
+      "end_at": "2026-12-08T17:30:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V005",
+      "activity": "参加学校合唱排练",
+      "mask_status": "NO",
+      "companions": [
+        "P20260401",
+        "P20260416"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-020",
+      "person_code": "P20260406",
+      "person_role": "CASE",
+      "start_at": "2026-12-14T10:00:00+08:00",
+      "end_at": "2026-12-14T11:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V010",
+      "activity": "咽拭子采样",
+      "mask_status": "YES",
+      "companions": [],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-021",
+      "person_code": "P20260407",
+      "person_role": "CASE",
+      "start_at": "2026-12-12T08:00:00+08:00",
+      "end_at": "2026-12-12T12:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V002",
+      "activity": "照顾女儿C002",
+      "mask_status": "NO",
+      "companions": [
+        "P20260402"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-022",
+      "person_code": "P20260407",
+      "person_role": "CASE",
+      "start_at": "2026-12-14T08:00:00+08:00",
+      "end_at": "2026-12-14T12:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V002",
+      "activity": "与P037同住居家",
+      "mask_status": "NO",
+      "companions": [
+        "P20260437"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-023",
+      "person_code": "P20260407",
+      "person_role": "CASE",
+      "start_at": "2026-12-14T16:00:00+08:00",
+      "end_at": "2026-12-14T17:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V010",
+      "activity": "咽拭子采样",
+      "mask_status": "YES",
+      "companions": [],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-024",
+      "person_code": "P20260408",
+      "person_role": "CASE",
+      "start_at": "2026-12-11T18:00:00+08:00",
+      "end_at": "2026-12-12T08:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V006",
+      "activity": "与姐姐C003同住一室",
+      "mask_status": "NO",
+      "companions": [
+        "P20260403"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-025",
+      "person_code": "P20260408",
+      "person_role": "CASE",
+      "start_at": "2026-12-15T14:00:00+08:00",
+      "end_at": "2026-12-15T15:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V010",
+      "activity": "咽拭子采样",
+      "mask_status": "YES",
+      "companions": [],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-026",
+      "person_code": "P20260409",
+      "person_role": "CASE",
+      "start_at": "2026-12-12T18:00:00+08:00",
+      "end_at": "2026-12-13T08:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V007",
+      "activity": "与女儿C004同住",
+      "mask_status": "NO",
+      "companions": [
+        "P20260404"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-027",
+      "person_code": "P20260409",
+      "person_role": "CASE",
+      "start_at": "2026-12-16T09:00:00+08:00",
+      "end_at": "2026-12-16T10:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V010",
+      "activity": "咽拭子采样",
+      "mask_status": "YES",
+      "companions": [],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-028",
+      "person_code": "P20260410",
+      "person_role": "CASE",
+      "start_at": "2026-12-11T18:30:00+08:00",
+      "end_at": "2026-12-11T20:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V004",
+      "activity": "校外托管小教室自习",
+      "mask_status": "NO",
+      "companions": [
+        "P20260404",
+        "P20260431",
+        "P20260432",
+        "P20260433"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-029",
+      "person_code": "P20260410",
+      "person_role": "CASE",
+      "start_at": "2026-12-14T18:30:00+08:00",
+      "end_at": "2026-12-14T20:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V004",
+      "activity": "校外托管小教室自习",
+      "mask_status": "NO",
+      "companions": [
+        "P20260414",
+        "P20260434",
+        "P20260435",
+        "P20260436"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-030",
+      "person_code": "P20260410",
+      "person_role": "CASE",
+      "start_at": "2026-12-15T10:00:00+08:00",
+      "end_at": "2026-12-16T10:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V008",
+      "activity": "居家，母亲P011照护",
+      "mask_status": "NO",
+      "companions": [
+        "P20260411"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-031",
+      "person_code": "P20260410",
+      "person_role": "CASE",
+      "start_at": "2026-12-15T15:30:00+08:00",
+      "end_at": "2026-12-15T16:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V010",
+      "activity": "咽拭子采样",
+      "mask_status": "YES",
+      "companions": [],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-032",
+      "person_code": "P20260411",
+      "person_role": "CASE",
+      "start_at": "2026-12-15T10:00:00+08:00",
+      "end_at": "2026-12-16T10:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V008",
+      "activity": "照顾女儿C010",
+      "mask_status": "NO",
+      "companions": [
+        "P20260410"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-033",
+      "person_code": "P20260411",
+      "person_role": "CASE",
+      "start_at": "2026-12-16T10:00:00+08:00",
+      "end_at": "2026-12-16T12:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V008",
+      "activity": "与P038同住接触",
+      "mask_status": "NO",
+      "companions": [
+        "P20260438"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-034",
+      "person_code": "P20260411",
+      "person_role": "CASE",
+      "start_at": "2026-12-17T16:00:00+08:00",
+      "end_at": "2026-12-17T17:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V010",
+      "activity": "咽拭子采样",
+      "mask_status": "YES",
+      "companions": [],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-035",
+      "person_code": "P20260412",
+      "person_role": "CASE",
+      "start_at": "2026-12-09T14:30:00+08:00",
+      "end_at": "2026-12-09T16:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V003",
+      "activity": "参加社区合唱交流",
+      "mask_status": "NO",
+      "companions": [
+        "P20260401",
+        "P20260425",
+        "P20260426",
+        "P20260427"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-036",
+      "person_code": "P20260412",
+      "person_role": "CASE",
+      "start_at": "2026-12-11T09:00:00+08:00",
+      "end_at": "2026-12-11T11:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V003",
+      "activity": "社区合唱练习",
+      "mask_status": "NO",
+      "companions": [
+        "P20260413",
+        "P20260428",
+        "P20260429",
+        "P20260430"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-037",
+      "person_code": "P20260412",
+      "person_role": "CASE",
+      "start_at": "2026-12-13T10:30:00+08:00",
+      "end_at": "2026-12-13T11:30:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V010",
+      "activity": "咽拭子采样",
+      "mask_status": "YES",
+      "companions": [],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-038",
+      "person_code": "P20260413",
+      "person_role": "CASE",
+      "start_at": "2026-12-11T09:00:00+08:00",
+      "end_at": "2026-12-11T11:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V003",
+      "activity": "社区合唱练习",
+      "mask_status": "NO",
+      "companions": [
+        "P20260412",
+        "P20260428",
+        "P20260429",
+        "P20260430"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-039",
+      "person_code": "P20260413",
+      "person_role": "CASE",
+      "start_at": "2026-12-13T09:00:00+08:00",
+      "end_at": "2026-12-13T11:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V003",
+      "activity": "与P039、P040同场活动",
+      "mask_status": "NO",
+      "companions": [
+        "P20260439",
+        "P20260440"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-040",
+      "person_code": "P20260413",
+      "person_role": "CASE",
+      "start_at": "2026-12-14T17:15:00+08:00",
+      "end_at": "2026-12-14T18:15:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V010",
+      "activity": "咽拭子采样",
+      "mask_status": "YES",
+      "companions": [],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-041",
+      "person_code": "P20260414",
+      "person_role": "CASE",
+      "start_at": "2026-12-14T18:30:00+08:00",
+      "end_at": "2026-12-14T20:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V004",
+      "activity": "校外托管小教室自习",
+      "mask_status": "NO",
+      "companions": [
+        "P20260410",
+        "P20260434",
+        "P20260435",
+        "P20260436"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-042",
+      "person_code": "P20260414",
+      "person_role": "CASE",
+      "start_at": "2026-12-18T09:00:00+08:00",
+      "end_at": "2026-12-18T10:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V010",
+      "activity": "咽拭子采样",
+      "mask_status": "YES",
+      "companions": [],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-043",
+      "person_code": "P20260415",
+      "person_role": "CASE",
+      "start_at": "2026-12-07T15:30:00+08:00",
+      "end_at": "2026-12-07T17:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V005",
+      "activity": "到合唱排练厅取物，未参加排练",
+      "mask_status": "NO",
+      "companions": [
+        "P20260423",
+        "P20260424"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-044",
+      "person_code": "P20260415",
+      "person_role": "CASE",
+      "start_at": "2026-12-09T08:00:00+08:00",
+      "end_at": "2026-12-09T15:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V005",
+      "activity": "在校但未参加排练（发热请假）",
+      "mask_status": "YES",
+      "companions": [],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-045",
+      "person_code": "P20260415",
+      "person_role": "CASE",
+      "start_at": "2026-12-09T15:30:00+08:00",
+      "end_at": "2026-12-09T16:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V010",
+      "activity": "咽拭子采样",
+      "mask_status": "YES",
+      "companions": [],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-046",
+      "person_code": "P20260416",
+      "person_role": "CASE",
+      "start_at": "2026-12-08T15:30:00+08:00",
+      "end_at": "2026-12-08T17:30:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V005",
+      "activity": "组织学校合唱排练",
+      "mask_status": "NO",
+      "companions": [
+        "P20260401",
+        "P20260417",
+        "P20260418",
+        "P20260419",
+        "P20260420",
+        "P20260421",
+        "P20260422"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-047",
+      "person_code": "P20260416",
+      "person_role": "CASE",
+      "start_at": "2026-12-13T08:00:00+08:00",
+      "end_at": "2026-12-13T09:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V010",
+      "activity": "咽拭子采样",
+      "mask_status": "YES",
+      "companions": [],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-048",
+      "person_code": "P20260417",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-08T15:30:00+08:00",
+      "end_at": "2026-12-08T17:30:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V005",
+      "activity": "参加学校合唱排练",
+      "mask_status": "NO",
+      "companions": [
+        "P20260401",
+        "P20260416"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-049",
+      "person_code": "P20260418",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-08T15:30:00+08:00",
+      "end_at": "2026-12-08T17:30:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V005",
+      "activity": "参加学校合唱排练",
+      "mask_status": "NO",
+      "companions": [
+        "P20260401",
+        "P20260416"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-050",
+      "person_code": "P20260419",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-08T15:30:00+08:00",
+      "end_at": "2026-12-08T17:30:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V005",
+      "activity": "参加学校合唱排练",
+      "mask_status": "NO",
+      "companions": [
+        "P20260401",
+        "P20260416"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-051",
+      "person_code": "P20260420",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-08T15:30:00+08:00",
+      "end_at": "2026-12-08T17:30:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V005",
+      "activity": "参加学校合唱排练",
+      "mask_status": "NO",
+      "companions": [
+        "P20260401",
+        "P20260416"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-052",
+      "person_code": "P20260421",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-08T15:30:00+08:00",
+      "end_at": "2026-12-08T17:30:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V005",
+      "activity": "参加学校合唱排练",
+      "mask_status": "NO",
+      "companions": [
+        "P20260401",
+        "P20260416"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-053",
+      "person_code": "P20260422",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-08T15:30:00+08:00",
+      "end_at": "2026-12-08T17:30:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V005",
+      "activity": "参加学校合唱排练",
+      "mask_status": "NO",
+      "companions": [
+        "P20260401",
+        "P20260416"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-054",
+      "person_code": "P20260423",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-07T15:30:00+08:00",
+      "end_at": "2026-12-07T17:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V005",
+      "activity": "与P015短暂同场取物",
+      "mask_status": "NO",
+      "companions": [
+        "P20260415",
+        "P20260424"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-055",
+      "person_code": "P20260424",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-07T15:30:00+08:00",
+      "end_at": "2026-12-07T17:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V005",
+      "activity": "与P015短暂同场取物",
+      "mask_status": "NO",
+      "companions": [
+        "P20260415",
+        "P20260423"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-056",
+      "person_code": "P20260425",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-09T14:00:00+08:00",
+      "end_at": "2026-12-09T16:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V003",
+      "activity": "社区合唱交流",
+      "mask_status": "NO",
+      "companions": [
+        "P20260401",
+        "P20260412"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-057",
+      "person_code": "P20260426",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-09T14:00:00+08:00",
+      "end_at": "2026-12-09T16:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V003",
+      "activity": "社区合唱交流",
+      "mask_status": "NO",
+      "companions": [
+        "P20260401",
+        "P20260412"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-058",
+      "person_code": "P20260427",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-09T14:00:00+08:00",
+      "end_at": "2026-12-09T16:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V003",
+      "activity": "社区合唱交流",
+      "mask_status": "NO",
+      "companions": [
+        "P20260401",
+        "P20260412"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-059",
+      "person_code": "P20260428",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-11T09:00:00+08:00",
+      "end_at": "2026-12-11T11:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V003",
+      "activity": "社区合唱练习",
+      "mask_status": "NO",
+      "companions": [
+        "P20260412",
+        "P20260413"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-060",
+      "person_code": "P20260429",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-11T09:00:00+08:00",
+      "end_at": "2026-12-11T11:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V003",
+      "activity": "社区合唱练习",
+      "mask_status": "NO",
+      "companions": [
+        "P20260412",
+        "P20260413"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-061",
+      "person_code": "P20260430",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-11T09:00:00+08:00",
+      "end_at": "2026-12-11T11:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V003",
+      "activity": "社区合唱练习",
+      "mask_status": "NO",
+      "companions": [
+        "P20260412",
+        "P20260413"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-062",
+      "person_code": "P20260431",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-11T18:30:00+08:00",
+      "end_at": "2026-12-11T20:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V004",
+      "activity": "校外托管小教室自习",
+      "mask_status": "NO",
+      "companions": [
+        "P20260404",
+        "P20260410"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-063",
+      "person_code": "P20260432",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-11T18:30:00+08:00",
+      "end_at": "2026-12-11T20:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V004",
+      "activity": "校外托管小教室自习",
+      "mask_status": "NO",
+      "companions": [
+        "P20260404",
+        "P20260410"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-064",
+      "person_code": "P20260433",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-11T18:30:00+08:00",
+      "end_at": "2026-12-11T20:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V004",
+      "activity": "校外托管小教室自习",
+      "mask_status": "NO",
+      "companions": [
+        "P20260404",
+        "P20260410"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-065",
+      "person_code": "P20260434",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-14T18:30:00+08:00",
+      "end_at": "2026-12-14T20:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V004",
+      "activity": "校外托管小教室自习",
+      "mask_status": "NO",
+      "companions": [
+        "P20260410",
+        "P20260414"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-066",
+      "person_code": "P20260435",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-14T18:30:00+08:00",
+      "end_at": "2026-12-14T20:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V004",
+      "activity": "校外托管小教室自习",
+      "mask_status": "NO",
+      "companions": [
+        "P20260410",
+        "P20260414"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-067",
+      "person_code": "P20260436",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-14T18:30:00+08:00",
+      "end_at": "2026-12-14T20:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V004",
+      "activity": "校外托管小教室自习",
+      "mask_status": "NO",
+      "companions": [
+        "P20260410",
+        "P20260414"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-068",
+      "person_code": "P20260437",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-14T08:00:00+08:00",
+      "end_at": "2026-12-14T12:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V002",
+      "activity": "与P007同住接触",
+      "mask_status": "NO",
+      "companions": [
+        "P20260407"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-069",
+      "person_code": "P20260438",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-16T10:00:00+08:00",
+      "end_at": "2026-12-16T12:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V008",
+      "activity": "与P011同住接触",
+      "mask_status": "NO",
+      "companions": [
+        "P20260411"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-070",
+      "person_code": "P20260439",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-13T09:00:00+08:00",
+      "end_at": "2026-12-13T11:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V003",
+      "activity": "社区活动",
+      "mask_status": "NO",
+      "companions": [
+        "P20260413",
+        "P20260440"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    },
+    {
+      "track_no": "TRK-202612-071",
+      "person_code": "P20260440",
+      "person_role": "CONTACT",
+      "start_at": "2026-12-13T09:00:00+08:00",
+      "end_at": "2026-12-13T11:00:00+08:00",
+      "time_precision": "MINUTE",
+      "venue_code": "V003",
+      "activity": "社区活动",
+      "mask_status": "NO",
+      "companions": [
+        "P20260413",
+        "P20260439"
+      ],
+      "evidence_type": "TRACK",
+      "certainty": "CERTAIN"
+    }
+  ],
+  "contacts": [
+    {
+      "contact_no": "CT-202612-001",
+      "case_no": "C20260401",
+      "person_code": "P20260402",
+      "relation": "同班同学/合唱队员",
+      "exposure_start": "2026-12-08T15:45:00+08:00",
+      "exposure_end": "2026-12-08T17:30:00+08:00",
+      "venue_code": "V005",
+      "contact_mode": "合唱排练同处一室",
+      "duration_minutes": 105,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-002",
+      "case_no": "C20260401",
+      "person_code": "P20260403",
+      "relation": "同班同学/合唱队员",
+      "exposure_start": "2026-12-08T15:30:00+08:00",
+      "exposure_end": "2026-12-08T17:00:00+08:00",
+      "venue_code": "V005",
+      "contact_mode": "合唱排练同处一室",
+      "duration_minutes": 90,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-003",
+      "case_no": "C20260401",
+      "person_code": "P20260404",
+      "relation": "同班同学/合唱队员",
+      "exposure_start": "2026-12-08T16:00:00+08:00",
+      "exposure_end": "2026-12-08T17:30:00+08:00",
+      "venue_code": "V005",
+      "contact_mode": "合唱排练同处一室",
+      "duration_minutes": 90,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-004",
+      "case_no": "C20260401",
+      "person_code": "P20260405",
+      "relation": "同班同学/合唱队员",
+      "exposure_start": "2026-12-08T15:30:00+08:00",
+      "exposure_end": "2026-12-08T17:15:00+08:00",
+      "venue_code": "V005",
+      "contact_mode": "合唱排练同处一室",
+      "duration_minutes": 105,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-005",
+      "case_no": "C20260401",
+      "person_code": "P20260406",
+      "relation": "同班同学/合唱队员",
+      "exposure_start": "2026-12-08T15:45:00+08:00",
+      "exposure_end": "2026-12-08T17:30:00+08:00",
+      "venue_code": "V005",
+      "contact_mode": "合唱排练同处一室",
+      "duration_minutes": 105,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-006",
+      "case_no": "C20260401",
+      "person_code": "P20260416",
+      "relation": "教师",
+      "exposure_start": "2026-12-08T15:30:00+08:00",
+      "exposure_end": "2026-12-08T17:30:00+08:00",
+      "venue_code": "V005",
+      "contact_mode": "合唱排练同处一室",
+      "duration_minutes": 120,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-007",
+      "case_no": "C20260401",
+      "person_code": "P20260417",
+      "relation": "合唱队员",
+      "exposure_start": "2026-12-08T15:30:00+08:00",
+      "exposure_end": "2026-12-08T17:30:00+08:00",
+      "venue_code": "V005",
+      "contact_mode": "合唱排练同处一室",
+      "duration_minutes": 120,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-008",
+      "case_no": "C20260401",
+      "person_code": "P20260418",
+      "relation": "合唱队员",
+      "exposure_start": "2026-12-08T15:30:00+08:00",
+      "exposure_end": "2026-12-08T17:30:00+08:00",
+      "venue_code": "V005",
+      "contact_mode": "合唱排练同处一室",
+      "duration_minutes": 120,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-009",
+      "case_no": "C20260401",
+      "person_code": "P20260419",
+      "relation": "合唱队员",
+      "exposure_start": "2026-12-08T15:30:00+08:00",
+      "exposure_end": "2026-12-08T17:30:00+08:00",
+      "venue_code": "V005",
+      "contact_mode": "合唱排练同处一室",
+      "duration_minutes": 120,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-010",
+      "case_no": "C20260401",
+      "person_code": "P20260420",
+      "relation": "合唱队员",
+      "exposure_start": "2026-12-08T15:30:00+08:00",
+      "exposure_end": "2026-12-08T17:30:00+08:00",
+      "venue_code": "V005",
+      "contact_mode": "合唱排练同处一室",
+      "duration_minutes": 120,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-011",
+      "case_no": "C20260401",
+      "person_code": "P20260412",
+      "relation": "社区合唱成员",
+      "exposure_start": "2026-12-09T14:30:00+08:00",
+      "exposure_end": "2026-12-09T16:00:00+08:00",
+      "venue_code": "V003",
+      "contact_mode": "社区合唱交流同室",
+      "duration_minutes": 90,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-012",
+      "case_no": "C20260401",
+      "person_code": "P20260425",
+      "relation": "社区合唱成员",
+      "exposure_start": "2026-12-09T14:00:00+08:00",
+      "exposure_end": "2026-12-09T16:00:00+08:00",
+      "venue_code": "V003",
+      "contact_mode": "社区合唱交流同室",
+      "duration_minutes": 120,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-013",
+      "case_no": "C20260401",
+      "person_code": "P20260426",
+      "relation": "社区合唱成员",
+      "exposure_start": "2026-12-09T14:00:00+08:00",
+      "exposure_end": "2026-12-09T16:00:00+08:00",
+      "venue_code": "V003",
+      "contact_mode": "社区合唱交流同室",
+      "duration_minutes": 120,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-014",
+      "case_no": "C20260401",
+      "person_code": "P20260427",
+      "relation": "社区合唱成员",
+      "exposure_start": "2026-12-09T14:00:00+08:00",
+      "exposure_end": "2026-12-09T16:00:00+08:00",
+      "venue_code": "V003",
+      "contact_mode": "社区合唱交流同室",
+      "duration_minutes": 120,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-015",
+      "case_no": "C20260404",
+      "person_code": "P20260410",
+      "relation": "同班/托管同学",
+      "exposure_start": "2026-12-11T18:30:00+08:00",
+      "exposure_end": "2026-12-11T20:00:00+08:00",
+      "venue_code": "V004",
+      "contact_mode": "同室托管",
+      "duration_minutes": 90,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-016",
+      "case_no": "C20260404",
+      "person_code": "P20260431",
+      "relation": "托管同学",
+      "exposure_start": "2026-12-11T18:30:00+08:00",
+      "exposure_end": "2026-12-11T20:00:00+08:00",
+      "venue_code": "V004",
+      "contact_mode": "同室托管",
+      "duration_minutes": 90,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-017",
+      "case_no": "C20260404",
+      "person_code": "P20260432",
+      "relation": "托管同学",
+      "exposure_start": "2026-12-11T18:30:00+08:00",
+      "exposure_end": "2026-12-11T20:00:00+08:00",
+      "venue_code": "V004",
+      "contact_mode": "同室托管",
+      "duration_minutes": 90,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-018",
+      "case_no": "C20260404",
+      "person_code": "P20260433",
+      "relation": "托管同学",
+      "exposure_start": "2026-12-11T18:30:00+08:00",
+      "exposure_end": "2026-12-11T20:00:00+08:00",
+      "venue_code": "V004",
+      "contact_mode": "同室托管",
+      "duration_minutes": 90,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-019",
+      "case_no": "C20260404",
+      "person_code": "P20260409",
+      "relation": "父亲",
+      "exposure_start": "2026-12-12T18:00:00+08:00",
+      "exposure_end": "2026-12-13T08:00:00+08:00",
+      "venue_code": "V007",
+      "contact_mode": "共同居住",
+      "duration_minutes": 840,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-020",
+      "case_no": "C20260402",
+      "person_code": "P20260407",
+      "relation": "母亲",
+      "exposure_start": "2026-12-12T08:00:00+08:00",
+      "exposure_end": "2026-12-12T12:00:00+08:00",
+      "venue_code": "V002",
+      "contact_mode": "共同居住",
+      "duration_minutes": 240,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-021",
+      "case_no": "C20260403",
+      "person_code": "P20260408",
+      "relation": "弟弟",
+      "exposure_start": "2026-12-11T18:00:00+08:00",
+      "exposure_end": "2026-12-12T08:00:00+08:00",
+      "venue_code": "V006",
+      "contact_mode": "共同居住",
+      "duration_minutes": 840,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-022",
+      "case_no": "C20260410",
+      "person_code": "P20260411",
+      "relation": "母亲",
+      "exposure_start": "2026-12-15T10:00:00+08:00",
+      "exposure_end": "2026-12-15T20:00:00+08:00",
+      "venue_code": "V008",
+      "contact_mode": "共同居住",
+      "duration_minutes": 600,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-023",
+      "case_no": "C20260410",
+      "person_code": "P20260414",
+      "relation": "托管同学",
+      "exposure_start": "2026-12-14T18:30:00+08:00",
+      "exposure_end": "2026-12-14T20:00:00+08:00",
+      "venue_code": "V004",
+      "contact_mode": "同室托管",
+      "duration_minutes": 90,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-024",
+      "case_no": "C20260410",
+      "person_code": "P20260434",
+      "relation": "托管同学",
+      "exposure_start": "2026-12-14T18:30:00+08:00",
+      "exposure_end": "2026-12-14T20:00:00+08:00",
+      "venue_code": "V004",
+      "contact_mode": "同室托管",
+      "duration_minutes": 90,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-025",
+      "case_no": "C20260410",
+      "person_code": "P20260435",
+      "relation": "托管同学",
+      "exposure_start": "2026-12-14T18:30:00+08:00",
+      "exposure_end": "2026-12-14T20:00:00+08:00",
+      "venue_code": "V004",
+      "contact_mode": "同室托管",
+      "duration_minutes": 90,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-026",
+      "case_no": "C20260410",
+      "person_code": "P20260436",
+      "relation": "托管同学",
+      "exposure_start": "2026-12-14T18:30:00+08:00",
+      "exposure_end": "2026-12-14T20:00:00+08:00",
+      "venue_code": "V004",
+      "contact_mode": "同室托管",
+      "duration_minutes": 90,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-027",
+      "case_no": "C20260412",
+      "person_code": "P20260413",
+      "relation": "社区合唱成员/朋友",
+      "exposure_start": "2026-12-11T09:00:00+08:00",
+      "exposure_end": "2026-12-11T11:00:00+08:00",
+      "venue_code": "V003",
+      "contact_mode": "社区合唱练习",
+      "duration_minutes": 120,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-028",
+      "case_no": "C20260412",
+      "person_code": "P20260428",
+      "relation": "社区合唱成员",
+      "exposure_start": "2026-12-11T09:00:00+08:00",
+      "exposure_end": "2026-12-11T11:00:00+08:00",
+      "venue_code": "V003",
+      "contact_mode": "社区合唱练习",
+      "duration_minutes": 120,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-029",
+      "case_no": "C20260412",
+      "person_code": "P20260429",
+      "relation": "社区合唱成员",
+      "exposure_start": "2026-12-11T09:00:00+08:00",
+      "exposure_end": "2026-12-11T11:00:00+08:00",
+      "venue_code": "V003",
+      "contact_mode": "社区合唱练习",
+      "duration_minutes": 120,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-030",
+      "case_no": "C20260412",
+      "person_code": "P20260430",
+      "relation": "社区合唱成员",
+      "exposure_start": "2026-12-11T09:00:00+08:00",
+      "exposure_end": "2026-12-11T11:00:00+08:00",
+      "venue_code": "V003",
+      "contact_mode": "社区合唱练习",
+      "duration_minutes": 120,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-031",
+      "case_no": "C20260407",
+      "person_code": "P20260437",
+      "relation": "配偶",
+      "exposure_start": "2026-12-14T08:00:00+08:00",
+      "exposure_end": "2026-12-14T12:00:00+08:00",
+      "venue_code": "V002",
+      "contact_mode": "共同居住",
+      "duration_minutes": 240,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-032",
+      "case_no": "C20260411",
+      "person_code": "P20260438",
+      "relation": "配偶",
+      "exposure_start": "2026-12-16T10:00:00+08:00",
+      "exposure_end": "2026-12-16T12:00:00+08:00",
+      "venue_code": "V008",
+      "contact_mode": "共同居住",
+      "duration_minutes": 120,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-033",
+      "case_no": "C20260413",
+      "person_code": "P20260439",
+      "relation": "社区朋友",
+      "exposure_start": "2026-12-13T09:00:00+08:00",
+      "exposure_end": "2026-12-13T11:00:00+08:00",
+      "venue_code": "V003",
+      "contact_mode": "社区活动",
+      "duration_minutes": 120,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-034",
+      "case_no": "C20260413",
+      "person_code": "P20260440",
+      "relation": "社区朋友",
+      "exposure_start": "2026-12-13T09:00:00+08:00",
+      "exposure_end": "2026-12-13T11:00:00+08:00",
+      "venue_code": "V003",
+      "contact_mode": "社区活动",
+      "duration_minutes": 120,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-035",
+      "case_no": "C20260415",
+      "person_code": "P20260423",
+      "relation": "同班同学",
+      "exposure_start": "2026-12-07T15:30:00+08:00",
+      "exposure_end": "2026-12-07T17:00:00+08:00",
+      "venue_code": "V005",
+      "contact_mode": "短暂同场取物",
+      "duration_minutes": 90,
+      "mask_status": "NO"
+    },
+    {
+      "contact_no": "CT-202612-036",
+      "case_no": "C20260415",
+      "person_code": "P20260424",
+      "relation": "同班同学",
+      "exposure_start": "2026-12-07T15:30:00+08:00",
+      "exposure_end": "2026-12-07T17:00:00+08:00",
+      "venue_code": "V005",
+      "contact_mode": "短暂同场取物",
+      "duration_minutes": 90,
+      "mask_status": "NO"
+    }
+  ],
+  "lab_results": [
+    {
+      "sample_no": "LAB-202612-001",
+      "person_code": "P20260401",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-10T21:00:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-002",
+      "person_code": "P20260401",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-11T09:30:00+08:00",
+      "result": "POSITIVE",
+      "ct_value": 24.5
+    },
+    {
+      "sample_no": "LAB-202612-003",
+      "person_code": "P20260402",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-12T14:30:00+08:00",
+      "result": "POSITIVE",
+      "ct_value": 27.2
+    },
+    {
+      "sample_no": "LAB-202612-004",
+      "person_code": "P20260403",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-13T09:30:00+08:00",
+      "result": "POSITIVE",
+      "ct_value": 30.1
+    },
+    {
+      "sample_no": "LAB-202612-005",
+      "person_code": "P20260404",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-13T15:30:00+08:00",
+      "result": "POSITIVE",
+      "ct_value": 25.8
+    },
+    {
+      "sample_no": "LAB-202612-006",
+      "person_code": "P20260405",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-14T09:30:00+08:00",
+      "result": "POSITIVE",
+      "ct_value": 29.5
+    },
+    {
+      "sample_no": "LAB-202612-007",
+      "person_code": "P20260406",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-14T10:30:00+08:00",
+      "result": "POSITIVE",
+      "ct_value": 31.0
+    },
+    {
+      "sample_no": "LAB-202612-008",
+      "person_code": "P20260407",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-14T16:30:00+08:00",
+      "result": "POSITIVE",
+      "ct_value": 33.2
+    },
+    {
+      "sample_no": "LAB-202612-009",
+      "person_code": "P20260408",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-15T14:30:00+08:00",
+      "result": "POSITIVE",
+      "ct_value": 28.7
+    },
+    {
+      "sample_no": "LAB-202612-010",
+      "person_code": "P20260409",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-16T09:30:00+08:00",
+      "result": "POSITIVE",
+      "ct_value": 26.4
+    },
+    {
+      "sample_no": "LAB-202612-011",
+      "person_code": "P20260410",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-15T15:30:00+08:00",
+      "result": "POSITIVE",
+      "ct_value": 27.9
+    },
+    {
+      "sample_no": "LAB-202612-012",
+      "person_code": "P20260411",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-17T16:30:00+08:00",
+      "result": "POSITIVE",
+      "ct_value": 30.8
+    },
+    {
+      "sample_no": "LAB-202612-013",
+      "person_code": "P20260412",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-13T10:45:00+08:00",
+      "result": "POSITIVE",
+      "ct_value": 25.2
+    },
+    {
+      "sample_no": "LAB-202612-014",
+      "person_code": "P20260413",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-14T17:30:00+08:00",
+      "result": "POSITIVE",
+      "ct_value": 32.0
+    },
+    {
+      "sample_no": "LAB-202612-015",
+      "person_code": "P20260414",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-18T09:30:00+08:00",
+      "result": "POSITIVE",
+      "ct_value": 29.1
+    },
+    {
+      "sample_no": "LAB-202612-016",
+      "person_code": "P20260415",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-09T15:30:00+08:00",
+      "result": "POSITIVE",
+      "ct_value": 23.8
+    },
+    {
+      "sample_no": "LAB-202612-017",
+      "person_code": "P20260416",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-13T08:30:00+08:00",
+      "result": "POSITIVE",
+      "ct_value": 28.0
+    },
+    {
+      "sample_no": "LAB-202612-018",
+      "person_code": "P20260417",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-12T09:00:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-019",
+      "person_code": "P20260418",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-12T09:10:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-020",
+      "person_code": "P20260419",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-12T09:20:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-021",
+      "person_code": "P20260420",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-12T09:30:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-022",
+      "person_code": "P20260423",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-10T10:00:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-023",
+      "person_code": "P20260424",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-10T10:10:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-024",
+      "person_code": "P20260425",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-12T10:00:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-025",
+      "person_code": "P20260426",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-12T10:10:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-026",
+      "person_code": "P20260427",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-12T10:20:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-027",
+      "person_code": "P20260428",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-14T10:00:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-028",
+      "person_code": "P20260429",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-14T10:10:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-029",
+      "person_code": "P20260430",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-14T10:20:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-030",
+      "person_code": "P20260431",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-13T10:00:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-031",
+      "person_code": "P20260432",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-13T10:10:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-032",
+      "person_code": "P20260433",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-13T10:20:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-033",
+      "person_code": "P20260434",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-16T10:00:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-034",
+      "person_code": "P20260435",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-16T10:10:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-035",
+      "person_code": "P20260436",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-16T10:20:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-036",
+      "person_code": "P20260437",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-15T10:00:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-037",
+      "person_code": "P20260438",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-17T10:00:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-038",
+      "person_code": "P20260439",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-15T10:10:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    },
+    {
+      "sample_no": "LAB-202612-039",
+      "person_code": "P20260440",
+      "venue_code": "V010",
+      "sample_type": "THROAT_SWAB",
+      "sample_time": "2026-12-15T10:20:00+08:00",
+      "result": "NEGATIVE",
+      "ct_value": null
+    }
+  ],
+  "epi_records": [
+    {
+      "case_no": "C20260401",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-11T13:00:00+08:00",
+      "paragraph_no": 1,
+      "text": "2026-12-10T08:00出现发热、咽痛、干咳，最高体温38.6℃，12-11到社区卫生服务中心就诊并采样，流感病毒核酸检测阳性。"
+    },
+    {
+      "case_no": "C20260401",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-11T13:00:00+08:00",
+      "paragraph_no": 2,
+      "text": "12-08 15:30-17:30在学校综合楼3层合唱排练厅参加合唱排练，与C20260402、C20260403、C20260404、C20260405、C20260406、C20260416等10余人同场，未戴口罩；12-09 14:00-16:00到清波街道社区活动中心参加合唱交流，与C20260412等同场，未戴口罩。"
+    },
+    {
+      "case_no": "C20260401",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-11T13:00:00+08:00",
+      "paragraph_no": 3,
+      "text": "与家人同住V001；同住人员已纳入密接排查；12-10上午在家休息，12-11到社区卫生服务中心采样。"
+    },
+    {
+      "case_no": "C20260401",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-11T13:00:00+08:00",
+      "paragraph_no": 4,
+      "text": "否认近14天外地旅居史、禽类接触史和近期聚餐史；除上述场所外无其他聚集活动。"
+    },
+    {
+      "case_no": "C20260402",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-12T18:00:00+08:00",
+      "paragraph_no": 1,
+      "text": "2026-12-12T08:00出现发热、头痛、咽痛，12-12下午采样，流感病毒核酸检测阳性。"
+    },
+    {
+      "case_no": "C20260402",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-12T18:00:00+08:00",
+      "paragraph_no": 2,
+      "text": "12-08 15:45-17:30在学校合唱排练厅参加排练，与C20260401同场，未戴口罩；12-10至12-12上午居家，12-12上午由母亲P20260407照护，未戴口罩。"
+    },
+    {
+      "case_no": "C20260402",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-12T18:00:00+08:00",
+      "paragraph_no": 3,
+      "text": "母亲P20260407（C20260407）为主要同住接触者；同班同学和合唱队员已排查。"
+    },
+    {
+      "case_no": "C20260402",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-12T18:00:00+08:00",
+      "paragraph_no": 4,
+      "text": "否认近14天外地旅居史、禽类接触史和近期聚餐史；除上述场所外无其他聚集活动。"
+    },
+    {
+      "case_no": "C20260403",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-13T13:00:00+08:00",
+      "paragraph_no": 1,
+      "text": "2026-12-12T14:00出现发热、乏力、干咳，12-13采样，流感病毒核酸检测阳性。"
+    },
+    {
+      "case_no": "C20260403",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-13T13:00:00+08:00",
+      "paragraph_no": 2,
+      "text": "12-08 15:30-17:00在学校合唱排练厅参加排练，与C20260401同场，未戴口罩；12-11晚至12-12早在家V006与弟弟P20260408同住一室，未戴口罩。"
+    },
+    {
+      "case_no": "C20260403",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-13T13:00:00+08:00",
+      "paragraph_no": 3,
+      "text": "弟弟P20260408（C20260408）为同住接触者；同班同学和合唱队员已排查。"
+    },
+    {
+      "case_no": "C20260403",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-13T13:00:00+08:00",
+      "paragraph_no": 4,
+      "text": "否认近14天外地旅居史、禽类接触史和近期聚餐史；除上述场所外无其他聚集活动。"
+    },
+    {
+      "case_no": "C20260404",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-13T19:00:00+08:00",
+      "paragraph_no": 1,
+      "text": "2026-12-13T09:00出现发热、咽痛，12-13下午采样，流感病毒核酸检测阳性。"
+    },
+    {
+      "case_no": "C20260404",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-13T19:00:00+08:00",
+      "paragraph_no": 2,
+      "text": "12-08 16:00-17:30在学校合唱排练厅参加排练，与C20260401同场，未戴口罩；12-11 18:30-20:00在V004校外托管小教室与P20260410等同伴同室自习，未戴口罩；12-12晚至12-13早在家V007与父亲P20260409同住，未戴口罩。"
+    },
+    {
+      "case_no": "C20260404",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-13T19:00:00+08:00",
+      "paragraph_no": 3,
+      "text": "父亲P20260409（C20260409）为同住接触者；托管班同学和合唱队员已排查。"
+    },
+    {
+      "case_no": "C20260404",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-13T19:00:00+08:00",
+      "paragraph_no": 4,
+      "text": "否认近14天外地旅居史、禽类接触史和近期聚餐史；除上述场所外无其他聚集活动。"
+    },
+    {
+      "case_no": "C20260405",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-14T13:00:00+08:00",
+      "paragraph_no": 1,
+      "text": "2026-12-13T16:00出现发热、咳嗽，12-14采样，流感病毒核酸检测阳性。"
+    },
+    {
+      "case_no": "C20260405",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-14T13:00:00+08:00",
+      "paragraph_no": 2,
+      "text": "12-08 15:30-17:15在学校合唱排练厅参加排练，与C20260401同场，未戴口罩；发病后居家，未参加其他聚集活动。"
+    },
+    {
+      "case_no": "C20260405",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-14T13:00:00+08:00",
+      "paragraph_no": 3,
+      "text": "同住人员及同班同学已排查，暂未发现其他病例。"
+    },
+    {
+      "case_no": "C20260405",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-14T13:00:00+08:00",
+      "paragraph_no": 4,
+      "text": "否认近14天外地旅居史、禽类接触史和近期聚餐史；除上述场所外无其他聚集活动。"
+    },
+    {
+      "case_no": "C20260406",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-14T14:00:00+08:00",
+      "paragraph_no": 1,
+      "text": "2026-12-13T18:00出现发热、咽痛、肌肉酸痛，12-14采样，流感病毒核酸检测阳性。"
+    },
+    {
+      "case_no": "C20260406",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-14T14:00:00+08:00",
+      "paragraph_no": 2,
+      "text": "12-08 15:45-17:30在学校合唱排练厅参加排练，与C20260401同场，未戴口罩；发病后居家，未参加其他聚集活动。"
+    },
+    {
+      "case_no": "C20260406",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-14T14:00:00+08:00",
+      "paragraph_no": 3,
+      "text": "同住人员及同班同学已排查，暂未发现其他病例。"
+    },
+    {
+      "case_no": "C20260406",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-14T14:00:00+08:00",
+      "paragraph_no": 4,
+      "text": "否认近14天外地旅居史、禽类接触史和近期聚餐史；除上述场所外无其他聚集活动。"
+    },
+    {
+      "case_no": "C20260407",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-14T20:00:00+08:00",
+      "paragraph_no": 1,
+      "text": "2026-12-14T10:00出现发热、乏力，12-14采样，流感病毒核酸检测阳性。"
+    },
+    {
+      "case_no": "C20260407",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-14T20:00:00+08:00",
+      "paragraph_no": 2,
+      "text": "作为C20260402的母亲，12-12 08:00-12:00在家V002照护C20260402，未戴口罩；12-14 08:00-12:00与P20260437同住接触。"
+    },
+    {
+      "case_no": "C20260407",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-14T20:00:00+08:00",
+      "paragraph_no": 3,
+      "text": "女儿C20260402已隔离；配偶P20260437已采样，结果为阴性。"
+    },
+    {
+      "case_no": "C20260407",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-14T20:00:00+08:00",
+      "paragraph_no": 4,
+      "text": "否认近14天外地旅居史、禽类接触史和近期聚餐史；除上述场所外无其他聚集活动。"
+    },
+    {
+      "case_no": "C20260408",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-15T18:00:00+08:00",
+      "paragraph_no": 1,
+      "text": "2026-12-15T08:00出现发热、咳嗽，12-15采样，流感病毒核酸检测阳性。"
+    },
+    {
+      "case_no": "C20260408",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-15T18:00:00+08:00",
+      "paragraph_no": 2,
+      "text": "作为C20260403的弟弟，12-11晚至12-12早在家V006与C20260403同住一室，未戴口罩；其余时间居家。"
+    },
+    {
+      "case_no": "C20260408",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-15T18:00:00+08:00",
+      "paragraph_no": 3,
+      "text": "姐姐C20260403已隔离；其他同住人员已采样，结果为阴性。"
+    },
+    {
+      "case_no": "C20260408",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-15T18:00:00+08:00",
+      "paragraph_no": 4,
+      "text": "否认近14天外地旅居史、禽类接触史和近期聚餐史；除上述场所外无其他聚集活动。"
+    },
+    {
+      "case_no": "C20260409",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-16T13:00:00+08:00",
+      "paragraph_no": 1,
+      "text": "2026-12-15T18:00出现发热、咽痛、乏力，12-16采样，流感病毒核酸检测阳性。"
+    },
+    {
+      "case_no": "C20260409",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-16T13:00:00+08:00",
+      "paragraph_no": 2,
+      "text": "作为C20260404的父亲，12-12 18:00至12-13 08:00在家V007与C20260404同住，未戴口罩；其余时间居家。"
+    },
+    {
+      "case_no": "C20260409",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-16T13:00:00+08:00",
+      "paragraph_no": 3,
+      "text": "女儿C20260404已隔离；其他同住人员已采样，结果为阴性。"
+    },
+    {
+      "case_no": "C20260409",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-16T13:00:00+08:00",
+      "paragraph_no": 4,
+      "text": "否认近14天外地旅居史、禽类接触史和近期聚餐史；除上述场所外无其他聚集活动。"
+    },
+    {
+      "case_no": "C20260410",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-15T19:00:00+08:00",
+      "paragraph_no": 1,
+      "text": "2026-12-15T09:00出现发热、头痛，12-15采样，流感病毒核酸检测阳性。"
+    },
+    {
+      "case_no": "C20260410",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-15T19:00:00+08:00",
+      "paragraph_no": 2,
+      "text": "12-11 18:30-20:00在V004托管小教室与C20260404同室，未戴口罩；12-14 18:30-20:00在V004与C20260414等同室，未戴口罩；12-15起在家V008由母亲P20260411照护。"
+    },
+    {
+      "case_no": "C20260410",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-15T19:00:00+08:00",
+      "paragraph_no": 3,
+      "text": "母亲P20260411（C20260411）为同住接触者；托管班同学已排查。"
+    },
+    {
+      "case_no": "C20260410",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-15T19:00:00+08:00",
+      "paragraph_no": 4,
+      "text": "否认近14天外地旅居史、禽类接触史和近期聚餐史；除上述场所外无其他聚集活动。"
+    },
+    {
+      "case_no": "C20260411",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-17T20:00:00+08:00",
+      "paragraph_no": 1,
+      "text": "2026-12-17T10:00出现发热、咳嗽、全身酸痛，12-17采样，流感病毒核酸检测阳性。"
+    },
+    {
+      "case_no": "C20260411",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-17T20:00:00+08:00",
+      "paragraph_no": 2,
+      "text": "作为C20260410的母亲，12-15 10:00至12-16 10:00在家V008照护C20260410，未戴口罩；12-16 10:00-12:00与P20260438同住接触。"
+    },
+    {
+      "case_no": "C20260411",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-17T20:00:00+08:00",
+      "paragraph_no": 3,
+      "text": "女儿C20260410已隔离；配偶P20260438已采样，结果为阴性。"
+    },
+    {
+      "case_no": "C20260411",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-17T20:00:00+08:00",
+      "paragraph_no": 4,
+      "text": "否认近14天外地旅居史、禽类接触史和近期聚餐史；除上述场所外无其他聚集活动。"
+    },
+    {
+      "case_no": "C20260412",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-13T14:00:00+08:00",
+      "paragraph_no": 1,
+      "text": "2026-12-12T18:00出现发热、干咳、乏力，12-13采样，流感病毒核酸检测阳性。"
+    },
+    {
+      "case_no": "C20260412",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-13T14:00:00+08:00",
+      "paragraph_no": 2,
+      "text": "12-09 14:30-16:00在V003社区活动中心与C20260401同场合唱交流，未戴口罩；12-11 09:00-11:00在V003与P20260413等社区朋友同场练习，未戴口罩。"
+    },
+    {
+      "case_no": "C20260412",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-13T14:00:00+08:00",
+      "paragraph_no": 3,
+      "text": "社区合唱成员P20260413（C20260413）为密切接触者；同住人员已排查。"
+    },
+    {
+      "case_no": "C20260412",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-13T14:00:00+08:00",
+      "paragraph_no": 4,
+      "text": "否认近14天外地旅居史、禽类接触史和近期聚餐史；除上述场所外无其他聚集活动。"
+    },
+    {
+      "case_no": "C20260413",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-14T20:00:00+08:00",
+      "paragraph_no": 1,
+      "text": "2026-12-14T09:00出现发热、咽痛，12-14采样，流感病毒核酸检测阳性。"
+    },
+    {
+      "case_no": "C20260413",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-14T20:00:00+08:00",
+      "paragraph_no": 2,
+      "text": "12-11 09:00-11:00在V003社区活动中心与C20260412同场练习，未戴口罩；12-13 09:00-11:00在V003与P20260439、P20260440同场活动。"
+    },
+    {
+      "case_no": "C20260413",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-14T20:00:00+08:00",
+      "paragraph_no": 3,
+      "text": "社区朋友P20260439、P20260440已采样，结果为阴性。"
+    },
+    {
+      "case_no": "C20260413",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-14T20:00:00+08:00",
+      "paragraph_no": 4,
+      "text": "否认近14天外地旅居史、禽类接触史和近期聚餐史；除上述场所外无其他聚集活动。"
+    },
+    {
+      "case_no": "C20260414",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-18T13:00:00+08:00",
+      "paragraph_no": 1,
+      "text": "2026-12-17T15:00出现发热、头痛、咳嗽，12-18采样，流感病毒核酸检测阳性。"
+    },
+    {
+      "case_no": "C20260414",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-18T13:00:00+08:00",
+      "paragraph_no": 2,
+      "text": "12-14 18:30-20:00在V004托管小教室与C20260410同室，未戴口罩；其余时间居家。"
+    },
+    {
+      "case_no": "C20260414",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-18T13:00:00+08:00",
+      "paragraph_no": 3,
+      "text": "同住人员及托管班同学已排查，暂未发现其他病例。"
+    },
+    {
+      "case_no": "C20260414",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-18T13:00:00+08:00",
+      "paragraph_no": 4,
+      "text": "否认近14天外地旅居史、禽类接触史和近期聚餐史；除上述场所外无其他聚集活动。"
+    },
+    {
+      "case_no": "C20260415",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-09T19:00:00+08:00",
+      "paragraph_no": 1,
+      "text": "2026-12-09T08:00出现发热、咽痛，12-09采样，流感病毒核酸检测阳性。"
+    },
+    {
+      "case_no": "C20260415",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-09T19:00:00+08:00",
+      "paragraph_no": 2,
+      "text": "12-07 15:30-17:00曾到学校合唱排练厅取物，与P20260423、P20260424短暂同场；12-08因身体不适请假，未参加合唱排练；12-09 08:00-15:00在校但未参加排练。"
+    },
+    {
+      "case_no": "C20260415",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-09T19:00:00+08:00",
+      "paragraph_no": 3,
+      "text": "同班同学P20260423、P20260424已采样，结果为阴性；未发现与其他病例有明确接触。"
+    },
+    {
+      "case_no": "C20260415",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-09T19:00:00+08:00",
+      "paragraph_no": 4,
+      "text": "否认近14天外地旅居史、禽类接触史和近期聚餐史；除上述场所外无其他聚集活动。"
+    },
+    {
+      "case_no": "C20260416",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-13T12:00:00+08:00",
+      "paragraph_no": 1,
+      "text": "2026-12-12T12:00出现发热、咽痛、干咳，12-13采样，流感病毒核酸检测阳性。"
+    },
+    {
+      "case_no": "C20260416",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-13T12:00:00+08:00",
+      "paragraph_no": 2,
+      "text": "12-08 15:30-17:30在学校合唱排练厅组织并参加合唱排练，与C20260401等未戴口罩；12-11至12-12居家，12-13到V010采样。"
+    },
+    {
+      "case_no": "C20260416",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-13T12:00:00+08:00",
+      "paragraph_no": 3,
+      "text": "同住人员及参加排练的合唱队员已排查。"
+    },
+    {
+      "case_no": "C20260416",
+      "record_type": "CASE_INVESTIGATION",
+      "interview_at": "2026-12-13T12:00:00+08:00",
+      "paragraph_no": 4,
+      "text": "否认近14天外地旅居史、禽类接触史和近期聚餐史；除上述场所外无其他聚集活动。"
+    }
+  ],
+  "rule_params": [
+    {
+      "disease_code": "INFLUENZA",
+      "param_code": "INCUBATION_DAYS",
+      "param_value": "2-14",
+      "unit": "day",
+      "version_no": "R20261101",
+      "effective_from": "2026-11-01T00:00:00+08:00"
+    },
+    {
+      "disease_code": "INFLUENZA",
+      "param_code": "INFECTIOUS_DAYS",
+      "param_value": "0-7",
+      "unit": "day",
+      "version_no": "R20261101",
+      "effective_from": "2026-11-01T00:00:00+08:00"
+    },
+    {
+      "disease_code": "INFLUENZA",
+      "param_code": "INFECTIOUS_PRE_ONSET_DAYS",
+      "param_value": "2",
+      "unit": "day",
+      "version_no": "R20261101",
+      "effective_from": "2026-11-01T00:00:00+08:00"
+    },
+    {
+      "disease_code": "INFLUENZA",
+      "param_code": "TIME_TOLERANCE_MINUTES",
+      "param_value": "0",
+      "unit": "minute",
+      "version_no": "R20261101",
+      "effective_from": "2026-11-01T00:00:00+08:00"
+    },
+    {
+      "disease_code": "INFLUENZA",
+      "param_code": "EXPOSURE_DURATION_MINUTES",
+      "param_value": "30",
+      "unit": "minute",
+      "version_no": "R20261101",
+      "effective_from": "2026-11-01T00:00:00+08:00"
+    },
+    {
+      "disease_code": "INFLUENZA",
+      "param_code": "RISK_HIGH_THRESHOLD",
+      "param_value": "70",
+      "unit": "score",
+      "version_no": "R20261101",
+      "effective_from": "2026-11-01T00:00:00+08:00"
+    },
+    {
+      "disease_code": "INFLUENZA",
+      "param_code": "RISK_GENERAL_THRESHOLD",
+      "param_value": "40",
+      "unit": "score",
+      "version_no": "R20261101",
+      "effective_from": "2026-11-01T00:00:00+08:00"
+    }
+  ]
+}

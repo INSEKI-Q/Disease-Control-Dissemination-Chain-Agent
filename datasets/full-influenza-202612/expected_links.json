@@ -1,0 +1,144 @@
+{
+  "task_no": "T20261230-FLU-001",
+  "disease_code": "INFLUENZA",
+  "links": [
+    {
+      "source_case_no": "C20260401",
+      "target_case_no": "C20260402",
+      "venue_code": "V005",
+      "exposure_start": "2026-12-08T15:45:00+08:00",
+      "exposure_end": "2026-12-08T17:30:00+08:00",
+      "duration_minutes": 105,
+      "relation_type": "COMMON_EXPOSURE",
+      "note": "同场合唱排练；共同暴露背景，不推断队员间方向性"
+    },
+    {
+      "source_case_no": "C20260401",
+      "target_case_no": "C20260403",
+      "venue_code": "V005",
+      "exposure_start": "2026-12-08T15:30:00+08:00",
+      "exposure_end": "2026-12-08T17:00:00+08:00",
+      "duration_minutes": 90,
+      "relation_type": "COMMON_EXPOSURE"
+    },
+    {
+      "source_case_no": "C20260401",
+      "target_case_no": "C20260404",
+      "venue_code": "V005",
+      "exposure_start": "2026-12-08T16:00:00+08:00",
+      "exposure_end": "2026-12-08T17:30:00+08:00",
+      "duration_minutes": 90,
+      "relation_type": "COMMON_EXPOSURE"
+    },
+    {
+      "source_case_no": "C20260401",
+      "target_case_no": "C20260405",
+      "venue_code": "V005",
+      "exposure_start": "2026-12-08T15:30:00+08:00",
+      "exposure_end": "2026-12-08T17:15:00+08:00",
+      "duration_minutes": 105,
+      "relation_type": "COMMON_EXPOSURE"
+    },
+    {
+      "source_case_no": "C20260401",
+      "target_case_no": "C20260406",
+      "venue_code": "V005",
+      "exposure_start": "2026-12-08T15:45:00+08:00",
+      "exposure_end": "2026-12-08T17:30:00+08:00",
+      "duration_minutes": 105,
+      "relation_type": "COMMON_EXPOSURE"
+    },
+    {
+      "source_case_no": "C20260401",
+      "target_case_no": "C20260416",
+      "venue_code": "V005",
+      "exposure_start": "2026-12-08T15:30:00+08:00",
+      "exposure_end": "2026-12-08T17:30:00+08:00",
+      "duration_minutes": 120,
+      "relation_type": "COMMON_EXPOSURE"
+    },
+    {
+      "source_case_no": "C20260401",
+      "target_case_no": "C20260412",
+      "venue_code": "V003",
+      "exposure_start": "2026-12-09T14:30:00+08:00",
+      "exposure_end": "2026-12-09T16:00:00+08:00",
+      "duration_minutes": 90,
+      "relation_type": "COMMON_EXPOSURE"
+    },
+    {
+      "source_case_no": "C20260402",
+      "target_case_no": "C20260407",
+      "venue_code": "V002",
+      "exposure_start": "2026-12-12T08:00:00+08:00",
+      "exposure_end": "2026-12-12T12:00:00+08:00",
+      "duration_minutes": 240,
+      "relation_type": "PERSON_TO_PERSON",
+      "note": "家庭照护，母亲"
+    },
+    {
+      "source_case_no": "C20260403",
+      "target_case_no": "C20260408",
+      "venue_code": "V006",
+      "exposure_start": "2026-12-11T18:00:00+08:00",
+      "exposure_end": "2026-12-12T08:00:00+08:00",
+      "duration_minutes": 840,
+      "relation_type": "PERSON_TO_PERSON",
+      "note": "家庭同住，弟弟"
+    },
+    {
+      "source_case_no": "C20260404",
+      "target_case_no": "C20260409",
+      "venue_code": "V007",
+      "exposure_start": "2026-12-12T18:00:00+08:00",
+      "exposure_end": "2026-12-13T08:00:00+08:00",
+      "duration_minutes": 840,
+      "relation_type": "PERSON_TO_PERSON",
+      "note": "家庭同住，父亲"
+    },
+    {
+      "source_case_no": "C20260404",
+      "target_case_no": "C20260410",
+      "venue_code": "V004",
+      "exposure_start": "2026-12-11T18:30:00+08:00",
+      "exposure_end": "2026-12-11T20:00:00+08:00",
+      "duration_minutes": 90,
+      "relation_type": "COMMON_EXPOSURE",
+      "note": "同室托管"
+    },
+    {
+      "source_case_no": "C20260410",
+      "target_case_no": "C20260411",
+      "venue_code": "V008",
+      "exposure_start": "2026-12-15T10:00:00+08:00",
+      "exposure_end": "2026-12-15T20:00:00+08:00",
+      "duration_minutes": 600,
+      "relation_type": "PERSON_TO_PERSON",
+      "note": "家庭照护，母亲"
+    },
+    {
+      "source_case_no": "C20260410",
+      "target_case_no": "C20260414",
+      "venue_code": "V004",
+      "exposure_start": "2026-12-14T18:30:00+08:00",
+      "exposure_end": "2026-12-14T20:00:00+08:00",
+      "duration_minutes": 90,
+      "relation_type": "COMMON_EXPOSURE",
+      "note": "同室托管"
+    },
+    {
+      "source_case_no": "C20260412",
+      "target_case_no": "C20260413",
+      "venue_code": "V003",
+      "exposure_start": "2026-12-11T09:00:00+08:00",
+      "exposure_end": "2026-12-11T11:00:00+08:00",
+      "duration_minutes": 120,
+      "relation_type": "COMMON_EXPOSURE",
+      "note": "社区合唱练习"
+    }
+  ],
+  "unlinked_cases": [
+    "C20260415"
+  ],
+  "notes": "这些是设计基准链，不是模型输出；同场队员之间也存在互相重叠，方向需人工研判。"
+}

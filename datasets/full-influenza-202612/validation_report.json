@@ -1,0 +1,165 @@
+{
+  "task_no": "T20261230-FLU-001",
+  "schema_loaded": true,
+  "preprocess_completeness": 98.88,
+  "preprocess_passed": true,
+  "preprocess_threshold": 70.0,
+  "counts": {
+    "persons": 40,
+    "cases": 16,
+    "venues": 10,
+    "tracks": 71,
+    "contacts": 36,
+    "lab_results": 39,
+    "epi_paragraphs": 64
+  },
+  "cases": [
+    "C20260401",
+    "C20260402",
+    "C20260403",
+    "C20260404",
+    "C20260405",
+    "C20260406",
+    "C20260407",
+    "C20260408",
+    "C20260409",
+    "C20260410",
+    "C20260411",
+    "C20260412",
+    "C20260413",
+    "C20260414",
+    "C20260415",
+    "C20260416"
+  ],
+  "lab_summary": {
+    "NEGATIVE": 23,
+    "POSITIVE": 16
+  },
+  "raw_case_case_overlap_pairs": 29,
+  "expected_links": 14,
+  "peer_overlap_pairs": 15,
+  "peer_pairs": [
+    "C20260402->C20260403",
+    "C20260402->C20260404",
+    "C20260402->C20260405",
+    "C20260402->C20260406",
+    "C20260402->C20260416",
+    "C20260403->C20260404",
+    "C20260403->C20260405",
+    "C20260403->C20260406",
+    "C20260403->C20260416",
+    "C20260404->C20260405",
+    "C20260404->C20260406",
+    "C20260404->C20260416",
+    "C20260405->C20260406",
+    "C20260405->C20260416",
+    "C20260406->C20260416"
+  ],
+  "expected_all_ok": true,
+  "expected_checks": [
+    {
+      "link": "C20260401->C20260402",
+      "incubation": true,
+      "infectious": true,
+      "contact": true,
+      "overlap": true
+    },
+    {
+      "link": "C20260401->C20260403",
+      "incubation": true,
+      "infectious": true,
+      "contact": true,
+      "overlap": true
+    },
+    {
+      "link": "C20260401->C20260404",
+      "incubation": true,
+      "infectious": true,
+      "contact": true,
+      "overlap": true
+    },
+    {
+      "link": "C20260401->C20260405",
+      "incubation": true,
+      "infectious": true,
+      "contact": true,
+      "overlap": true
+    },
+    {
+      "link": "C20260401->C20260406",
+      "incubation": true,
+      "infectious": true,
+      "contact": true,
+      "overlap": true
+    },
+    {
+      "link": "C20260401->C20260416",
+      "incubation": true,
+      "infectious": true,
+      "contact": true,
+      "overlap": true
+    },
+    {
+      "link": "C20260401->C20260412",
+      "incubation": true,
+      "infectious": true,
+      "contact": true,
+      "overlap": true
+    },
+    {
+      "link": "C20260402->C20260407",
+      "incubation": true,
+      "infectious": true,
+      "contact": true,
+      "overlap": true
+    },
+    {
+      "link": "C20260403->C20260408",
+      "incubation": true,
+      "infectious": true,
+      "contact": true,
+      "overlap": true
+    },
+    {
+      "link": "C20260404->C20260409",
+      "incubation": true,
+      "infectious": true,
+      "contact": true,
+      "overlap": true
+    },
+    {
+      "link": "C20260404->C20260410",
+      "incubation": true,
+      "infectious": true,
+      "contact": true,
+      "overlap": true
+    },
+    {
+      "link": "C20260410->C20260411",
+      "incubation": true,
+      "infectious": true,
+      "contact": true,
+      "overlap": true
+    },
+    {
+      "link": "C20260410->C20260414",
+      "incubation": true,
+      "infectious": true,
+      "contact": true,
+      "overlap": true
+    },
+    {
+      "link": "C20260412->C20260413",
+      "incubation": true,
+      "infectious": true,
+      "contact": true,
+      "overlap": true
+    }
+  ],
+  "unlinked_cases": [
+    "C20260415"
+  ],
+  "C015_case_overlaps": [],
+  "cases_without_positive": [],
+  "reference_errors": []
+}

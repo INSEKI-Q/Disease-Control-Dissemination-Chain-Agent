@@ -1,0 +1,68 @@
+{
+  "task_no": "T20261230-FLU-001",
+  "batch_id": "IB-20261230-FLU-001",
+  "disease_code": "INFLUENZA",
+  "synthetic": true,
+  "files": {
+    "人员信息.csv": {
+      "rows": 40
+    },
+    "病例数据.xlsx": {
+      "rows": 16,
+      "sheet": "病例个案表"
+    },
+    "场所台账.xlsx": {
+      "rows": 10,
+      "sheet": "场所表"
+    },
+    "活动轨迹.csv": {
+      "rows": 71
+    },
+    "密切接触记录.csv": {
+      "rows": 36
+    },
+    "实验室检测.pdf": {
+      "rows": 39,
+      "converted_by": "Microsoft Word COM from generated DOCX"
+    },
+    "流调笔录.docx": {
+      "paragraphs": 64,
+      "cases": 16
+    },
+    "agent-input.json": {
+      "derived": true
+    },
+    "expected_links.json": {
+      "ground_truth_links": 14,
+      "unlinked_cases": [
+        "C20260415"
+      ]
+    },
+    "推理链参考答案.md": {
+      "purpose": "设计基准参考答案、逐条证据与排除逻辑"
+    },
+    "README.md": {
+      "purpose": "数据集说明、使用方法、规则与校验摘要"
+    },
+    "validation_report.json": {
+      "purpose": "schema/外键/时间窗/重叠/基准链校验结果"
+    },
+    "generate_dataset.py": {
+      "purpose": "数据生成脚本，可复现或修改场景"
+    },
+    "validate_dataset.py": {
+      "purpose": "独立校验脚本"
+    }
+  },
+  "validation_summary": {
+    "preprocess_completeness": 98.88,
+    "preprocess_passed": true,
+    "raw_case_case_overlap_pairs": 29,
+    "expected_links": 14,
+    "peer_overlap_pairs": 15,
+    "expected_all_ok": true,
+    "unlinked_cases": [
+      "C20260415"
+    ]
+  }
+}

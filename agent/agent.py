@@ -62,6 +62,12 @@ def main(argv=None) -> int:
         default=5,
         help="知识库返回条数上限（默认 5）",
     )
+    parser.add_argument(
+        "--context-max-tokens",
+        type=int,
+        default=None,
+        help="可选：覆盖上下文 token 上限；超大数据集可设为 32000，默认沿用 8000",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -100,6 +106,7 @@ def main(argv=None) -> int:
             input_data,
             llm_call=model,
             max_steps=args.max_steps,
+            context_max_tokens=args.context_max_tokens,
             quality_out=quality_report,
             knowledge_hits=knowledge_hits,
         )
