@@ -2714,6 +2714,99 @@ dialog.workspace-dialog {
   }
 }
 
+/* v18.1: per-task uploaded dataset preview and full candidate links. */
+.inference-data-summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin-bottom: 12px;
+  padding: 8px 11px;
+  color: #49677d;
+  background: #f2f9fd;
+  border: 1px solid #d0e3ef;
+  border-left: 3px solid #4b91b8;
+  border-radius: 3px;
+  font-size: 10px;
+}
+
+.inference-data-summary strong { color: #2c5e7d; font-size: 10px; }
+.inference-data-summary span { color: #486b83; }
+.inference-data-summary small { margin-left: auto; color: #8a9baa; font-size: 9px; }
+
+.inferred-links-section {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.inferred-link-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 520px;
+  overflow: auto;
+  padding-right: 3px;
+}
+
+.inferred-link-item {
+  padding: 9px 11px 10px;
+  background: #fbfdff;
+  border: 1px solid #dbe7f0;
+  border-left: 3px solid #4b8fb5;
+  border-radius: 3px;
+}
+
+.inferred-link-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
+
+.inferred-link-head strong {
+  color: #2e5570;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.inferred-link-head span {
+  color: #7d91a2;
+  font-size: 9px;
+}
+
+.inferred-link-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+  color: #7f92a3;
+  font-size: 9px;
+}
+
+.inferred-link-item p {
+  margin: 5px 0 3px;
+  color: #4e6579;
+  font-size: 10px;
+  line-height: 1.65;
+}
+
+.inferred-link-item small {
+  display: block;
+  color: #7890a3;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.empty-preview span {
+  display: block;
+  margin-top: 5px;
+  color: #8a9baa;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
 .workspace-dialog-bar {
   display: flex;
   align-items: center;

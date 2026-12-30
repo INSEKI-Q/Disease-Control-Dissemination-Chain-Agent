@@ -192,6 +192,10 @@ read_only、timeout_seconds、max_retries
 
 `query_overlap` 的 `source_case_no`、`target_case_no`、`venue_code`、`exposure_start`、`exposure_end`、`evidence_refs` 与候选链同名字段直接对齐。`check_rules` 的 `matchedRules` 要转写到候选链 `rule_hits`，`riskLevel` 要转写到候选链 `risk_level` 或主链 `final_risk_level`；`riskScore` 没有最终输出字段。`final_risk_level` 只允许 HIGH/GENERAL，而工具可能返回 UNKNOWN。详细字段对齐和差异见 [docs/规则与图计算工具.md](docs/规则与图计算工具.md)。
 
+### 工具预算与最终输出
+
+`run_agent` 会为最终 `action=final` 和至多 3 次可信度评分预留步数，工具查询阶段通常只使用约三分之二的 `max_steps`。预算用尽后，编排器在上下文中移除规则/图工具并明确要求直接输出 final；如果模型仍返回 `action=tool_call`，该调用不会执行，只回填“必须最终输出/必须评分”的提示，避免大模型把全部步数耗在重复 `query_overlap` / `check_rules` 上。大上下文多病例数据建议传入 `--max-steps 30 --context-max-tokens 32000`。
+
 ### 传播链可信度评分门禁
 
 `llm/orchestrator.py` 在模型输出 `action=final` 后，会**强制追加一轮大模型调用**，要求模型调用 `evaluate_chain_confidence`（`params={}`）。真正的待评分结果由编排器保存在 `pending_result` 中，工具不能接受模型自造分数。
@@ -216,11 +220,11 @@ read_only、timeout_seconds、max_retries
 ```python
 client = OpenAI(api_key=api_key, base_url=base_url)
 response = client.chat.completions.create(
-    model=model, messages=messages, temperature=0.1, max_tokens=4096,
+    model=model, messages=messages, temperature=0.1, max_tokens=8192,
 )
 ```
 
-环境变量：`LLM_API_KEY`（必填）、`LLM_BASE_URL`（默认 `https://api.deepseek.com/v1`）、`LLM_MODEL`（默认 `deepseek-chat`）、`LLM_TEMPERATURE`、`LLM_MAX_TOKENS`。
+环境变量：`LLM_API_KEY`（必填）、`LLM_BASE_URL`（默认 `https://api.deepseek.com/v1`）、`LLM_MODEL`（默认 `deepseek-chat`）、`LLM_TEMPERATURE`、`LLM_MAX_TOKENS`（默认 8192，多候选完整 JSON 需要更长输出）。
 
 `output/result.py` 解析模型 JSON，用输出 Schema 校验候选链/主链建议，并检查 `task_no`、病例/场所引用、时间顺序和候选链编号是否重复。
 
@@ -248,7 +252,19 @@ $env:LLM_MODEL = "deepseek-chat"
 python agent.py --input examples/demo_input.json --output runs/output.json
 ```
 
-本次没有 API Key，真实模型未实际调用；OpenAI SDK 调用参数用 mock 客户端测试过。
+大上下文多病例数据集建议同时提高上下文和步数上限，例如完整流感数据集：
+
+```powershell
+python agent.py `
+  --input ../datasets/full-influenza-202612/agent-input.json `
+  --context-max-tokens 32000 `
+  --max-steps 30 `
+  --knowledge-query "流感 潜伏期 传染期 临床表现" `
+  --output runs/full-influenza-output.json `
+  --quality-output runs/full-influenza-quality.json
+```
+
+仓库不包含任何真实 API Key；真实密钥通过 `LLM_API_KEY` 环境变量或本机被忽略的 `agent/.llm_api_key.local` 提供。当前环境已用真实 DeepSeek 接口验证完整数据集可返回 14 条候选链并通过可信度评分。
 
 ## 测试
 
@@ -256,7 +272,7 @@ python agent.py --input examples/demo_input.json --output runs/output.json
 python -m unittest discover -s tests -t . -v
 ```
 
-当前 **91 个测试通过**，包括：
+当前 **104 个测试通过**，包括：
 
 - 输入模板与 JSON Schema 校验；
 - 提示词模板选择、变量填充、知识片段可选、工具清单可选；
@@ -270,6 +286,7 @@ python -m unittest discover -s tests -t . -v
 - 模块8：参数`KB-4001`、目录损坏/无命中兜底`KB-5001`路径、新增条目文件自动生效、CLI知识查询；
 - `examples/scenarios/` 中 23 个不同情况的 JSON 输入文件（完整、重复、可选缺失、缺必须资料、类型/时间/引用错误、低完整度、非法 JSON 等）；
 - OpenAI SDK 参数、环境变量、最大步数和最终结果引用校验。
+- 工具预算预留最终输出/评分步数、最终阶段拒绝额外工具调用。
 
 ## Prompt 来源
 

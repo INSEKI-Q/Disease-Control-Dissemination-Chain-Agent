@@ -7,6 +7,11 @@ import com.zhanghanwen.epidemicchain.auth.security.LoginUser;
 import com.zhanghanwen.epidemicchain.auth.security.SecurityUtils;
 import com.zhanghanwen.epidemicchain.common.api.Result;
 import com.zhanghanwen.epidemicchain.common.exception.AuthException;
+import com.zhanghanwen.epidemicchain.importing.parser.DocumentBlock;
+import com.zhanghanwen.epidemicchain.importing.parser.ImportFileParser;
+import com.zhanghanwen.epidemicchain.importing.parser.ParsedDataset;
+import com.zhanghanwen.epidemicchain.importing.parser.ParsedDocument;
+import com.zhanghanwen.epidemicchain.importing.parser.ParsedImport;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -50,6 +55,7 @@ public class WorkbenchController {
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
     private final AuditLogService auditLogService;
+    private final ImportFileParser importFileParser;
 
     private static final Set<String> AUDIT_IGNORED_TASK_FIELDS = Set.of("versionNo", "files", "updated");
 
@@ -74,6 +80,72 @@ public class WorkbenchController {
             tasks.removeIf(task -> !user.getUsername().equals(String.valueOf(task.get("assignedTo"))));
         }
         return Result.success(tasks);
+    }
+
+    /**
+     * 读取指定任务自己的上传文件，返回可预览结构以及可供 Agent 使用的七类解析结果。
+     * 普通用户仍只能读取推送给自己的任务；不会读取其他任务的文件。
+     */
+    @GetMapping("/tasks/{taskId}/dataset")
+    public Result<Map<String, Object>> getTaskDataset(@PathVariable String taskId) {
+        LoginUser user = SecurityUtils.currentUser();
+        requireTaskAccess(user, taskId);
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT id, file_name, kind, label, content, size_bytes, uploaded_by, "
+                        + "DATE_FORMAT(created_at, '%Y-%m-%dT%H:%i:%s') AS created_at_text "
+                        + "FROM workbench_task_file WHERE task_id = ? ORDER BY created_at, id",
+                taskId
+        );
+        List<Map<String, Object>> files = new ArrayList<>();
+        List<Map<String, Object>> warnings = new ArrayList<>();
+        for (Map<String, Object> row : rows) {
+            String fileId = String.valueOf(row.get("id"));
+            String name = String.valueOf(row.get("file_name"));
+            String kind = row.get("kind") == null ? "txt" : String.valueOf(row.get("kind"));
+            Map<String, Object> file = new LinkedHashMap<>();
+            file.put("id", fileId);
+            file.put("name", name);
+            file.put("kind", kind);
+            file.put("label", row.get("label"));
+            file.put("sizeBytes", row.get("size_bytes"));
+            file.put("uploadedBy", row.get("uploaded_by"));
+            file.put("createdAt", row.get("created_at_text"));
+            try {
+                Object rawContent = row.get("content");
+                if (!(rawContent instanceof byte[] bytes) || bytes.length == 0) {
+                    throw new IllegalArgumentException("文件内容为空或尚未上传");
+                }
+                ParsedImport parsed = importFileParser.parse(kind, bytes);
+                List<Map<String, Object>> datasets = datasetPayload(parsed);
+                List<Map<String, Object>> documents = documentPayload(parsed);
+                file.put("datasets", datasets);
+                file.put("documents", documents);
+                if (!datasets.isEmpty()) {
+                    file.put("preview", tablePreview(name, datasets));
+                } else if (!documents.isEmpty()) {
+                    file.put("preview", documentPreview(name, documents));
+                } else {
+                    file.put("preview", textPreview(name, List.of("文件已上传，但未解析出可展示的内容。")));
+                }
+            } catch (Exception exception) {
+                String message = exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage();
+                Map<String, Object> warning = new LinkedHashMap<>();
+                warning.put("fileId", fileId);
+                warning.put("fileName", name);
+                warning.put("message", message);
+                warnings.add(warning);
+                file.put("parseError", message);
+                file.put("datasets", List.of());
+                file.put("documents", List.of());
+                file.put("preview", textPreview(name, List.of("文件已上传，但当前无法解析预览：" + message)));
+            }
+            files.add(file);
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("taskId", taskId);
+        result.put("files", files);
+        result.put("warnings", warnings);
+        return Result.success(result);
     }
 
     @PostMapping("/tasks")
@@ -247,7 +319,161 @@ public class WorkbenchController {
     }
 
     private boolean canEditTaskFiles(LoginUser user) {
-        return user.getPermissions().stream().anyMatch(FILE_EDITOR_PERMISSIONS::contains);
+        return GLOBAL_VIEW_USERS.contains(user.getUsername())
+                || user.getPermissions().stream().anyMatch(FILE_EDITOR_PERMISSIONS::contains);
+    }
+
+    private void requireTaskAccess(LoginUser user, String taskId) {
+        if (taskId == null || taskId.isBlank()) {
+            throw new AuthException("WORKBENCH-4000", "任务缺少 id");
+        }
+        List<String> rows = jdbcTemplate.queryForList(
+                "SELECT task_json FROM workbench_task WHERE id = ?", String.class, taskId
+        );
+        if (rows.isEmpty()) {
+            throw new AuthException("WORKBENCH-4040", "任务不存在");
+        }
+        try {
+            Map<String, Object> task = objectMapper.readValue(
+                    rows.get(0), new TypeReference<Map<String, Object>>() {}
+            );
+            if (!GLOBAL_VIEW_USERS.contains(user.getUsername())
+                    && !user.getUsername().equals(String.valueOf(task.get("assignedTo")))) {
+                throw new AuthException(AuthException.FORBIDDEN, "无权限查看该任务文件");
+            }
+        } catch (AuthException exception) {
+            throw exception;
+        } catch (Exception exception) {
+            throw new AuthException("WORKBENCH-5000", "任务文件读取失败");
+        }
+    }
+
+    private List<Map<String, Object>> datasetPayload(ParsedImport parsed) {
+        List<Map<String, Object>> datasets = new ArrayList<>();
+        for (ParsedDataset dataset : parsed.datasets()) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("dataType", dataset.dataType());
+            item.put("label", dataset.label());
+            item.put("sheetName", dataset.sheetName());
+            item.put("columns", dataset.headers());
+            item.put("rows", dataset.rows());
+            datasets.add(item);
+        }
+        return datasets;
+    }
+
+    private List<Map<String, Object>> documentPayload(ParsedImport parsed) {
+        List<Map<String, Object>> documents = new ArrayList<>();
+        for (ParsedDocument document : parsed.documents()) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("documentType", document.documentType());
+            List<Map<String, Object>> blocks = new ArrayList<>();
+            for (DocumentBlock block : document.blocks()) {
+                Map<String, Object> value = new LinkedHashMap<>();
+                value.put("paragraphNo", block.paragraphNo());
+                value.put("pageNo", block.pageNo());
+                value.put("text", block.text());
+                blocks.add(value);
+            }
+            item.put("blocks", blocks);
+            documents.add(item);
+        }
+        return documents;
+    }
+
+    private Map<String, Object> tablePreview(String name, List<Map<String, Object>> datasets) {
+        List<Map<String, Object>> sheets = new ArrayList<>();
+        for (Map<String, Object> dataset : datasets) {
+            Map<String, Object> sheet = new LinkedHashMap<>();
+            String sheetName = dataset.get("sheetName") == null ? String.valueOf(dataset.get("label")) : String.valueOf(dataset.get("sheetName"));
+            sheet.put("name", sheetName);
+            List<String> columns = castStringList(dataset.get("columns"));
+            sheet.put("columns", columns);
+            List<Map<String, String>> rows = castRowList(dataset.get("rows"));
+            List<List<String>> arrays = new ArrayList<>();
+            for (Map<String, String> row : rows) {
+                List<String> cells = new ArrayList<>();
+                for (String column : columns) {
+                    cells.add(row.get(column) == null ? "" : row.get(column));
+                }
+                arrays.add(cells);
+            }
+            sheet.put("rows", arrays);
+            sheets.add(sheet);
+        }
+        Map<String, Object> preview = new LinkedHashMap<>();
+        preview.put("type", "table");
+        preview.put("title", name);
+        preview.put("sheets", sheets);
+        return preview;
+    }
+
+    private Map<String, Object> documentPreview(String name, List<Map<String, Object>> documents) {
+        List<Map<String, Object>> paragraphs = new ArrayList<>();
+        for (Map<String, Object> document : documents) {
+            List<Map<String, Object>> blocks = castBlockList(document.get("blocks"));
+            paragraphs.addAll(blocks);
+        }
+        Map<String, Object> preview = new LinkedHashMap<>();
+        preview.put("type", "text");
+        preview.put("title", name);
+        preview.put("paragraphs", paragraphs);
+        return preview;
+    }
+
+    private Map<String, Object> textPreview(String name, List<String> lines) {
+        List<Map<String, Object>> paragraphs = new ArrayList<>();
+        for (String line : lines) {
+            Map<String, Object> paragraph = new LinkedHashMap<>();
+            paragraph.put("text", line);
+            paragraphs.add(paragraph);
+        }
+        Map<String, Object> preview = new LinkedHashMap<>();
+        preview.put("type", "text");
+        preview.put("title", name);
+        preview.put("paragraphs", paragraphs);
+        return preview;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<String> castStringList(Object value) {
+        return value instanceof List<?> list
+                ? list.stream().map(item -> item == null ? "" : String.valueOf(item)).toList()
+                : List.of();
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, String>> castRowList(Object value) {
+        if (!(value instanceof List<?> list)) {
+            return List.of();
+        }
+        List<Map<String, String>> rows = new ArrayList<>();
+        for (Object item : list) {
+            if (item instanceof Map<?, ?> map) {
+                Map<String, String> row = new LinkedHashMap<>();
+                for (Map.Entry<?, ?> entry : map.entrySet()) {
+                    row.put(String.valueOf(entry.getKey()), entry.getValue() == null ? null : String.valueOf(entry.getValue()));
+                }
+                rows.add(row);
+            }
+        }
+        return rows;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> castBlockList(Object value) {
+        if (!(value instanceof List<?> list)) {
+            return List.of();
+        }
+        List<Map<String, Object>> blocks = new ArrayList<>();
+        for (Object item : list) {
+            if (item instanceof Map<?, ?> map) {
+                Map<String, Object> block = new LinkedHashMap<>();
+                map.forEach((key, val) -> block.put(String.valueOf(key), val));
+                blocks.add(block);
+            }
+        }
+        return blocks;
     }
 
     private void recordTaskCreated(LoginUser user, String taskId, Map<String, Object> task) {

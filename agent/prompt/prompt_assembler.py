@@ -77,6 +77,10 @@ result 必须符合以下结构：
 - 如果 source_case_no 非空，不能等于 target_case_no。
 - 主链建议的 link_no、exposure_event_no、source_candidate_no、expert_approved_by 是终审或正式写入后才有的字段，demo 中必须为 null。
 - 没有可生成的候选链或主链建议时返回空数组，不要为了凑数编造链路。
+- candidate_links 应去重后保留全部证据充分的候选链，不要只返回第一条；同一 target_case_no 在同一场所、同一暴露时段的重复候选只保留一条。
+- confirmed_links 只保留最可能的主导传播链建议，最多 3 条，供人工初审/终审主流程使用；不要把全部 candidate_links 重复复制进 confirmed_links。
+- model_reason 和 evidence_summary 要简洁准确，每条不超过 120 个汉字，不要复述大段输入或知识库原文。
+- 单次输出必须保持为完整、可解析的 JSON；如候选较多，优先压缩理由和证据文字，不要截断 JSON。
 """.strip()
 
 

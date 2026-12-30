@@ -32,7 +32,7 @@ def call_llm(messages):
     - LLM_BASE_URL：OpenAI 兼容地址，默认 https://api.deepseek.com/v1
     - LLM_MODEL：模型名，默认 deepseek-chat
     - LLM_TEMPERATURE：温度，默认 0.1
-    - LLM_MAX_TOKENS：最大输出 token，默认 4096
+    - LLM_MAX_TOKENS：最大输出 token，默认 8192（大数据集多候选链需要更长 JSON）
     """
     api_key = os.getenv("LLM_API_KEY", "").strip() or _local_api_key()
     if not api_key:
@@ -46,7 +46,7 @@ def call_llm(messages):
         model=os.getenv("LLM_MODEL", DEFAULT_MODEL),
         messages=messages,
         temperature=float(os.getenv("LLM_TEMPERATURE", "0.1")),
-        max_tokens=int(os.getenv("LLM_MAX_TOKENS", "4096")),
+        max_tokens=int(os.getenv("LLM_MAX_TOKENS", "8192")),
     )
     content = response.choices[0].message.content
     if not content:

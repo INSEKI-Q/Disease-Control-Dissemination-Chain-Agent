@@ -27,6 +27,10 @@ from tools.tool_template import ToolTemplate
 
 MAX_STEPS = 10
 MAX_SCORE_ATTEMPTS = 3
+FINAL_PHASE_MESSAGE = (
+    "工具查询阶段已结束，已没有剩余的工具调用预算。请立即基于输入数据和已完成的工具结果，"
+    "输出 action=final 的最终结果；不要调用工具，也不要输出任何解释。"
+)
 
 
 def _copy_quality(target: dict | None, confidence: dict, attempts: int, passed: bool):
@@ -115,15 +119,37 @@ def run_agent(
     pending_result = None
     last_confidence = None
     score_attempts = 0
+    finalization_announced = False
+    # Reserve enough calls for final output plus up to all confidence retries.
+    # For a 30-step large-dataset run, cap tool exploration at about two thirds
+    # of the budget; otherwise the model can consume every step on repeated
+    # query/check_rules calls and never produce a candidate result.
+    final_reserve = 2 * max_score_attempts
+    tool_step_limit = 1 if max_steps == 1 else max(
+        1,
+        min(max_steps - final_reserve, int(max_steps * 0.65)),
+    )
 
     for step in range(1, max_steps + 1):
+        finalization_phase = step > tool_step_limit
+        if finalization_phase and pending_result is None and not finalization_announced:
+            if history_messages and history_messages[-1].get("role") == "user":
+                history_messages[-1]["content"] += "\n\n" + FINAL_PHASE_MESSAGE
+            else:
+                history_messages.append({"role": "user", "content": FINAL_PHASE_MESSAGE})
+            finalization_announced = True
+        context_tool_templates = all_templates
+        if finalization_phase:
+            # In the final phase only the mandatory confidence gate remains
+            # available after a final result has been produced.
+            context_tool_templates = [confidence_template] if pending_result is not None else []
         context = build_context(
             task_no=input_data["task_no"],
             task_type=task_type,
             input_bundle=input_data,
             history_messages=history_messages,
             knowledge_hits=knowledge_hits,
-            tool_templates=all_templates,
+            tool_templates=context_tool_templates,
             max_tokens=context_max_tokens,
         )
         raw = llm_call(context["messages"])
@@ -139,6 +165,23 @@ def run_agent(
                 raise ValueError(f"模型请求了不存在的工具：{tool_name}")
             if not isinstance(params, dict):
                 raise ValueError("tool_call.params 必须是对象")
+            if finalization_phase and not (
+                    tool_name == CONFIDENCE_TOOL_ID and pending_result is not None):
+                # Mechanically enforce finalization even if the model ignores
+                # the instruction and still returns a tool_call.
+                history_messages.append({"role": "assistant", "content": raw})
+                if pending_result is None:
+                    history_messages.append({"role": "user", "content": FINAL_PHASE_MESSAGE})
+                else:
+                    history_messages.append({
+                        "role": "user",
+                        "content": (
+                            "必须调用工具 evaluate_chain_confidence，对上一轮 final.result 的 "
+                            "candidate_links 和 confirmed_links 做可信度评分。params 传 {}；"
+                            "只输出 tool_call JSON，不要输出 final。"
+                        ),
+                    })
+                continue
             try:
                 tool_result = tool_map[tool_name](**params)
             except ToolException as exc:
@@ -159,6 +202,16 @@ def run_agent(
                 "tool_id": tool_name,
                 "data": tool_result,
             }]))
+            remaining_tool_steps = max(0, tool_step_limit - step)
+            if remaining_tool_steps > 0:
+                history_messages[-1]["content"] += (
+                    f"\n\n提示：工具查询阶段还可继续 {remaining_tool_steps} 步；"
+                    "请优先完成最关键核对，并预留最终输出。"
+                )
+            else:
+                history_messages[-1]["content"] += (
+                    "\n\n提示：下一步必须进入最终输出，输出 action=final。"
+                )
 
             # 可信度评分工具是硬门禁；其他工具只按普通工具回填处理。
             if tool_name == CONFIDENCE_TOOL_ID:

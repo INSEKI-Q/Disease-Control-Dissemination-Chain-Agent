@@ -572,6 +572,8 @@ Authorization: Bearer <登录返回的 token>
 
 前端任务工作区的 `POST /api/workbench/tasks` 会在同一事务内比较修改前/后任务 JSON，写入 `module=TASK` 审计（`TASK_CREATE`、`TASK_PUSH_FINAL_REVIEW`、`TASK_FINAL_APPROVED`、`TASK_RERUN_AI_INFERENCE`、`TASK_DISPOSITION_COMPLETED`、`TASK_UPDATE_WARNING_SIGNAL`、`TASK_COMPLETION`、`TASK_UPDATE_CONTACT_FOLLOW_UP` 等），并在 afterJson 中保留 changedFields、来源/请求、版本号和被修改字段的前后值（大对象会截断）；任务文件上传/删除分别写 `TASK_ADD_FILE` / `TASK_DELETE_FILE`。`GET /api/workbench/tasks` 会为每个任务附带数据库 `updatedAt`（`yyyy-MM-ddTHH:mm:ss`），供前端按更新时间排序。
 
+任务文件预览与数据集：`GET /api/workbench/tasks/{taskId}/dataset` 只读取当前任务在 `workbench_task_file` 中的文件，使用 `ImportFileParser` 解析后返回 `files[]{id,name,kind,label,sizeBytes,preview,datasets,documents}` 和 `warnings[]`。CSV/XLSX 的 `preview.type=table`（含 `sheets`），PDF/DOCX 返回正文 `blocks`；`datasets[].dataType` 为 person / case / venue / track / contact / lab，`datasets[].rows` 是对象数组，供前端生成 Agent 输入。接口校验任务归属：admin/data_admin 可读取全部任务，普通用户只能读取 `assignedTo` 为当前用户的任务，未分配任务返回 403。任务文件上传/删除除原 `data:import`、初审、终审权限外，也允许 admin / data_admin；上传的 `WF-*` 文件内容与任务 JSON 文件清单一并保存。
+
 前端统计分析中的预警规则参数、演示人口基数配置通过 `POST /api/audit/logs` 以当前登录用户追加 `ALERT_RULE_SETTINGS_UPDATE`、`POPULATION_BASE_UPDATE` 审计；病例报告列表导出记录 `CASE_REPORT_EXPORT`。
 
 ## 8. 认证与权限处理

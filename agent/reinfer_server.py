@@ -29,7 +29,9 @@ from privacy import sanitize_agent_input
 AGENT_DIR = Path(__file__).resolve().parent
 PORT = 8100
 MAX_BODY_BYTES = 20 * 1024 * 1024
-MAX_AGENT_SECONDS = 240
+MAX_AGENT_SECONDS = int(os.getenv("AGENT_TIMEOUT_SECONDS", "600"))
+AGENT_CONTEXT_MAX_TOKENS = int(os.getenv("AGENT_CONTEXT_MAX_TOKENS", "32000"))
+AGENT_MAX_STEPS = int(os.getenv("AGENT_MAX_STEPS", "30"))
 
 
 KNOWLEDGE_QUERIES = {
@@ -130,6 +132,8 @@ class ReinferHandler(BaseHTTPRequestHandler):
                 "--quality-output", str(quality_path),
                 "--knowledge-query", knowledge_query,
                 "--knowledge-top-k", "5",
+                "--context-max-tokens", str(AGENT_CONTEXT_MAX_TOKENS),
+                "--max-steps", str(AGENT_MAX_STEPS),
             ]
             try:
                 completed = subprocess.run(

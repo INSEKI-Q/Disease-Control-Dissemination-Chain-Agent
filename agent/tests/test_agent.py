@@ -229,6 +229,52 @@ class AgentLoopTests(unittest.TestCase):
                 echo=lambda text: None,
             )
 
+    def test_tool_budget_reserves_steps_for_final_and_confidence(self):
+        calls = []
+        replies = [self.tool_call] * 4 + [self.final, self.confidence_call]
+
+        def fake_llm(messages):
+            calls.append(copy.deepcopy(messages))
+            return replies.pop(0)
+
+        result = run_agent(
+            self.input_data,
+            llm_call=fake_llm,
+            tools=self.tools,
+            max_steps=10,
+            echo=lambda text: None,
+        )
+        self.assertEqual(result["task_no"], self.input_data["task_no"])
+        self.assertEqual(len(calls), 6)
+        self.assertIn("工具查询阶段已结束", calls[4][-1]["content"])
+        self.assertIn("必须调用工具 evaluate_chain_confidence", calls[5][-1]["content"])
+
+    def test_final_phase_rejects_extra_tool_call_before_final(self):
+        calls = []
+        executed = []
+
+        def lookup(value):
+            executed.append(value)
+            return {"value": value, "found": True}
+
+        replies = [self.tool_call] * 4 + [self.tool_call, self.final, self.confidence_call]
+
+        def fake_llm(messages):
+            calls.append(copy.deepcopy(messages))
+            return replies.pop(0)
+
+        result = run_agent(
+            self.input_data,
+            llm_call=fake_llm,
+            tools={"lookup": lookup},
+            max_steps=10,
+            echo=lambda text: None,
+        )
+        self.assertEqual(result["task_no"], self.input_data["task_no"])
+        self.assertEqual(len(calls), 7)
+        self.assertEqual(len(executed), 4)
+        self.assertIn("已没有剩余的工具调用预算", calls[5][-1]["content"])
+
     def test_final_result_is_validated(self):
         bad = json.loads(self.final)
         bad["result"]["confirmed_links"][0]["link_no"] = "should-be-null"

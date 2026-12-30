@@ -463,6 +463,7 @@
     reportFeedback: null,
     page: "home",
     taskId: null,
+    taskDataset: null,
     wsView: "workspace",
     selectedFile: "result",
     progressHidden: false,
@@ -540,6 +541,8 @@
   let routeMapMarkers = [];
   let routeMapInfoWindow = null;
   let amapLoadPromise = null;
+  const taskDatasetCache = new Map();
+  const taskDatasetLoadPromises = new Map();
   let dashboardMotionFrame = null;
   let dashboardMotionTimer = null;
   let dashboardMotionAnimations = [];
@@ -580,7 +583,7 @@
   }
 
   function canEditTaskFiles() {
-    return hasPerm("data:import") || hasPerm("link:initial_review") || hasPerm("link:final_approve");
+    return hasGlobalTaskView() || hasPerm("data:import") || hasPerm("link:initial_review") || hasPerm("link:final_approve");
   }
 
   function canDispatch() {
@@ -1074,7 +1077,7 @@
               <path d="M9.5 14h2.7l1.2-3.4 2.2 6.8 1.2-3.4h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
             <span>流调传播链智能研判</span>
-            <small class="login-version" title="界面资源版本">v18.0</small>
+            <small class="login-version" title="界面资源版本">v18.1</small>
           </div>
           <h1>登录</h1>
           <form class="login-form" data-form="login-form">
@@ -2934,7 +2937,7 @@
     return task.targetPersonCode || task.targetCase.replace(/^C/, "P");
   }
 
-  function evidenceFrames(task) {
+  function staticEvidenceFrames(task) {
     const p1 = taskSourcePerson(task);
     const p2 = taskTargetPerson(task);
     const tail = task.id.slice(-3);
@@ -3004,8 +3007,244 @@
     };
   }
 
+  function taskDatasetFor(task) {
+    const dataset = state.taskDataset;
+    return dataset && dataset.taskId === task.id ? dataset : null;
+  }
+
+  function datasetFrames(dataset) {
+    const normalized = dataset?.normalized || {};
+    const hasData = ["persons", "cases", "venues", "tracks", "contacts", "lab_results", "epi_records"]
+      .some((key) => Array.isArray(normalized[key]) && normalized[key].length > 0);
+    if (!hasData) return null;
+    const persons = normalized.persons || [];
+    const cases = normalized.cases || [];
+    const venues = normalized.venues || [];
+    const tracks = normalized.tracks || [];
+    const contacts = normalized.contacts || [];
+    const labs = normalized.lab_results || [];
+    const epi = normalized.epi_records || [];
+    return {
+      persons: {
+        title: "人员信息", file: "人员信息.csv",
+        columns: ["person_code", "sex", "age", "occupation", "region_code"],
+        rows: persons.map((p) => [p.person_code, p.sex, p.age, p.occupation, p.region_code]),
+      },
+      cases: {
+        title: "病例个案", file: "病例数据.xlsx · 病例个案表",
+        columns: ["case_no", "case_type", "clinical_severity", "onset_at", "diagnosis_at", "isolation_start_at", "current_status"],
+        rows: cases.map((c) => [c.case_no, c.case_type, c.clinical_severity, c.onset_at, c.diagnosis_at, c.isolation_start_at, c.current_status]),
+      },
+      venue: {
+        title: "场所台账", file: "场所台账.xlsx · 场所表",
+        columns: ["venue_code", "venue_name", "venue_type", "address", "indoor_outdoor", "area_sqm", "ventilation"],
+        rows: venues.map((v) => [v.venue_code, v.venue_name, v.venue_type, v.address, v.indoor_outdoor, v.area_sqm, v.ventilation]),
+      },
+      tracks: {
+        title: "活动轨迹", file: "活动轨迹.csv",
+        columns: ["track_no", "person_code", "person_role", "start_at", "end_at", "time_precision", "venue_code", "activity", "mask_status", "companions", "evidence_type", "certainty"],
+        rows: tracks.map((t) => [t.track_no, t.person_code, t.person_role, t.start_at, t.end_at, t.time_precision, t.venue_code, t.activity, t.mask_status, Array.isArray(t.companions) ? t.companions.join(";") : (t.companions || ""), t.evidence_type, t.certainty]),
+      },
+      contacts: {
+        title: "密切接触记录", file: "密切接触记录.csv",
+        columns: ["contact_no", "case_no", "person_code", "relation", "exposure_start", "exposure_end", "venue_code", "contact_mode", "duration_minutes", "mask_status"],
+        rows: contacts.map((c) => [c.contact_no, c.case_no, c.person_code, c.relation, c.exposure_start, c.exposure_end, c.venue_code, c.contact_mode, c.duration_minutes, c.mask_status]),
+      },
+      labs: {
+        title: "采样检测结果", file: "实验室检测.pdf · 结构化字段",
+        columns: ["sample_no", "person_code", "venue_code", "sample_type", "sample_time", "result", "ct_value"],
+        rows: labs.map((l) => [l.sample_no, l.person_code, l.venue_code, l.sample_type, l.sample_time, l.result, l.ct_value]),
+      },
+      epi: {
+        title: "流调笔录", file: "流调笔录.docx · 段落",
+        columns: ["case_no", "record_type", "interview_at", "paragraph_no", "text"],
+        rows: epi.map((e) => [e.case_no, e.record_type, e.interview_at, e.paragraph_no, e.text]),
+      },
+    };
+  }
+
+  function evidenceFrames(task) {
+    const dataset = taskDatasetFor(task);
+    return (dataset && datasetFrames(dataset)) || staticEvidenceFrames(task);
+  }
+
+  function normalizeDateTime(value) {
+    if (value === null || value === undefined || value === "") return null;
+    let text = String(value).trim();
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(text)) return `${text.replace(" ", "T")}:00+08:00`;
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(text)) return `${text}:00+08:00`;
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(text)) return `${text}+08:00`;
+    return text;
+  }
+
+  function parseLabDocumentRows(file) {
+    const blocks = (Array.isArray(file.documents) ? file.documents : [])
+      .flatMap((document) => Array.isArray(document.blocks) ? document.blocks : [])
+      .map((block) => String(block.text || "").trim());
+    const rows = [];
+    const append = (sampleNo, personCode, venueCode, sampleType, sampleTime, result, ct) => {
+      if (!sampleTime || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(sampleTime)) return;
+      rows.push({
+        sample_no: sampleNo,
+        person_code: personCode,
+        venue_code: venueCode,
+        sample_type: sampleType,
+        sample_time: sampleTime,
+        result,
+        ct_value: /^\d/.test(ct) ? Number(ct) : null,
+      });
+    };
+    blocks.forEach((block, index) => {
+      const base = block.match(/^(LAB-[A-Za-z0-9-]+)\s+([A-Z]\d{5,})\s+(V\d+)\s+([A-Z_]+)\s+(.*)$/i);
+      if (!base) return;
+      const [, sampleNo, personCode, venueCode, sampleType, tail] = base;
+      // PDF text extraction may keep the full sample time in one block.
+      const complete = tail.replace(/\s+/g, " ").match(
+        /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:\d{2}|Z)?)\s+(POSITIVE|NEGATIVE)\s+(\d+(?:\.\d+)?|[—–-])/i,
+      );
+      if (complete) {
+        append(sampleNo, personCode, venueCode, sampleType, complete[1], complete[2].toUpperCase(), complete[3]);
+        return;
+      }
+      // Poppler often splits "2026-12-" and "10T21:00:00+08:00" into adjacent blocks,
+      // with the result column sitting between them. Reassemble the date from the next block.
+      const split = tail.replace(/\s+/g, " ").match(
+        /^(\d{4}-\d{2}-(?:\d{1,2})?)\s+(POSITIVE|NEGATIVE)\s+(\d+(?:\.\d+)?|[—–-])/i,
+      );
+      if (!split) return;
+      for (let next = index + 1; next < blocks.length; next += 1) {
+        if (/^LAB-/i.test(blocks[next])) break;
+        const continuation = blocks[next].match(/^(\d{0,2}T\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:\d{2}|Z)?)$/);
+        if (!continuation) continue;
+        append(sampleNo, personCode, venueCode, sampleType, `${split[1]}${continuation[1]}`,
+          split[2].toUpperCase(), split[3]);
+        break;
+      }
+    });
+    return rows;
+  }
+
+  function parseEpiDocumentRows(file) {
+    const blocks = (Array.isArray(file.documents) ? file.documents : [])
+      .flatMap((document) => Array.isArray(document.blocks) ? document.blocks : []);
+    const rows = [];
+    let currentCase = null;
+    blocks.forEach((block) => {
+      const text = String(block.text || "").trim();
+      const caseMatch = text.match(/病例\s+([A-Z]\d{6,})/);
+      if (caseMatch) currentCase = caseMatch[1];
+      const match = text.match(/record_type=([^｜|]+)[｜|]interview_at=([^｜|]+)[｜|]paragraph_no=(\d+)[：:](.*)/);
+      if (!match || !currentCase) return;
+      rows.push({
+        case_no: currentCase,
+        record_type: match[1].trim(),
+        interview_at: normalizeDateTime(match[2].trim()),
+        paragraph_no: Number(match[3]),
+        text: match[4].trim(),
+      });
+    });
+    return rows;
+  }
+
+  function normalizeTaskDataset(data) {
+    const normalized = { persons: [], cases: [], venues: [], tracks: [], contacts: [], lab_results: [], epi_records: [] };
+    const num = (value) => {
+      if (value === null || value === undefined || value === "") return null;
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : null;
+    };
+    const list = (value) => {
+      if (Array.isArray(value)) return value.filter(Boolean);
+      if (!value) return [];
+      return String(value).split(/[;,；，、]/).map((item) => item.trim()).filter(Boolean);
+    };
+    (Array.isArray(data?.files) ? data.files : []).forEach((file) => {
+      (Array.isArray(file.datasets) ? file.datasets : []).forEach((dataset) => {
+        (Array.isArray(dataset.rows) ? dataset.rows : []).forEach((row) => {
+          const type = String(dataset.dataType || "").toLowerCase();
+          if (type === "person") {
+            normalized.persons.push({
+              person_code: row.person_code || null, sex: row.sex || null, age: num(row.age),
+              occupation: row.occupation || null, region_code: row.region_code || null,
+            });
+          } else if (type === "case") {
+            normalized.cases.push({
+              case_no: row.case_no || null, case_type: row.case_type || null,
+              clinical_severity: row.clinical_severity || null,
+              onset_at: normalizeDateTime(row.onset_at), diagnosis_at: normalizeDateTime(row.diagnosis_at),
+              isolation_start_at: normalizeDateTime(row.isolation_start_at), current_status: row.current_status || null,
+            });
+          } else if (type === "venue") {
+            normalized.venues.push({
+              venue_code: row.venue_code || null, venue_name: row.venue_name || null,
+              venue_type: row.venue_type || null, address: row.address || null,
+              indoor_outdoor: row.indoor_outdoor || null, area_sqm: num(row.area_sqm), ventilation: row.ventilation || null,
+            });
+          } else if (type === "track") {
+            normalized.tracks.push({
+              track_no: row.track_no || null, person_code: row.person_code || null,
+              person_role: row.person_role || null, start_at: normalizeDateTime(row.start_at),
+              end_at: normalizeDateTime(row.end_at), time_precision: row.time_precision || null,
+              venue_code: row.venue_code || null, activity: row.activity || null,
+              mask_status: row.mask_status || null, companions: list(row.companions),
+              evidence_type: row.evidence_type || null, certainty: row.certainty || null,
+            });
+          } else if (type === "contact") {
+            normalized.contacts.push({
+              contact_no: row.contact_no || null, case_no: row.case_no || null,
+              person_code: row.person_code || null, relation: row.relation || null,
+              exposure_start: normalizeDateTime(row.exposure_start), exposure_end: normalizeDateTime(row.exposure_end),
+              venue_code: row.venue_code || null, contact_mode: row.contact_mode || null,
+              duration_minutes: num(row.duration_minutes), mask_status: row.mask_status || null,
+            });
+          } else if (type === "lab") {
+            normalized.lab_results.push({
+              sample_no: row.sample_no || null, person_code: row.person_code || null,
+              venue_code: row.venue_code || null, sample_type: row.sample_type || null,
+              sample_time: normalizeDateTime(row.sample_time), result: row.result || null, ct_value: num(row.ct_value),
+            });
+          } else if (type === "epi") {
+            normalized.epi_records.push({
+              case_no: row.case_no || null, record_type: row.record_type || null,
+              interview_at: normalizeDateTime(row.interview_at), paragraph_no: num(row.paragraph_no), text: row.text || null,
+            });
+          }
+        });
+      });
+      if (file.kind === "pdf") normalized.lab_results.push(...parseLabDocumentRows(file));
+      if (file.kind === "docx") normalized.epi_records.push(...parseEpiDocumentRows(file));
+    });
+    return normalized;
+  }
+
+  async function loadTaskDataset(taskId, force = false) {
+    if (!state.loggedIn || !state.token || !taskId) return null;
+    if (!force && taskDatasetCache.has(taskId)) return taskDatasetCache.get(taskId);
+    if (taskDatasetLoadPromises.has(taskId)) return taskDatasetLoadPromises.get(taskId);
+    const promise = (async () => {
+      try {
+        const response = await fetch(`${API_BASE}/api/workbench/tasks/${encodeURIComponent(taskId)}/dataset`, { headers: authHeaders() });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || payload.code !== 200 || !payload.data) throw new Error(payload.message || `HTTP ${response.status}`);
+        const data = payload.data;
+        const entry = { ...data, normalized: normalizeTaskDataset(data), loadedAt: Date.now() };
+        taskDatasetCache.set(taskId, entry);
+        return entry;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const reference = { taskId, files: [], warnings: [{ message: `任务文件预览加载失败：${message}` }], normalized: { persons: [], cases: [], venues: [], tracks: [], contacts: [], lab_results: [], epi_records: [] }, loadedAt: Date.now() };
+        taskDatasetCache.set(taskId, reference);
+        return reference;
+      } finally {
+        taskDatasetLoadPromises.delete(taskId);
+      }
+    })();
+    taskDatasetLoadPromises.set(taskId, promise);
+    return promise;
+  }
+
   function rawFilePreview(task, fileId) {
-    const frames = evidenceFrames(task);
+    const frames = staticEvidenceFrames(task);
     const table = (key) => ({ type: "table", sheet: frames[key].file, columns: frames[key].columns, rows: frames[key].rows });
     const previews = {
       person_csv: table("persons"),
@@ -3028,8 +3267,77 @@
     return value.length === 16 ? `${value}:00+08:00` : value;
   }
 
-  function buildAgentInput(task) {
-    const frames = evidenceFrames(task);
+  function defaultAgentRuleParams(diseaseCode) {
+    const definitions = [
+      ["INCUBATION_DAYS", "2-14", "day"],
+      ["INFECTIOUS_DAYS", "0-7", "day"],
+      ["INFECTIOUS_PRE_ONSET_DAYS", "2", "day"],
+      ["TIME_TOLERANCE_MINUTES", "0", "minute"],
+      ["EXPOSURE_DURATION_MINUTES", "30", "minute"],
+      ["RISK_HIGH_THRESHOLD", "70", "score"],
+      ["RISK_GENERAL_THRESHOLD", "40", "score"],
+    ];
+    return definitions.map(([param_code, param_value, unit]) => ({
+      disease_code: diseaseCode, param_code, param_value, unit,
+      version_no: "R20261101", effective_from: "2026-11-01T00:00:00+08:00",
+    }));
+  }
+
+  function buildAgentInputFromDataset(task, dataset, diseaseCode) {
+    const normalized = dataset?.normalized || {};
+    if (!Array.isArray(normalized.cases) || normalized.cases.length === 0) return null;
+    return {
+      schema_version: "agent-input-v0.2",
+      task_no: task.id,
+      batch_id: task.batchNo,
+      disease_code: diseaseCode,
+      analysis_window: {
+        start_at: `${task.date}T00:00:00+08:00`,
+        end_at: `${task.date}T23:59:59+08:00`,
+      },
+      persons: (normalized.persons || []).map((p) => ({
+        person_code: p.person_code, sex: p.sex, age: Number.isFinite(Number(p.age)) ? Number(p.age) : null,
+        occupation: p.occupation, region_code: p.region_code,
+      })),
+      cases: (normalized.cases || []).map((c) => ({
+        case_no: c.case_no, case_type: c.case_type, clinical_severity: c.clinical_severity,
+        onset_at: c.onset_at, diagnosis_at: c.diagnosis_at, isolation_start_at: c.isolation_start_at,
+        current_status: c.current_status,
+      })),
+      venues: (normalized.venues || []).map((v) => ({
+        venue_code: v.venue_code, venue_name: v.venue_name, venue_type: v.venue_type,
+        address: v.address, indoor_outdoor: v.indoor_outdoor,
+        area_sqm: Number.isFinite(Number(v.area_sqm)) ? Number(v.area_sqm) : null,
+        ventilation: v.ventilation,
+      })),
+      tracks: (normalized.tracks || []).map((t) => ({
+        track_no: t.track_no, person_code: t.person_code, person_role: t.person_role,
+        start_at: t.start_at, end_at: t.end_at, time_precision: t.time_precision,
+        venue_code: t.venue_code, activity: t.activity, mask_status: t.mask_status,
+        companions: Array.isArray(t.companions) ? t.companions : [],
+        evidence_type: t.evidence_type, certainty: t.certainty,
+      })),
+      contacts: (normalized.contacts || []).map((c) => ({
+        contact_no: c.contact_no, case_no: c.case_no, person_code: c.person_code,
+        relation: c.relation, exposure_start: c.exposure_start, exposure_end: c.exposure_end,
+        venue_code: c.venue_code, contact_mode: c.contact_mode,
+        duration_minutes: Number.isFinite(Number(c.duration_minutes)) ? Number(c.duration_minutes) : null,
+        mask_status: c.mask_status,
+      })),
+      lab_results: (normalized.lab_results || []).map((l) => ({
+        sample_no: l.sample_no, person_code: l.person_code, venue_code: l.venue_code,
+        sample_type: l.sample_type, sample_time: l.sample_time, result: l.result,
+        ct_value: Number.isFinite(Number(l.ct_value)) && l.ct_value !== null ? Number(l.ct_value) : null,
+      })),
+      epi_records: (normalized.epi_records || []).map((e) => ({
+        case_no: e.case_no, record_type: e.record_type, interview_at: e.interview_at,
+        paragraph_no: Number(e.paragraph_no), text: e.text,
+      })),
+      rule_params: defaultAgentRuleParams(diseaseCode),
+    };
+  }
+
+  function buildAgentInput(task, dataset = taskDatasetFor(task)) {
     const diseaseCode = {
       "流行性感冒": "INFLUENZA",
       "诺如病毒胃肠炎": "NOROVIRUS",
@@ -3043,6 +3351,9 @@
       "发热伴血小板减少综合征": "SFTS",
       "猴痘": "MPOX",
     }[task.diseaseName] || "INFLUENZA";
+    const datasetInput = buildAgentInputFromDataset(task, dataset, diseaseCode);
+    if (datasetInput) return datasetInput;
+    const frames = staticEvidenceFrames(task);
     return {
       schema_version: "agent-input-v0.2",
       task_no: task.id,
@@ -3099,8 +3410,83 @@
     };
   }
 
+  function shortDateTime(value) {
+    return String(value || "").replace("T", " ").slice(0, 16);
+  }
+
+  function overlapMinutesBetween(startA, endA, startB, endB) {
+    const a = Date.parse(startA), b = Date.parse(endA), c = Date.parse(startB), d = Date.parse(endB);
+    if (![a, b, c, d].every(Number.isFinite)) return 0;
+    return Math.max(0, Math.round((Math.min(b, d) - Math.max(a, c)) / 60000));
+  }
+
+  function buildDatasetPathSteps(task) {
+    const dataset = taskDatasetFor(task);
+    const normalized = dataset?.normalized || {};
+    const tracks = Array.isArray(normalized.tracks) ? normalized.tracks : [];
+    if (!tracks.length) return null;
+    const sourcePerson = taskSourcePerson(task);
+    const targetPerson = taskTargetPerson(task);
+    const venue = task.venueCode;
+    const start = task.exposureStart;
+    const end = task.exposureEnd;
+    const byTime = (a, b) => String(a.start_at).localeCompare(String(b.start_at));
+    const sourceTracks = tracks.filter((track) => track.person_code === sourcePerson && track.venue_code === venue
+      && overlapMinutesBetween(track.start_at, track.end_at, start, end) > 0).sort(byTime);
+    const targetTracks = tracks.filter((track) => track.person_code === targetPerson && track.venue_code === venue
+      && overlapMinutesBetween(track.start_at, track.end_at, start, end) > 0).sort(byTime);
+    const sourceTrack = sourceTracks[0];
+    const targetTrack = targetTracks[0];
+    const contact = (normalized.contacts || []).find((item) => item.case_no === task.sourceCase
+      && item.person_code === targetPerson && item.venue_code === venue);
+    const labs = (normalized.lab_results || [])
+      .filter((item) => item.person_code === sourcePerson || item.person_code === targetPerson)
+      .sort((a, b) => String(a.sample_time).localeCompare(String(b.sample_time)))
+      .slice(0, 4);
+    const epi = (normalized.epi_records || [])
+      .filter((item) => item.case_no === task.sourceCase || item.case_no === task.targetCase)
+      .slice(0, 3);
+    const steps = [];
+    if (sourceTrack) {
+      steps.push({
+        time: `${shortDateTime(sourceTrack.start_at)}–${shortDateTime(sourceTrack.end_at).slice(11)}`,
+        title: `${task.sourceCase} / ${sourcePerson} 进入 ${task.venueName}（${task.venueCode}）`,
+        desc: `轨迹 ${sourceTrack.track_no}：${sourceTrack.activity || "活动"}；口罩：${sourceTrack.mask_status || "—"}；时间精度 ${sourceTrack.time_precision || "—"}。`,
+        refs: sourceTrack.track_no,
+      });
+    }
+    if (targetTrack && sourceTrack) {
+      const overlap = overlapMinutesBetween(sourceTrack.start_at, sourceTrack.end_at, targetTrack.start_at, targetTrack.end_at);
+      steps.push({
+        time: `${shortDateTime(targetTrack.start_at)}–${shortDateTime(targetTrack.end_at).slice(11)}`,
+        title: `${task.targetCase} / ${targetPerson} 与源病例在 ${task.venueName} 同场`,
+        desc: `轨迹 ${targetTrack.track_no} 与 ${sourceTrack.track_no} 时间重叠 ${overlap} 分钟；${contact ? `密接 ${contact.contact_no}：${contact.contact_mode || "接触"}，${contact.duration_minutes ?? "—"} 分钟` : "未找到对应密接记录"}。`,
+        refs: contact ? `${targetTrack.track_no}、${contact.contact_no}` : targetTrack.track_no,
+      });
+    }
+    if (labs.length) {
+      steps.push({
+        time: "采样检测",
+        title: `样本 ${labs.map((item) => item.sample_no).join(" / ")}`,
+        desc: labs.map((item) => `${item.person_code}：${item.result}${item.ct_value !== null && item.ct_value !== undefined ? `，Ct ${item.ct_value}` : ""}`).join("；") + "。",
+        refs: labs.map((item) => item.sample_no).join("、"),
+      });
+    }
+    if (epi.length) {
+      steps.push({
+        time: "流调核实",
+        title: `流调笔录（${task.sourceCase} / ${task.targetCase}）`,
+        desc: epi.map((item) => `${item.case_no} 段${item.paragraph_no}：${item.text}`).join(" "),
+        refs: epi.map((item) => `${item.case_no}-${item.paragraph_no}`).join("、"),
+      });
+    }
+    return steps.length ? steps : null;
+  }
+
   function buildPathSteps(task) {
-    const frames = evidenceFrames(task);
+    const datasetSteps = buildDatasetPathSteps(task);
+    if (datasetSteps) return datasetSteps;
+    const frames = staticEvidenceFrames(task);
     const sourcePerson = taskSourcePerson(task);
     const targetPerson = taskTargetPerson(task);
     const [sourceTrack, targetTrack] = frames.tracks.rows;
@@ -3175,6 +3561,41 @@
     `;
   }
 
+  function isDefaultInputFile(file) {
+    return DEFAULT_INPUT_FILES.some((item) => item.id === file.id);
+  }
+
+  function renderServerFilePreview(file, serverFile) {
+    const preview = serverFile?.preview;
+    if (!preview) {
+      return '<div class="empty-preview"><strong>暂无可预览内容</strong><span>后端没有返回该文件的预览结构。</span></div>';
+    }
+    if (preview.type === "text") {
+      const paragraphs = (Array.isArray(preview.paragraphs) ? preview.paragraphs : [])
+        .map((line) => typeof line === "string" ? line : String(line.text || ""))
+        .filter((line) => line.trim());
+      return `
+        <article class="doc-preview">
+          <h2>${escapeHtml(preview.title || file.name)}</h2>
+          ${paragraphs.length ? paragraphs.map((line) => `<p>${escapeHtml(line)}</p>`).join("") : '<p class="muted-note">文件没有可抽取的文本段落。</p>'}
+        </article>`;
+    }
+    const sheets = Array.isArray(preview.sheets) ? preview.sheets : [];
+    if (!sheets.length) {
+      return '<div class="empty-preview"><strong>暂无可预览内容</strong><span>文件解析后没有返回表格数据。</span></div>';
+    }
+    return sheets.map((sheet) => `
+      <div class="spreadsheet-preview">
+        <div class="sheet-name">${escapeHtml(sheet.name || file.name)}</div>
+        <div class="table-scroll">
+          <table class="preview-table">
+            <thead><tr>${(sheet.columns || []).map((column) => `<th>${escapeHtml(column)}</th>`).join("")}</tr></thead>
+            <tbody>${(sheet.rows || []).map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("")}</tbody>
+          </table>
+        </div>
+      </div>`).join("");
+  }
+
   function renderRawPreview(task) {
     const file = state.inputFiles.find((item) => item.id === state.selectedFile);
     if (!file) {
@@ -3182,6 +3603,19 @@
     }
     if (file.customText) {
       return `<pre class="doc-preview">${escapeHtml(file.customText)}</pre>`;
+    }
+    const dataset = taskDatasetFor(task);
+    if (dataset) {
+      const serverFiles = Array.isArray(dataset.files) ? dataset.files : [];
+      const serverFile = serverFiles.find((item) => item.id === file.id)
+        || (!isDefaultInputFile(file) ? serverFiles.find((item) => item.name === file.name) : null);
+      if (serverFile) return renderServerFilePreview(file, serverFile);
+    }
+    if (!isDefaultInputFile(file)) {
+      if (!dataset) {
+        return '<div class="empty-preview"><strong>正在读取该任务的文件…</strong><span>正在从后端加载该任务自己的上传内容。</span></div>';
+      }
+      return '<div class="empty-preview"><strong>该文件尚未上传到服务器</strong><span>当前文件只有索引信息，无法预览。请在左侧删除该文件后重新上传，或重新创建任务时选择文件。</span></div>';
     }
     const preview = rawFilePreview(task, file.id);
     if (preview.type === "text") {
@@ -3259,7 +3693,11 @@
     const reviewLabel = hasPerm("link:final_approve") && !hasPerm("link:initial_review") ? "终审" : "初审";
     const field = (label, value, full = false) => `<div class="result-field${full ? " full" : ""}"><dt>${escapeHtml(label)}</dt><dd>${value}</dd></div>`;
     const pathSteps = buildPathSteps(task);
-    const evidenceRefsHtml = `<div class="result-chips">${task.evidence.map((item) => {
+    const inferredLinks = Array.isArray(task.inferredLinks) ? task.inferredLinks : [];
+    const dataset = taskDatasetFor(task);
+    const dataCounts = dataset?.normalized ? ["persons", "cases", "venues", "tracks", "contacts", "lab_results", "epi_records"].map((key) => ({ key, count: Array.isArray(dataset.normalized[key]) ? dataset.normalized[key].length : 0 })) : [];
+    const hasDatasetCounts = dataCounts.some((item) => item.count > 0);
+    const evidenceRefsHtml = `<div class="result-chips">${(Array.isArray(task.evidence) ? task.evidence : []).map((item) => {
       const fileId = evidenceFileId(item);
       return fileId
         ? `<button class="result-chip" type="button" data-select-file="${fileId}">${escapeHtml(item)}</button>`
@@ -3275,6 +3713,7 @@
             <button class="text-button map-entry" type="button" data-ws-view="map">${confirmed ? "查看正式链行动路径 →" : "查看候选链行动路径 →"}</button>
           </div>
         </div>
+        ${hasDatasetCounts ? `<div class="inference-data-summary"><strong>本次推理数据范围</strong><span>人员 ${dataCounts[0].count} · 病例 ${dataCounts[1].count} · 场所 ${dataCounts[2].count} · 轨迹 ${dataCounts[3].count} · 密接 ${dataCounts[4].count} · 样本 ${dataCounts[5].count} · 笔录 ${dataCounts[6].count}</span><small>来自本任务上传文件，不读取其他任务工作区</small></div>` : ""}
         <section class="result-section">
           <h3>人员传播链</h3>
           <div class="person-chain-line">
@@ -3303,6 +3742,18 @@
             ${field("venue_name", escapeHtml(task.venueName))}
           </dl>
         </section>
+        ${inferredLinks.length ? `<section class="result-section inferred-links-section">
+          <h3>本次 AI 返回的候选传播链（${inferredLinks.length} 条）</h3>
+          <p class="evidence-lede">以下为 Agent 本轮返回的全部候选链，按返回顺序展示；当前页面主流程字段展示第 1 条高优先级候选。同场轨迹重叠不等于已确认传播方向，仍需人工审核。</p>
+          <div class="inferred-link-list">
+            ${inferredLinks.map((link, index) => `<article class="inferred-link-item">
+              <div class="inferred-link-head"><strong>#${index + 1} ${escapeHtml(link.source_case_no || "—")} → ${escapeHtml(link.target_case_no || "—")}</strong><span>${escapeHtml(relationLabel(link.relation_type))} · ${escapeHtml(link.risk_level || "UNKNOWN")}</span></div>
+              <div class="inferred-link-meta"><span>场所 ${escapeHtml(link.venue_code || "—")}</span><span>${escapeHtml(shortDateTime(link.exposure_start))} 至 ${escapeHtml(shortDateTime(link.exposure_end))}</span><span>证据 ${escapeHtml(Array.isArray(link.evidence_refs) ? link.evidence_refs.join("、") : String(link.evidence_refs || "—"))}</span></div>
+              <p>${escapeHtml(link.model_reason || "模型未提供理由")}</p>
+              ${Array.isArray(link.rule_hits) && link.rule_hits.length ? `<small>规则命中：${escapeHtml(link.rule_hits.join("、"))}</small>` : ""}
+            </article>`).join("")}
+          </div>
+        </section>` : ""}
         <section class="result-section">
           <h3>传播路径</h3>
           <ol class="path-steps">
@@ -4590,7 +5041,9 @@ li { margin-bottom: 8px; }
     state.chainExpandedStage = buildTaskChain(task).currentStageId || "upload";
     state.dashboardPulse = 0;
     state.pushFeedback = null;
-    state.inputFiles = (Array.isArray(task.files) && task.files.length ? task.files : DEFAULT_INPUT_FILES).map((file) => ({ ...file }));
+    if (!Array.isArray(task.files)) task.files = DEFAULT_INPUT_FILES.map((file) => ({ ...file }));
+    state.inputFiles = task.files.map((file) => ({ ...file }));
+    state.taskDataset = taskDatasetCache.get(task.id) || null;
     state.uploads = [];
     uploadToken += 1;
     const dialog = $("#workspaceDialog");
@@ -4598,6 +5051,14 @@ li { margin-bottom: 8px; }
     if (!dialog.open) dialog.showModal();
     startProgress(task, options.instant === true);
     renderWorkspaceDialog();
+    if (state.loggedIn && state.token) {
+      void loadTaskDataset(task.id).then((dataset) => {
+        if (dataset && state.taskId === task.id && $("#workspaceDialog").open) {
+          state.taskDataset = dataset;
+          renderWorkspaceDialog();
+        }
+      });
+    }
     window.scrollTo(0, 0);
   }
 
@@ -4610,6 +5071,7 @@ li { margin-bottom: 8px; }
     progressRun = null;
     state.aiRerunPending = false;
     state.taskId = null;
+    state.taskDataset = null;
     const dialog = $("#workspaceDialog");
     withViewTransition(() => {
       if (dialog.open) dialog.close();
@@ -5431,10 +5893,13 @@ li { margin-bottom: 8px; }
     renderWorkspaceDialog();
     toast("已提交真实 Agent：正在等待大模型返回，可能需要几十秒");
     try {
+      const dataset = state.token ? await loadTaskDataset(task.id) : null;
+      if (token !== progressToken || state.taskId !== task.id) return;
+      if (dataset) state.taskDataset = dataset;
       const response = await fetch(`${AGENT_API_BASE}/api/agent/rerun`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ input: buildAgentInput(task) }),
+        body: JSON.stringify({ input: buildAgentInput(task, dataset || taskDatasetFor(task)) }),
       });
       const payload = await response.json().catch(() => ({ ok: false, error: "Agent 桥返回的不是 JSON" }));
       if (token !== progressToken || state.taskId !== task.id) return;
@@ -5442,9 +5907,12 @@ li { margin-bottom: 8px; }
         const detail = payload.detail ? `：${String(payload.detail).split(/\r?\n/).filter(Boolean).slice(-2).join(" ")}` : "";
         throw new Error(`${payload.error || "真实 Agent 运行失败"}${detail}`);
       }
-      const candidate = payload.result?.candidate_links?.[0];
+      const candidates = Array.isArray(payload.result?.candidate_links) ? payload.result.candidate_links : [];
+      const candidate = candidates[0];
       if (!candidate) throw new Error("Agent 运行成功，但没有返回 candidate_links");
       applyRealInference(task, candidate, payload);
+      task.inferredLinks = candidates;
+      task.inferredConfirmedLinks = Array.isArray(payload.result?.confirmed_links) ? payload.result.confirmed_links : [];
       const actualTools = Array.isArray(payload.toolCalls) ? payload.toolCalls : [];
       const modelSteps = Number(payload.modelSteps) || 0;
       const knowledgeInfo = payload.knowledge || payload.quality?.knowledge || { query: "", hits: [] };
@@ -5461,6 +5929,7 @@ li { margin-bottom: 8px; }
           text: `可信度评分：${payload.quality.candidate_score} / 100 · 阈值 ${payload.quality.candidate_threshold ?? "—"} · ${payload.quality.candidate_passed ? "通过" : "未通过"} · 第 ${payload.quality.score_attempts ?? 0} 次评分`,
         }] : []),
         { kind: "result", text: `隐私保护：移除敏感字段 ${privacyReport.removedSensitiveFields || 0} 项 · 文本掩码 ${privacyReport.maskedMatches || 0} 处` },
+        { kind: "result", text: `本次返回候选传播链 ${candidates.length} 条（页面将全部列出，需人工审核）` },
         { kind: "result", text: `真实模型返回：${task.candidateNo} · ${task.riskLevel} · ${task.relationType}` },
       ];
       const toolSummary = actualTools.length
@@ -5532,7 +6001,9 @@ li { margin-bottom: 8px; }
       const kind = lower.endsWith(".xlsx") ? "xlsx" : lower.endsWith(".csv") ? "csv" : lower.endsWith(".docx") ? "docx" : lower.endsWith(".pdf") ? "pdf" : lower.endsWith(".txt") ? "txt" : "txt";
       return { id: `new-${suffix}-${index}`, name: file.name, label: "上传文件", kind, customText: "" };
     });
-    task.files = [...DEFAULT_INPUT_FILES.map((file) => ({ ...file })), ...customFiles];
+    task.files = uploadedFiles.length
+      ? customFiles
+      : DEFAULT_INPUT_FILES.map((file) => ({ ...file }));
     TASKS.unshift(task);
     return task;
   }
@@ -5558,15 +6029,20 @@ li { margin-bottom: 8px; }
         return false;
       }
       const files = Array.from($("#newTaskFiles")?.files || []);
-      const task = createNewTask(title, $("#newTaskDisease")?.value, files);
-      void persistTask(task);
+      const diseaseCode = $("#newTaskDisease")?.value;
+      const task = createNewTask(title, diseaseCode, files);
       state.page = "tasks";
       state.taskQuery = "";
       state.taskStatus = "all";
       state.taskDateFrom = "";
       state.taskDateTo = "";
       render();
-      toast(`任务 ${task.id} 已创建并加入任务列表`);
+      void (async () => {
+        await persistTask(task);
+        if (files.length) await uploadNewTaskFiles(task, files);
+        else if (state.page === "tasks") render();
+      })();
+      toast(files.length ? `任务 ${task.id} 已创建，正在上传 ${files.length} 个输入文件…` : `任务 ${task.id} 已创建并加入任务列表`);
       return true;
     });
   }
@@ -5800,15 +6276,50 @@ li { margin-bottom: 8px; }
     return ["xlsx", "csv", "docx", "pdf", "txt"].includes(extension) ? extension : "txt";
   }
 
+  async function uploadNewTaskFiles(task, files) {
+    if (!task || !Array.isArray(files) || files.length === 0) return;
+    if (!state.token) {
+      toast("当前是预览模式，文件仅保存在本地索引，无法上传预览");
+      return;
+    }
+    const uploaded = [];
+    for (const file of files) {
+      try {
+        const saved = await uploadTaskFileToBackend(task.id, file);
+        if (saved) uploaded.push({ ...saved, label: "上传文件", customText: "" });
+      } catch (error) {
+        toast(`文件 ${file.name} 上传失败：${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    if (uploaded.length === 0) return;
+    task.files = uploaded;
+    taskDatasetCache.delete(task.id);
+    await persistTask(task);
+    if (state.taskId === task.id) {
+      state.inputFiles = uploaded.map((item) => ({ ...item }));
+      state.selectedFile = uploaded[0].id;
+      if ($("#workspaceDialog").open) renderWorkspaceDialog();
+    } else {
+      render();
+    }
+    toast(`已上传 ${uploaded.length} / ${files.length} 个任务输入文件`);
+  }
+
   function simulateUploads(files) {
     const accepted = Array.from(files).filter((file) => /\.(xlsx|csv|docx|pdf|txt)$/i.test(file.name));
     if (accepted.length === 0) {
       toast("请选择 xlsx、csv、docx、pdf 或 txt 文件。");
       return;
     }
+    const uploadTaskId = state.taskId;
+    if (!uploadTaskId || !taskById(uploadTaskId)) {
+      toast("请先打开一个任务，再上传文件");
+      return;
+    }
     const token = ++uploadToken;
     const pending = accepted.map((file, index) => ({
       id: `upload-${Date.now()}-${index}`,
+      taskId: uploadTaskId,
       name: file.name,
       kind: fileKindForName(file.name),
       progress: 0,
@@ -5834,28 +6345,60 @@ li { margin-bottom: 8px; }
       state.uploads = state.uploads.filter((item) => item.progress < 100);
       completed.forEach(async (item) => {
         const source = pending.find((pendingItem) => pendingItem.id === item.id);
-        const task = currentTask();
-        if (task && state.token && source?.file) {
+        const task = taskById(item.taskId || uploadTaskId);
+        if (!task || !source?.file) return;
+        if (state.token) {
           try {
             const saved = await uploadTaskFileToBackend(task.id, source.file);
-            if (saved) {
-              state.inputFiles.push({ ...saved, label: saved.label || "上传文件", customText: saved.customText || "" });
-              task.files = state.inputFiles.map((file) => ({ ...file }));
-              void persistTask(task);
-              if (state.taskId === task.id) renderWorkspaceDialog();
+            if (!saved) return;
+            const uploadedFile = { ...saved, label: "上传文件", customText: "" };
+            const baseFiles = Array.isArray(task.files)
+              ? task.files.map((file) => ({ ...file }))
+              : DEFAULT_INPUT_FILES.map((file) => ({ ...file }));
+            const existingIndex = baseFiles.findIndex((file) => file.name === uploadedFile.name);
+            if (existingIndex >= 0) {
+              const old = baseFiles[existingIndex];
+              if (String(old.id).startsWith("WF-") && old.id !== uploadedFile.id) {
+                void deleteTaskFileFromBackend(task.id, old.id);
+              }
+              baseFiles[existingIndex] = uploadedFile;
+            } else {
+              baseFiles.push(uploadedFile);
+            }
+            task.files = baseFiles;
+            taskDatasetCache.delete(task.id);
+            if (state.taskId === task.id) {
+              state.inputFiles = baseFiles.map((file) => ({ ...file }));
+              state.selectedFile = uploadedFile.id;
+            }
+            void persistTask(task).then(async () => {
+              if (state.taskId === task.id) {
+                const dataset = await loadTaskDataset(task.id, true);
+                if (dataset && state.taskId === task.id && $("#workspaceDialog").open) {
+                  state.taskDataset = dataset;
+                  renderWorkspaceDialog();
+                }
+              }
+            });
+            if (state.taskId === task.id) {
+              toast(`文件 ${uploadedFile.name} 已上传，可点击预览`);
+              renderWorkspaceDialog();
             }
           } catch (error) {
             toast(`文件上传到 Spring Boot 失败：${error instanceof Error ? error.message : String(error)}`);
           }
         } else {
-          state.inputFiles.push({
-            id: item.id,
-            name: item.name,
-            label: "补充材料",
-            kind: item.kind,
-            customText: "",
-          });
-          if (task) task.files = state.inputFiles.map((file) => ({ ...file }));
+          const localFile = { id: item.id, name: item.name, label: "补充材料", kind: item.kind, customText: "" };
+          const baseFiles = Array.isArray(task.files) ? task.files.map((file) => ({ ...file })) : DEFAULT_INPUT_FILES.map((file) => ({ ...file }));
+          const existingIndex = baseFiles.findIndex((file) => file.name === localFile.name);
+          if (existingIndex >= 0) baseFiles[existingIndex] = localFile;
+          else baseFiles.push(localFile);
+          task.files = baseFiles;
+          if (state.taskId === task.id) {
+            state.inputFiles = baseFiles.map((file) => ({ ...file }));
+            state.selectedFile = localFile.id;
+          }
+          if (state.taskId === task.id) renderWorkspaceDialog();
         }
       });
       renderWorkspaceDialog();
@@ -6254,8 +6797,18 @@ li { margin-bottom: 8px; }
         const task = currentTask();
         if (task) {
           task.files = state.inputFiles.map((file) => ({ ...file }));
+          taskDatasetCache.delete(task.id);
           void persistTask(task);
-          void deleteTaskFileFromBackend(task.id, removedId);
+          void deleteTaskFileFromBackend(task.id, removedId).finally(() => {
+            if (state.taskId === task.id && state.token) {
+              void loadTaskDataset(task.id, true).then((dataset) => {
+                if (dataset && state.taskId === task.id && $("#workspaceDialog").open) {
+                  state.taskDataset = dataset;
+                  renderWorkspaceDialog();
+                }
+              });
+            }
+          });
         }
         renderWorkspaceDialog();
         return;
@@ -6263,7 +6816,20 @@ li { margin-bottom: 8px; }
       const file = target.closest("[data-select-file]");
       if (file) {
         state.selectedFile = file.dataset.selectFile;
-        renderWorkspaceDialog();
+        const task = currentTask();
+        if (task && state.loggedIn && state.token && !taskDatasetCache.has(task.id)) {
+          state.taskDataset = null;
+          renderWorkspaceDialog();
+          void loadTaskDataset(task.id).then((dataset) => {
+            if (dataset && state.taskId === task.id && $("#workspaceDialog").open) {
+              state.taskDataset = dataset;
+              renderWorkspaceDialog();
+            }
+          });
+        } else {
+          if (task) state.taskDataset = taskDatasetCache.get(task.id) || null;
+          renderWorkspaceDialog();
+        }
         return;
       }
       const uploadTrigger = target.closest("[data-upload-trigger]");

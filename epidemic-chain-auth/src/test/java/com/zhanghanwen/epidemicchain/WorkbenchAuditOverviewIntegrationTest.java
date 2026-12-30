@@ -182,6 +182,51 @@ class WorkbenchAuditOverviewIntegrationTest {
         assertThat(objectMapper.readTree(deleteLog.getAfterJson()).path("deleted").asBoolean()).isTrue();
     }
 
+    @Test
+    void taskDatasetReadsOnlyUploadedTaskContentAndEnforcesAccess() throws Exception {
+        String adminToken = token("admin", "Admin@12345");
+        String taskId = "DATASET-WB-" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        Map<String, Object> task = new LinkedHashMap<>();
+        task.put("id", taskId);
+        task.put("title", "任务文件预览权限测试");
+        task.put("diseaseName", "流行性感冒");
+        task.put("status", "PENDING_REVIEW");
+        task.put("assignedTo", "data_admin");
+        task.put("versionNo", 1);
+        saveTask(adminToken, task);
+
+        String csv = "person_code,sex,age,occupation,region_code\n"
+                + "P20269901,M,9,学生,330102\n"
+                + "P20269902,F,10,学生,330102\n";
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "人员信息.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8)
+        );
+        MvcResult upload = mockMvc.perform(multipart("/api/workbench/tasks/{taskId}/files", taskId)
+                        .file(file)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(org.hamcrest.Matchers.startsWith("WF-")))
+                .andReturn();
+        assertThat(json(upload).path("data").path("id").asText()).startsWith("WF-");
+
+        mockMvc.perform(get("/api/workbench/tasks/{taskId}/dataset", taskId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.taskId").value(taskId))
+                .andExpect(jsonPath("$.data.files.length()").value(1))
+                .andExpect(jsonPath("$.data.files[0].name").value("人员信息.csv"))
+                .andExpect(jsonPath("$.data.files[0].preview.type").value("table"))
+                .andExpect(jsonPath("$.data.files[0].datasets[0].dataType").value("person"))
+                .andExpect(jsonPath("$.data.files[0].datasets[0].rows.length()").value(2))
+                .andExpect(jsonPath("$.data.warnings.length()").value(0));
+
+        String reviewerToken = token("reviewer", "Review@12345");
+        mockMvc.perform(get("/api/workbench/tasks/{taskId}/dataset", taskId)
+                        .header("Authorization", "Bearer " + reviewerToken))
+                .andExpect(status().isForbidden());
+    }
+
     private void saveTask(String token, Map<String, Object> task) throws Exception {
         mockMvc.perform(post("/api/workbench/tasks")
                         .header("Authorization", "Bearer " + token)
