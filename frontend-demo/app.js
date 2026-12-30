@@ -491,10 +491,12 @@
     statsIncidenceDisease: "all",
     populationBase: { ...DEFAULT_POPULATION_BASE },
     mapDay: "all",
-    mapPerson: "source",
+    mapPerson: "all",
+    mapRole: "all",
     map3D: false,
     mapHeat: false,
     mapRouteMode: "walking",
+    mapRouteModeTouched: false,
     mapTimeFrom: "",
     mapTimeTo: "",
     alertFilter: "all",
@@ -543,6 +545,8 @@
   let amapLoadPromise = null;
   const taskDatasetCache = new Map();
   const taskDatasetLoadPromises = new Map();
+  const routeVenueGeoCache = new Map();
+  const routeVenueGeoRequests = new Map();
   let dashboardMotionFrame = null;
   let dashboardMotionTimer = null;
   let dashboardMotionAnimations = [];
@@ -1077,7 +1081,7 @@
               <path d="M9.5 14h2.7l1.2-3.4 2.2 6.8 1.2-3.4h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
             <span>流调传播链智能研判</span>
-            <small class="login-version" title="界面资源版本">v18.1</small>
+            <small class="login-version" title="界面资源版本">v18.2</small>
           </div>
           <h1>登录</h1>
           <form class="login-form" data-form="login-form">
@@ -4362,6 +4366,8 @@ li { margin-bottom: 8px; }
     COMMUNITY: "社区活动中心",
     MALL: "商场",
     MEDICAL: "采样点",
+    HOSPITAL: "医疗机构",
+    CLOSED_SPACE: "托管/室内场所",
     SCHOOL: "学校",
     RESTAURANT: "餐厅",
   };
@@ -4373,7 +4379,7 @@ li { margin-bottom: 8px; }
     "T20261228-001": { lng: 120.201317, lat: 30.236284, address: "富春路 199 号" },
   };
 
-  function movementRouteData(task) {
+  function staticMovementRouteData(task) {
     const venue = venueDetails(task);
     const venueGeo = ROUTE_VENUE_GEO[task.id] || ROUTE_VENUE_GEO["T20261228-004"];
     const day1 = task.exposureStart.slice(0, 10);
@@ -4387,8 +4393,8 @@ li { margin-bottom: 8px; }
     const sourceLabel = task.relationType === "COMMON_EXPOSURE" ? "同场暴露人员 A" : "指示病例";
     const targetLabel = task.relationType === "COMMON_EXPOSURE" ? "同场暴露人员 B" : "关联病例";
     const persons = {
-      source: { key: "source", code: sourcePerson, caseNo: task.sourceCase, label: sourceLabel, color: "#b54a3d" },
-      target: { key: "target", code: targetPerson, caseNo: task.targetCase, label: targetLabel, color: "#2f73a4" },
+      source: { key: "source", code: sourcePerson, caseNo: task.sourceCase, label: sourceLabel, color: "#b54a3d", role: "CASE", routeIndex: 0 },
+      target: { key: "target", code: targetPerson, caseNo: task.targetCase, label: targetLabel, color: "#2f73a4", role: "CASE", routeIndex: 1 },
     };
     const homeSource = { name: "湖滨街道东坡路社区（居住地所在社区）", address: "长生路蕙宜村4号（东坡路社区居委会参考点）", lng: 120.165606, lat: 30.257491, type: "RESIDENCE", crowded: false };
     const homeTarget = { name: "湖滨街道吴山路社区（居住地所在社区）", address: "仁和路与浣纱路交叉口东南20米（吴山路社区参考点）", lng: 120.167075, lat: 30.252775, type: "RESIDENCE", crowded: false };
@@ -4447,12 +4453,308 @@ li { margin-bottom: 8px; }
       [day3]: "居家隔离 / 健康监测",
     };
     const days = [...new Set(stops.map((stop) => stop.date))].sort().map((date) => ({ date, label: dayLabels[date] || "行动轨迹" }));
-    return { persons, stops, days, confirmed: task.status === "CONFIRMED", linkNo: task.status === "CONFIRMED" ? task.confirmedLinkNo : task.candidateNo };
+    return {
+      persons, stops, days,
+      confirmed: task.status === "CONFIRMED",
+      linkNo: task.status === "CONFIRMED" ? task.confirmedLinkNo : task.candidateNo,
+      datasetMode: false, hasRoleGroups: false, personCount: 2, caseCount: 2, contactCount: 0,
+      trackCount: stops.length, venueCount: 5, usedVenueCount: 5, venuesWithoutTracks: [],
+    };
+  }
+
+  function routeAddressKey(address) {
+    return String(address || "").replace(/\s+/g, "").trim();
+  }
+
+  function simplifyRouteAddress(address) {
+    const text = routeAddressKey(address);
+    const masked = text.indexOf("某");
+    if (masked > 0) return text.slice(0, masked);
+    const district = text.match(/^(.+?[区县])/);
+    return district && district[1] !== text ? district[1] : "";
+  }
+
+  function fallbackRouteVenueGeo(venue) {
+    const seedText = String(venue?.venue_code || venue?.venue_name || venue?.address || "venue");
+    let seed = 7;
+    for (const character of seedText) seed = ((seed * 31) + character.codePointAt(0)) >>> 0;
+    const angle = (seed % 360) * Math.PI / 180;
+    const radius = 0.0012 + (seed % 9) * 0.00025;
+    return {
+      lng: 120.1672 + Math.cos(angle) * radius,
+      lat: 30.2555 + Math.sin(angle) * radius * 0.8,
+      precision: "未取得场所坐标，使用杭州中心附近近似位置",
+      level: "近似",
+    };
+  }
+
+  function routeVenueGeoFor(venue) {
+    const key = routeAddressKey(venue?.address);
+    return (key && routeVenueGeoCache.get(key)) || fallbackRouteVenueGeo(venue);
+  }
+
+  function routeVenueGeoMap(venues) {
+    const result = new Map();
+    const groups = new Map();
+    (venues || []).forEach((venue) => {
+      const geo = routeVenueGeoFor(venue);
+      result.set(venue.venue_code, { ...geo });
+      const key = `${Number(geo.lng).toFixed(4)},${Number(geo.lat).toFixed(4)}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(venue.venue_code);
+    });
+    // A masked synthetic address may geocode to a street/district centre. Spread
+    // venues sharing that centre a little so they remain individually clickable.
+    groups.forEach((codes) => {
+      if (codes.length < 2) return;
+      codes.sort();
+      codes.forEach((code, index) => {
+        const base = result.get(code);
+        if (!base) return;
+        const angle = (-Math.PI / 2) + (2 * Math.PI * index) / codes.length;
+        const spread = 0.0011;
+        result.set(code, {
+          ...base,
+          lng: base.lng + Math.cos(angle) * spread,
+          lat: base.lat + Math.sin(angle) * spread * 0.78,
+          precision: `${base.precision} · 同中心多场所已错开显示`,
+        });
+      });
+    });
+    return result;
+  }
+
+  function geocodeAddressWithAmap(geocoder, address) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(guard);
+        resolve(value);
+      };
+      const guard = setTimeout(() => finish({ ok: false, error: "地理编码请求超时" }), 10000);
+      try {
+        geocoder.getLocation(address, (status, result) => {
+          const geo = result?.geocodes?.[0];
+          if (status !== "complete" || !geo?.location) {
+            finish({ ok: false, error: String(status || "no result") });
+            return;
+          }
+          finish({
+            ok: true,
+            lng: Number(geo.location.lng),
+            lat: Number(geo.location.lat),
+            level: geo.level || "",
+            formatted: geo.formattedAddress || address,
+          });
+        });
+      } catch (error) {
+        finish({ ok: false, error: error instanceof Error ? error.message : String(error) });
+      }
+    });
+  }
+
+  async function resolveDatasetVenueGeo(venues) {
+    const Amap = window.AMap;
+    if (!Amap || typeof Amap.Geocoder !== "function") return;
+    const geocoder = new Amap.Geocoder();
+    const seen = new Set();
+    const pending = [];
+    (venues || []).forEach((venue) => {
+      const key = routeAddressKey(venue.address);
+      if (!key || seen.has(key) || routeVenueGeoCache.has(key)) return;
+      seen.add(key);
+      if (routeVenueGeoRequests.has(key)) {
+        pending.push(routeVenueGeoRequests.get(key));
+        return;
+      }
+      const request = (async () => {
+        const candidates = [venue.address, simplifyRouteAddress(venue.address)].filter(Boolean);
+        const uniqueCandidates = [...new Set(candidates.map(routeAddressKey))];
+        for (let index = 0; index < uniqueCandidates.length; index += 1) {
+          const address = uniqueCandidates[index];
+          const result = await geocodeAddressWithAmap(geocoder, address);
+          if (!result.ok) continue;
+          const approximate = ["区县", "乡镇", "道路", "开发区", "未知"].includes(result.level);
+          const source = index === 0 ? "场所地址地理编码" : "简化场所地址地理编码";
+          routeVenueGeoCache.set(key, {
+            lng: result.lng,
+            lat: result.lat,
+            level: result.level,
+            formattedAddress: result.formatted,
+            precision: `${source}（${result.level || "地址"}${approximate ? " · 街道/城区中心近似" : ""}）`,
+          });
+          return;
+        }
+        routeVenueGeoCache.set(key, {
+          ...fallbackRouteVenueGeo({ ...venue, address: venue.address }),
+          formattedAddress: "",
+        });
+      })().finally(() => routeVenueGeoRequests.delete(key));
+      routeVenueGeoRequests.set(key, request);
+      pending.push(request);
+    });
+    if (pending.length) await Promise.allSettled(pending);
+  }
+
+  function routePersonColor(index, role) {
+    const hue = Math.round((index * 137.508 + 18) % 360);
+    const saturation = role === "CASE" ? 66 : 48;
+    const lightness = role === "CASE" ? 42 : 48;
+    return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
+  }
+
+  function routeCasePersonCode(caseNo) {
+    return String(caseNo || "").trim().replace(/^C/i, "P");
+  }
+
+  function routePersonDisplay(person) {
+    if (!person) return "—";
+    if (person.role === "CASE") return `${person.caseNo || person.label}（${person.code}）`;
+    return `${person.code}（接触者）`;
+  }
+
+  function datasetMovementRouteData(task, dataset) {
+    const normalized = dataset?.normalized || {};
+    const tracks = Array.isArray(normalized.tracks) ? normalized.tracks : [];
+    if (!tracks.length) return null;
+    const venues = Array.isArray(normalized.venues) ? normalized.venues : [];
+    const cases = Array.isArray(normalized.cases) ? normalized.cases : [];
+    const venueByCode = new Map(venues.map((venue) => [venue.venue_code, venue]));
+    const caseByPerson = new Map();
+    cases.forEach((item) => {
+      const personCode = routeCasePersonCode(item.case_no);
+      if (personCode) caseByPerson.set(personCode, item.case_no);
+    });
+    const geoByVenue = routeVenueGeoMap(venues);
+    const roleByPerson = new Map();
+    tracks.forEach((track) => {
+      if (track.person_code && track.person_role) {
+        roleByPerson.set(track.person_code, String(track.person_role).toUpperCase());
+      }
+    });
+    const personCodes = [...new Set(tracks.map((track) => track.person_code).filter(Boolean))];
+    personCodes.sort((left, right) => {
+      const leftCase = caseByPerson.has(left) ? 0 : 1;
+      const rightCase = caseByPerson.has(right) ? 0 : 1;
+      return leftCase - rightCase || left.localeCompare(right);
+    });
+    const persons = {};
+    personCodes.forEach((code, index) => {
+      const caseNo = caseByPerson.get(code) || null;
+      const role = caseNo ? "CASE" : (roleByPerson.get(code) || "CONTACT");
+      persons[code] = {
+        key: code,
+        code,
+        caseNo,
+        role,
+        label: caseNo || code,
+        color: routePersonColor(index, role),
+        routeIndex: index,
+      };
+    });
+    const stops = tracks.map((track) => {
+      const venue = venueByCode.get(track.venue_code) || {};
+      const geo = geoByVenue.get(track.venue_code) || fallbackRouteVenueGeo(venue);
+      const startAt = track.start_at || "";
+      const endAt = track.end_at || "";
+      return {
+        person: track.person_code,
+        venue: track.venue_code,
+        date: startAt.slice(0, 10),
+        endDate: endAt.slice(0, 10) || startAt.slice(0, 10),
+        start: startAt.slice(11, 16),
+        end: endAt.slice(11, 16),
+        startAt,
+        endAt,
+        name: venue.venue_name || track.venue_code || "未知场所",
+        address: venue.address || "场所台账未填写地址",
+        lng: geo.lng,
+        lat: geo.lat,
+        type: venue.venue_type || "UNKNOWN",
+        crowded: ["SCHOOL", "RESTAURANT", "MALL"].includes(venue.venue_type),
+        mall: venue.venue_type === "MALL",
+        critical: false,
+        activity: track.activity || "轨迹记录",
+        evidence: `轨迹 ${track.track_no || "—"} · ${track.evidence_type || "轨迹记录"}`,
+        maskStatus: track.mask_status || null,
+        precision: geo.precision || "场所台账地址地理编码",
+      };
+    });
+    const caseStops = stops.filter((stop) => persons[stop.person]?.role === "CASE");
+    stops.forEach((stop) => {
+      stop.critical = caseStops.some((other) => other.person !== stop.person
+        && other.venue === stop.venue
+        && Date.parse(other.startAt) < Date.parse(stop.endAt)
+        && Date.parse(other.endAt) > Date.parse(stop.startAt));
+    });
+    personCodes.forEach((code) => {
+      stops
+        .filter((stop) => stop.person === code)
+        .sort((left, right) => String(left.startAt).localeCompare(String(right.startAt)))
+        .forEach((stop, index) => { stop.order = index + 1; });
+    });
+    personCodes.forEach((code) => {
+      const seen = new Map();
+      stops
+        .filter((stop) => stop.person === code)
+        .sort((left, right) => left.order - right.order)
+        .forEach((stop) => {
+          const key = `${stop.lng.toFixed(6)},${stop.lat.toFixed(6)}`;
+          stop.samePlaceOrder = seen.get(key) || 0;
+          seen.set(key, stop.samePlaceOrder + 1);
+        });
+    });
+    const dayInfo = new Map();
+    stops.forEach((stop) => {
+      if (!dayInfo.has(stop.date)) dayInfo.set(stop.date, { count: 0, people: new Set() });
+      const info = dayInfo.get(stop.date);
+      info.count += 1;
+      info.people.add(stop.person);
+    });
+    const days = [...dayInfo.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([date, info]) => ({ date, label: `${info.count} 条轨迹 · ${info.people.size} 人` }));
+    const usedVenues = new Set(stops.map((stop) => stop.venue));
+    const venuesWithoutTracks = venues
+      .filter((venue) => !usedVenues.has(venue.venue_code))
+      .map((venue) => `${venue.venue_name || venue.venue_code}（${venue.venue_code}）`);
+    const caseCount = Object.values(persons).filter((person) => person.role === "CASE").length;
+    return {
+      persons,
+      stops,
+      days,
+      confirmed: task.status === "CONFIRMED",
+      linkNo: task.status === "CONFIRMED" ? task.confirmedLinkNo : task.candidateNo,
+      datasetMode: true,
+      hasRoleGroups: caseCount > 0 && caseCount < personCodes.length,
+      personCount: personCodes.length,
+      caseCount,
+      contactCount: personCodes.length - caseCount,
+      trackCount: stops.length,
+      venueCount: venues.length,
+      usedVenueCount: usedVenues.size,
+      venuesWithoutTracks,
+    };
+  }
+
+  function movementRouteData(task) {
+    const dataset = taskDatasetFor(task);
+    const datasetData = dataset ? datasetMovementRouteData(task, dataset) : null;
+    return datasetData || staticMovementRouteData(task);
   }
 
   function routeDuration(stop) {
-    const toMinutes = (value) => { const [hours, minutes] = value.split(":").map(Number); return hours * 60 + minutes; };
-    const duration = Math.max(0, toMinutes(stop.end) - toMinutes(stop.start));
+    let duration = 0;
+    const startMs = Date.parse(stop.startAt || "");
+    const endMs = Date.parse(stop.endAt || "");
+    if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs) {
+      duration = Math.round((endMs - startMs) / 60000);
+    } else {
+      const toMinutes = (value) => { const [hours, minutes] = String(value || "0:0").split(":").map(Number); return (hours || 0) * 60 + (minutes || 0); };
+      duration = Math.max(0, toMinutes(stop.end) - toMinutes(stop.start));
+    }
     return duration >= 60 ? `${(duration / 60).toFixed(duration % 60 === 0 ? 0 : 1)} 小时` : `${duration} 分钟`;
   }
 
@@ -4470,6 +4772,32 @@ li { margin-bottom: 8px; }
     const stopStart = routeTimeMinutes(stop.start);
     const stopEnd = routeTimeMinutes(stop.end);
     return (start === null || stopEnd >= start) && (end === null || stopStart <= end);
+  }
+
+  function routeFilterSelection(data) {
+    const selected = data.days.some((day) => day.date === state.mapDay) ? state.mapDay : "all";
+    const requestedRole = String(state.mapRole || "all").toLowerCase();
+    const role = data.hasRoleGroups && ["case", "contact"].includes(requestedRole)
+      ? requestedRole.toUpperCase()
+      : "all";
+    let person = state.mapPerson;
+    if (person !== "all" && !data.persons[person]) person = "all";
+    if (person !== "all" && role !== "all" && data.persons[person]?.role !== role) person = "all";
+    return { selected, role, person };
+  }
+
+  function routeStopsFor(data, selection) {
+    return data.stops.filter((stop) => {
+      if (selection.selected !== "all" && stop.date !== selection.selected) return false;
+      if (selection.person !== "all" && stop.person !== selection.person) return false;
+      if (selection.role !== "all" && data.persons[stop.person]?.role !== selection.role) return false;
+      return true;
+    });
+  }
+
+  function effectiveRouteMode(data) {
+    if (data.datasetMode && data.stops.length > 12 && !state.mapRouteModeTouched) return "line";
+    return ROUTE_PLAN_MODES[state.mapRouteMode] ? state.mapRouteMode : "walking";
   }
 
   function buildHeatPoints(stops) {
@@ -4493,7 +4821,8 @@ li { margin-bottom: 8px; }
 
   function buildRouteLegs(shown) {
     const legs = [];
-    ["source", "target"].forEach((personKey) => {
+    const personKeys = [...new Set(shown.map((stop) => stop.person))];
+    personKeys.forEach((personKey) => {
       const stops = shown
         .filter((stop) => stop.person === personKey)
         .sort((a, b) => `${a.date}T${a.start}`.localeCompare(`${b.date}T${b.start}`));
@@ -4534,10 +4863,8 @@ li { margin-bottom: 8px; }
       return;
     }
     const data = movementRouteData(task);
-    const selected = data.days.some((day) => day.date === state.mapDay) ? state.mapDay : "all";
-    const selectedPerson = state.mapPerson === "source" || state.mapPerson === "target" ? state.mapPerson : "all";
-    const stops = data.stops
-      .filter((stop) => (selected === "all" || stop.date === selected) && (selectedPerson === "all" || stop.person === selectedPerson))
+    const selection = routeFilterSelection(data);
+    const stops = routeStopsFor(data, selection)
       .sort((a, b) => `${a.date}T${a.start}`.localeCompare(`${b.date}T${b.start}`));
     if (stops.length < 2) {
       toast("当前筛选下不足两个站点，无法播放路线");
@@ -4639,30 +4966,35 @@ li { margin-bottom: 8px; }
 
   function renderRouteMapPanel(task) {
     const data = movementRouteData(task);
-    const isSelected = data.days.some((day) => day.date === state.mapDay);
-    const selected = isSelected ? state.mapDay : "all";
-    const selectedPerson = state.mapPerson === "source" || state.mapPerson === "target" ? state.mapPerson : "all";
+    const selection = routeFilterSelection(data);
+    const selected = selection.selected;
+    const selectedPerson = selection.person;
+    const selectedRole = selection.role;
     state.mapPerson = selectedPerson;
-    const baseStops = data.stops
-      .filter((stop) => (selected === "all" || stop.date === selected) && (selectedPerson === "all" || stop.person === selectedPerson));
+    state.mapRole = selectedRole === "all" ? "all" : selectedRole.toLowerCase();
+    const baseStops = routeStopsFor(data, selection);
     const stopList = baseStops.slice()
       .sort((a, b) => `${a.date}T${a.start}`.localeCompare(`${b.date}T${b.start}`));
     const timeFrom = state.mapTimeFrom || "";
     const timeTo = state.mapTimeTo || "";
     const heatStops = baseStops.filter((stop) => stopOverlapsTime(stop, timeFrom, timeTo));
     const heatPoints = buildHeatPoints(heatStops);
-    const routeMode = ROUTE_PLAN_MODES[state.mapRouteMode] ? state.mapRouteMode : "walking";
+    const routeMode = effectiveRouteMode(data);
     state.mapRouteMode = routeMode;
     const routeLegs = routeMode === "line" ? [] : buildRouteLegs(baseStops);
     const routeSummaryText = routeMode === "line"
       ? "直线示意（未调用高德路径规划）"
       : routeLegs.length ? `正在调用高德${ROUTE_PLAN_MODES[routeMode].label}路径规划…` : "当前筛选下不足两个站点，无需规划";
+    const visiblePersons = Object.values(data.persons)
+      .filter((person) => selectedRole === "all" || person.role === selectedRole);
     return `
       <div class="subpage route-map-page">
         <div class="subpage-heading route-map-heading">
           <div>
-            <h2>感染人员行动路径</h2>
-            <p>${data.confirmed ? "正式链" : "候选链"} ${escapeHtml(data.linkNo || "")} · 点击地图标记查看地点、时间、活动、证据；可按天和人员单独筛选。</p>
+            <h2>${data.datasetMode ? "人员行动路径（全量轨迹）" : "感染人员行动路径"}</h2>
+            <p>${data.confirmed ? "正式链" : "候选链"} ${escapeHtml(data.linkNo || "")} · ${data.datasetMode
+              ? `当前任务上传数据：${data.personCount} 名人员 · ${data.trackCount} 条轨迹 · ${data.venueCount} 个场所（${data.usedVenueCount} 个有轨迹）`
+              : "点击地图标记查看地点、时间、活动、证据"}；可按天、人员类型和具体人员筛选。</p>
           </div>
           <span class="route-map-kind ${data.confirmed ? "confirmed" : ""}">${data.confirmed ? "正式链 ACTIVE" : "候选链"}</span>
         </div>
@@ -4687,8 +5019,23 @@ li { margin-bottom: 8px; }
         </div>
         <div class="route-person-strip" role="tablist" aria-label="按人员筛选行动路径">
           <span>人员路径</span>
-          <button class="route-person-button ${selectedPerson === "all" ? "active" : ""}" type="button" data-map-person="all">全部人员</button>
-          ${Object.values(data.persons).map((person) => `<button class="route-person-button ${selectedPerson === person.key ? "active" : ""}" type="button" data-map-person="${person.key}"><i style="background:${person.color}"></i>${escapeHtml(person.label)}</button>`).join("")}
+          ${data.hasRoleGroups ? `
+            <div class="route-role-filter" role="tablist" aria-label="按人员类型筛选">
+              <button class="route-person-button ${selectedRole === "all" ? "active" : ""}" type="button" data-map-role="all">全部 ${data.personCount}</button>
+              <button class="route-person-button ${selectedRole === "CASE" ? "active" : ""}" type="button" data-map-role="case">病例 ${data.caseCount}</button>
+              <button class="route-person-button ${selectedRole === "CONTACT" ? "active" : ""}" type="button" data-map-role="contact">接触者 ${data.contactCount}</button>
+            </div>
+            <label class="route-person-picker">
+              <span>具体人员</span>
+              <select data-map-person-select aria-label="选择具体人员路径">
+                <option value="all">${selectedRole === "CASE" ? `全部病例（${data.caseCount}）` : selectedRole === "CONTACT" ? `全部接触者（${data.contactCount}）` : `全部人员（${data.personCount}）`}</option>
+                ${visiblePersons.map((person) => `<option value="${escapeHtml(person.key)}" ${selectedPerson === person.key ? "selected" : ""}>${escapeHtml(routePersonDisplay(person))}</option>`).join("")}
+              </select>
+            </label>
+          ` : `
+            <button class="route-person-button ${selectedPerson === "all" ? "active" : ""}" type="button" data-map-person="all">全部人员</button>
+            ${Object.values(data.persons).map((person) => `<button class="route-person-button ${selectedPerson === person.key ? "active" : ""}" type="button" data-map-person="${person.key}"><i style="background:${person.color}"></i>${escapeHtml(person.label)}</button>`).join("")}
+          `}
         </div>
         <div class="route-mode-row">
           <span class="route-mode-label">路线规划</span>
@@ -4701,15 +5048,18 @@ li { margin-bottom: 8px; }
         <div class="route-map-layout">
           <aside class="route-map-side">
             <div class="route-legend">
-              ${Object.values(data.persons).map((person) => `<span><i style="background:${person.color}"></i>${escapeHtml(person.label)} <code>${escapeHtml(person.code)}</code></span>`).join("")}
+              ${Object.values(data.persons).map((person) => `<span><i style="background:${person.color}"></i>${escapeHtml(routePersonDisplay(person))}</span>`).join("")}
             </div>
+            ${data.datasetMode ? `<p class="route-coverage-note">场所台账 ${data.venueCount} 个，当前有轨迹 ${data.usedVenueCount} 个${data.venuesWithoutTracks.length ? `；无轨迹台账：${escapeHtml(data.venuesWithoutTracks.join("、"))}` : ""}。${data.personCount} 名人员、${data.trackCount} 条轨迹全部来自本任务上传文件。</p>` : ""}
             <div class="route-side-heading"><strong>${selected === "all" ? "全部时间节点" : selected}</strong><span>${stopList.length} 个节点</span></div>
             <div class="route-stop-list">${renderRouteStopList(data, stopList)}</div>
             <div class="route-legend-note">
               <span><i class="route-key-dot crowded"></i>人多重点场所（商场、学校等）</span>
               <span><i class="route-key-dot critical"></i>重点暴露节点（同场所轨迹重叠）</span>
             </div>
-            <p class="route-map-note">路线依据当前任务的传播链、轨迹和流调记录绘制。主暴露场所、杭州湖滨银泰 in77、社区卫生服务中心和社区居委会参考点，均使用高德 PlaceSearch 返回的名称、地址与坐标；居住地只定位到社区级，不定位到户。修改场所名称后需重新地理编码才能落点。</p>
+            <p class="route-map-note">${data.datasetMode
+              ? `路径按本任务上传的活动轨迹表绘制，包含全部病例与接触者。坐标由场所台账地址通过高德地理编码取得；含“某”的合成地址只能定位到街道/城区中心，并对同中心场所做小范围避让，仅用于演示，不代表真实住址。${data.stops.length > 12 ? "全量多人视图默认使用直线示意；选择具体人员后可切换步行/驾车路线规划。" : ""}`
+              : `路线依据当前任务的传播链、轨迹和流调记录绘制。主暴露场所、杭州湖滨银泰 in77、社区卫生服务中心和社区居委会参考点，均使用高德 PlaceSearch 返回的名称、地址与坐标；居住地只定位到社区级，不定位到户。修改场所名称后需重新地理编码才能落点。`}</p>
           </aside>
           <div class="route-map-stage">
             <div id="routeMap" class="route-map-canvas"><div class="route-map-loading">正在加载高德地图…</div></div>
@@ -4745,7 +5095,7 @@ li { margin-bottom: 8px; }
       window._AMapSecurityConfig = { ...(window._AMapSecurityConfig || {}), securityJsCode: config.securityJsCode || "" };
       const script = document.createElement("script");
       script.async = true;
-      script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(config.key)}&plugin=AMap.HeatMap,AMap.Walking,AMap.Driving`;
+      script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(config.key)}&plugin=AMap.HeatMap,AMap.Walking,AMap.Driving,AMap.Geocoder`;
       script.onload = () => {
         if (window.AMap) resolve(window.AMap);
         else { amapLoadPromise = null; reject(new Error("高德地图脚本已加载，但 AMap 对象不可用")); }
@@ -4768,26 +5118,44 @@ li { margin-bottom: 8px; }
           <dt>顺序</dt><dd>${escapeHtml(person.label)} 第 ${stop.order} 站</dd>
           <dt>时间</dt><dd>${escapeHtml(stop.date)} ${escapeHtml(stop.start)}–${escapeHtml(stop.end)} · 停留 ${escapeHtml(routeDuration(stop))}</dd>
           <dt>同点位记录</dt><dd>${sameSpotRecords.length} 条系统内到访/暴露记录 · ${sameSpotPeople.length} 人（当前日期与热度时段）</dd>
-          <dt>人员</dt><dd>${escapeHtml(person.label)} · ${escapeHtml(person.caseNo)} · ${escapeHtml(person.code)}</dd>
+          <dt>人员</dt><dd>${escapeHtml(routePersonDisplay(person))}</dd>
           <dt>活动</dt><dd>${escapeHtml(stop.activity)}</dd>
           <dt>地址</dt><dd>${escapeHtml(stop.address)}</dd>
           <dt>坐标精度</dt><dd>${escapeHtml(stop.precision || "高德 PlaceSearch 公开 POI")}</dd>
           <dt>场所类型</dt><dd>${escapeHtml(ROUTE_TYPE_LABEL[stop.type] || stop.type)}${stop.crowded ? " · 人多重点场所" : ""}</dd>
-          <dt>口罩</dt><dd>${stop.critical || stop.mall ? "未戴口罩" : "—"}</dd>
+          <dt>口罩</dt><dd>${escapeHtml(stop.maskStatus ? ({ NO: "未戴口罩", YES: "已戴口罩", PARTIAL: "部分防护" }[stop.maskStatus] || stop.maskStatus) : (stop.critical || stop.mall ? "未戴口罩" : "—"))}</dd>
           <dt>证据</dt><dd>${escapeHtml(stop.evidence)}</dd>
         </dl>
       </div>
     `;
   }
 
-  function routeMarkerHtml(stop, index) {
+  function routeMarkerHtml(stop, index, person, compact = false) {
     const classes = ["route-pin", stop.crowded || stop.mall ? "is-crowded" : "", stop.critical ? "is-critical" : ""].filter(Boolean).join(" ");
     return `
-      <div class="${classes}" data-route-pin="${index}">
-        <span class="route-pin-dot" style="background:${stop.person === "source" ? "#b54a3d" : "#2f73a4"}">${stop.order}</span>
-        <span class="route-pin-copy"><b>${escapeHtml(stop.name)}</b><em>${escapeHtml(stop.date.slice(5))} ${escapeHtml(stop.start)} · ${escapeHtml(routeDisplayType(stop))}</em></span>
+      <div class="${classes}${compact ? " route-pin-compact" : ""}" data-route-pin="${index}" title="${escapeHtml(routePersonDisplay(person))} · ${escapeHtml(stop.name)} · ${escapeHtml(stop.date.slice(5))} ${escapeHtml(stop.start)}">
+        <span class="route-pin-dot" style="background:${person.color}">${stop.order}</span>
+        ${compact ? "" : `<span class="route-pin-copy"><b>${escapeHtml(stop.name)}</b><em>${escapeHtml(stop.date.slice(5))} ${escapeHtml(stop.start)} · ${escapeHtml(routeDisplayType(stop))}</em></span>`}
       </div>
     `;
+  }
+
+  function routeMarkerOffset(stop, person, data, compact) {
+    if (!data.datasetMode) {
+      return { x: person.key === "source" ? -45 : 45, y: -46 * (stop.samePlaceOrder || 0) };
+    }
+    if (!compact) {
+      return {
+        x: (person.routeIndex || 0) % 2 === 0 ? -28 : 28,
+        y: -36 * (stop.samePlaceOrder || 0),
+      };
+    }
+    const angle = ((person.routeIndex || 0) * 137.5) * Math.PI / 180;
+    const radius = 12 + ((person.routeIndex || 0) % 6) * 4;
+    return {
+      x: Math.cos(angle) * radius,
+      y: Math.sin(angle) * radius - 18 * (stop.samePlaceOrder || 0),
+    };
   }
 
   async function mountRouteMap(task) {
@@ -4797,10 +5165,15 @@ li { margin-bottom: 8px; }
     try {
       const AMap = await ensureAmap();
       if (token !== routeMapGeneration || !$("#routeMap") || state.wsView !== "map" || state.taskId !== task.id) return;
+      const dataset = taskDatasetFor(task);
+      if (dataset && Array.isArray(dataset.normalized?.venues) && dataset.normalized.venues.length) {
+        await resolveDatasetVenueGeo(dataset.normalized.venues);
+      }
+      if (token !== routeMapGeneration || !$("#routeMap") || state.wsView !== "map" || state.taskId !== task.id) return;
       const data = movementRouteData(task);
-      const selected = data.days.some((day) => day.date === state.mapDay) ? state.mapDay : "all";
-      const selectedPerson = state.mapPerson === "source" || state.mapPerson === "target" ? state.mapPerson : "all";
-      const shown = data.stops.filter((stop) => (selected === "all" || stop.date === selected) && (selectedPerson === "all" || stop.person === selectedPerson));
+      const selection = routeFilterSelection(data);
+      const compactMarkers = data.datasetMode && selection.person === "all";
+      const shown = routeStopsFor(data, selection);
       if (shown.length === 0) {
         container.innerHTML = '<div class="route-map-loading">当前日期没有路径节点</div>';
         return;
@@ -4829,11 +5202,13 @@ li { margin-bottom: 8px; }
       const markerByIndex = new Map();
       shown.forEach((stop) => {
         const index = data.stops.indexOf(stop);
+        const person = data.persons[stop.person];
+        const offset = routeMarkerOffset(stop, person, data, compactMarkers);
         const marker = new AMap.Marker({
           position: [stop.lng, stop.lat],
           anchor: "bottom-center",
-          offset: new AMap.Pixel(stop.person === "source" ? -45 : 45, -46 * (stop.samePlaceOrder || 0)),
-          content: routeMarkerHtml(stop, index),
+          offset: new AMap.Pixel(offset.x, offset.y),
+          content: routeMarkerHtml(stop, index, person, compactMarkers),
           zIndex: stop.critical ? 130 : stop.crowded || stop.mall ? 120 : 110,
         });
         marker.on("click", () => {
@@ -4876,7 +5251,7 @@ li { margin-bottom: 8px; }
         });
       });
       let routePolylines = [];
-      const routeMode = ROUTE_PLAN_MODES[state.mapRouteMode] ? state.mapRouteMode : "walking";
+      const routeMode = effectiveRouteMode(data);
       if (routeMode === "line") {
         const groups = new Map();
         shown.forEach((stop) => {
@@ -5031,10 +5406,12 @@ li { margin-bottom: 8px; }
     state.progressHidden = false;
     state.aiRerunPending = false;
     state.mapDay = "all";
-    state.mapPerson = "source";
+    state.mapPerson = "all";
+    state.mapRole = "all";
     state.map3D = false;
     state.mapHeat = false;
     state.mapRouteMode = "walking";
+    state.mapRouteModeTouched = false;
     state.mapTimeFrom = "";
     state.mapTimeTo = "";
     state.graphScope = "all";
@@ -6528,6 +6905,13 @@ li { margin-bottom: 8px; }
         withViewTransition(renderWorkspaceDialog);
         return;
       }
+      const mapRoleButton = target.closest("[data-map-role]");
+      if (mapRoleButton) {
+        state.mapRole = mapRoleButton.dataset.mapRole || "all";
+        state.mapPerson = "all";
+        withViewTransition(renderWorkspaceDialog);
+        return;
+      }
       const mapPersonButton = target.closest("[data-map-person]");
       if (mapPersonButton) {
         state.mapPerson = mapPersonButton.dataset.mapPerson;
@@ -6556,6 +6940,7 @@ li { margin-bottom: 8px; }
       const mapRouteModeButton = target.closest("[data-map-route-mode]");
       if (mapRouteModeButton) {
         state.mapRouteMode = mapRouteModeButton.dataset.mapRouteMode;
+        state.mapRouteModeTouched = true;
         withViewTransition(renderWorkspaceDialog);
         return;
       }
@@ -7005,6 +7390,11 @@ li { margin-bottom: 8px; }
       if (target.matches("[data-stats-incidence-disease]")) {
         state.statsIncidenceDisease = target.value || "all";
         render();
+        return;
+      }
+      if (target.matches("[data-map-person-select]")) {
+        state.mapPerson = target.value || "all";
+        withViewTransition(renderWorkspaceDialog);
         return;
       }
       const userSelect = target.closest('form[data-form="role-assign"] select[name="userId"]');
